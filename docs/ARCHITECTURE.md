@@ -71,7 +71,7 @@ Consequences worth knowing:
 | Column webviews (remote origins) | **No capability.** Tauri refuses IPC from webviews that are not listed in a capability; the sites cannot call `add_column`, read `deck.json`, etc. |
 | App commands | Declared in `build.rs` via `AppManifest::commands`, so tauri-build generates `allow-<cmd>` permissions and validates the capability file at compile time. |
 | Shell CSP | `default-src 'self'`, no remote scripts, `frame-src 'none'`. |
-| Navigation | `platforms.rs::NavPolicy` — each column may only navigate within its platform's hosts (+ login/redirector hosts, + the Mastodon instance host). Anything else is blocked and opened in the system browser (`open` crate). |
+| Navigation | `platforms.rs::NavPolicy` — each column may only navigate within its platform's hosts (+ login/redirector hosts, + the Mastodon instance host). Any other `http(s)` URL is blocked and opened in the system browser (`open` crate); non-web schemes (app deep links such as `barcelona://`, which the mobile sites fire on load) are blocked and dropped. |
 | Injection sources | Compiled into the binary with `include_str!`. The shell only ever sends a *platform id*; script text never crosses IPC. |
 
 ## 4. Session persistence

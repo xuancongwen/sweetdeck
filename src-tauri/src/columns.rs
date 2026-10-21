@@ -254,10 +254,18 @@ pub fn spawn_column<R: Runtime>(
             if policy.allows(url) {
                 return true;
             }
-            // Anything leaving the platform (links in posts, etc.) opens in
+            // Web links leaving the platform (links in posts, etc.) open in
             // the user's default browser instead of hijacking the column.
-            if let Err(e) = open::that_detached(url.as_str()) {
-                log::warn!("failed to open {url} externally: {e}");
+            // Anything else is an app deep link the mobile sites fire on
+            // load (`barcelona://` on Threads, `bluesky://`, `twitter://`):
+            // the desktop has no handler, and handing it to the OS pops a
+            // "no application set to open the URL" dialog. Drop it silently.
+            if matches!(url.scheme(), "http" | "https") {
+                if let Err(e) = open::that_detached(url.as_str()) {
+                    log::warn!("failed to open {url} externally: {e}");
+                }
+            } else {
+                log::debug!("dropped non-web navigation to {url}");
             }
             false
         })
