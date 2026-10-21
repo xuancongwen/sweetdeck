@@ -150,7 +150,11 @@ impl Platform {
                 // by the facebook.com host entry.
                 default_url: "https://www.facebook.com/",
                 hosts: &["facebook.com", "fb.com"],
-                passthrough_hosts: &["fbcdn.net", "fb.me", "meta.com"],
+                // fbsbx.com: Facebook's sandboxed content domain. The mobile
+                // site embeds iframes from it (ad pixels, attachments); if it
+                // were blocked, every page load would bounce one of them to
+                // the user's browser.
+                passthrough_hosts: &["fbcdn.net", "fbsbx.com", "fb.me", "meta.com"],
                 needs_instance: false,
                 accent: "#0866ff",
                 css: include_str!("../injections/facebook.css"),
