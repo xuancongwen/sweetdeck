@@ -1,6 +1,14 @@
 /**
  * Column chrome: renders a `<section class="column">` per ColumnConfig, wires
  * the header buttons to Rust commands and implements drag-to-reorder.
+ *
+ * Reordering uses pointer capture, not HTML5 drag-and-drop. An HTML5 drag
+ * starts a native drag session, and the native column webviews sitting above
+ * the shell are drop targets of their own: the drop lands in whatever site is
+ * under the cursor (pasting the payload or navigating), and the shell never
+ * sees it. With pointer capture every move/up event after the mousedown on a
+ * header is delivered to the shell no matter what view is under the cursor,
+ * so the deck can reorder live and nothing reaches the sites.
  */
 import { api, type ColumnConfig, type Platform, type PlatformInfo } from "./api";
 import type { LayoutEngine } from "./layout";
@@ -19,7 +27,7 @@ export class ColumnManager {
   private platforms = new Map<Platform, PlatformInfo>();
   private readonly template: HTMLTemplateElement;
   private readonly emptyEl: HTMLElement;
-  private dragId: string | null = null;
+  private drag: DragState | null = null;
 
   constructor(
     private readonly deckEl: HTMLElement,
@@ -27,8 +35,6 @@ export class ColumnManager {
   ) {
     this.template = document.getElementById("column-template") as HTMLTemplateElement;
     this.emptyEl = document.getElementById("deck-empty") as HTMLElement;
-    this.deckEl.addEventListener("dragover", (e) => this.onDragOver(e));
-    this.deckEl.addEventListener("drop", (e) => this.onDrop(e));
   }
 
   setPlatforms(list: PlatformInfo[]): void {
@@ -76,17 +82,7 @@ export class ColumnManager {
     });
 
     const header = section.querySelector<HTMLElement>(".column__header")!;
-    header.addEventListener("dragstart", (e) => {
-      this.dragId = col.id;
-      section.classList.add("is-dragging");
-      e.dataTransfer?.setData("text/plain", col.id);
-      e.dataTransfer!.effectAllowed = "move";
-    });
-    header.addEventListener("dragend", () => {
-      this.dragId = null;
-      section.classList.remove("is-dragging");
-      this.deckEl.querySelectorAll(".column.is-drop-target").forEach((c) => c.classList.remove("is-drop-target"));
-    });
+    header.addEventListener("pointerdown", (e) => this.onPointerDown(e, section));
 
     return section;
   }
@@ -163,23 +159,96 @@ export class ColumnManager {
 
   // ------------------------------------------------------------ drag reorder
 
-  private onDragOver(e: DragEvent): void {
-    if (!this.dragId) return;
+  private onPointerDown(e: PointerEvent, section: HTMLElement): void {
+    if (e.button !== 0 || this.drag) return;
+    // Header buttons keep their click behaviour.
+    if ((e.target as HTMLElement).closest("button, a, input, select")) return;
+    const header = e.currentTarget as HTMLElement;
+    this.drag = {
+      section,
+      header,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      lastX: e.clientX,
+      active: false,
+      raf: 0,
+    };
+    header.setPointerCapture(e.pointerId);
+    header.addEventListener("pointermove", this.onPointerMove);
+    header.addEventListener("pointerup", this.onPointerEnd);
+    header.addEventListener("pointercancel", this.onPointerEnd);
+    header.addEventListener("lostpointercapture", this.onPointerEnd);
     e.preventDefault();
-    e.dataTransfer!.dropEffect = "move";
-    const target = (e.target as HTMLElement).closest<HTMLElement>(".column");
-    this.deckEl.querySelectorAll(".column.is-drop-target").forEach((c) => c.classList.remove("is-drop-target"));
-    if (target && target.dataset.id !== this.dragId) target.classList.add("is-drop-target");
   }
 
-  private onDrop(e: DragEvent): void {
-    if (!this.dragId) return;
-    e.preventDefault();
-    const target = (e.target as HTMLElement).closest<HTMLElement>(".column");
-    const from = this.columns.findIndex((c) => c.id === this.dragId);
-    const to = target ? this.columns.findIndex((c) => c.id === target.dataset.id) : this.columns.length - 1;
-    if (from < 0 || to < 0 || from === to) return;
-    void this.move(from, to);
+  private readonly onPointerMove = (e: PointerEvent): void => {
+    const d = this.drag;
+    if (!d || e.pointerId !== d.pointerId) return;
+    d.lastX = e.clientX;
+    if (!d.active) {
+      if (Math.abs(e.clientX - d.startX) < DRAG_THRESHOLD) return;
+      d.active = true;
+      d.section.classList.add("is-dragging");
+      document.body.classList.add("is-reordering");
+      this.autoScroll();
+    }
+    this.placeDragged(e.clientX);
+  };
+
+  private readonly onPointerEnd = (e: PointerEvent): void => {
+    const d = this.drag;
+    if (!d || e.pointerId !== d.pointerId) return;
+    this.drag = null;
+    cancelAnimationFrame(d.raf);
+    d.header.removeEventListener("pointermove", this.onPointerMove);
+    d.header.removeEventListener("pointerup", this.onPointerEnd);
+    d.header.removeEventListener("pointercancel", this.onPointerEnd);
+    d.header.removeEventListener("lostpointercapture", this.onPointerEnd);
+    if (d.header.hasPointerCapture(d.pointerId)) d.header.releasePointerCapture(d.pointerId);
+    d.section.classList.remove("is-dragging");
+    document.body.classList.remove("is-reordering");
+    if (!d.active) return;
+
+    // The DOM is already in the new order; sync the model and persist.
+    const before = this.columns.map((c) => c.id);
+    const after = this.domOrder();
+    if (after.length === before.length && after.every((id, i) => id === before[i])) return;
+    const byId = new Map(this.columns.map((c) => [c.id, c]));
+    this.columns = after.map((id) => byId.get(id)!).filter(Boolean);
+    this.layout.schedule();
+    void api.reorderColumns(after).catch((err) => console.error("[columns] reorder", err));
+  };
+
+  /** Move the dragged section so that it sits where `x` falls among the others. */
+  private placeDragged(x: number): void {
+    const d = this.drag;
+    if (!d) return;
+    const all = [...this.deckEl.querySelectorAll<HTMLElement>(".column")];
+    const others = all.filter((s) => s !== d.section);
+    let index = 0;
+    for (const s of others) {
+      const r = s.getBoundingClientRect();
+      if (x > r.left + r.width / 2) index++;
+    }
+    if (all.indexOf(d.section) === index) return;
+    const anchor = others[index] ?? null;
+    this.deckEl.insertBefore(d.section, anchor);
+    this.layout.schedule();
+  }
+
+  /** Scroll the deck while the pointer is held near either edge. */
+  private autoScroll(): void {
+    const d = this.drag;
+    if (!d || !d.active) return;
+    const r = this.deckEl.getBoundingClientRect();
+    if (d.lastX < r.left + AUTOSCROLL_EDGE) this.deckEl.scrollLeft -= AUTOSCROLL_STEP;
+    else if (d.lastX > r.right - AUTOSCROLL_EDGE) this.deckEl.scrollLeft += AUTOSCROLL_STEP;
+    this.placeDragged(d.lastX);
+    d.raf = requestAnimationFrame(() => this.autoScroll());
+  }
+
+  private domOrder(): string[] {
+    return [...this.deckEl.querySelectorAll<HTMLElement>(".column")].map((s) => s.dataset.id!).filter(Boolean);
   }
 
   // ------------------------------------------------------------- page events
@@ -192,6 +261,23 @@ export class ColumnManager {
     section.querySelector<HTMLElement>(".column__placeholder")?.remove();
   }
 }
+
+interface DragState {
+  section: HTMLElement;
+  header: HTMLElement;
+  pointerId: number;
+  startX: number;
+  lastX: number;
+  /** Set once the pointer has moved past DRAG_THRESHOLD. */
+  active: boolean;
+  raf: number;
+}
+
+/** Pixels of horizontal movement before a press on a header becomes a drag. */
+const DRAG_THRESHOLD = 6;
+/** Band at each deck edge (px) that auto-scrolls while dragging, and the per-frame step. */
+const AUTOSCROLL_EDGE = 48;
+const AUTOSCROLL_STEP = 14;
 
 function prettyUrl(raw: string): string {
   try {
