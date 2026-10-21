@@ -1,0 +1,76 @@
+/* ==========================================================================
+ * SweetDeck — LinkedIn (linkedin.com)
+ *
+ * LinkedIn's web client uses semantic BEM class names (`global-nav`,
+ * `scaffold-layout__aside`, `feed-shared-update-v2`, …) that are stable
+ * across releases, plus ARIA landmarks. With the (default) iPhone UA the
+ * site serves its lighter mobile web layout: a top bar, a bottom tab bar and
+ * the feed; the desktop rails never render there. Both layouts are covered.
+ * linkedin.js hides promoted posts and modules that need text matching.
+ * ========================================================================== */
+
+/* ---- Navigation chrome ------------------------------------------------- */
+/* Desktop global nav, mobile top bar + bottom tab bar (all toggleable) */
+html:not(.sd-nav-visible) #global-nav,
+html:not(.sd-nav-visible) .global-nav,
+html:not(.sd-nav-visible) header[role="banner"],
+html:not(.sd-nav-visible) [role="banner"],
+html:not(.sd-nav-visible) nav[aria-label="Primary"],
+html:not(.sd-nav-visible) nav[aria-label="Primary navigation"],
+html:not(.sd-nav-visible) [role="navigation"][aria-label*="Primary"],
+html:not(.sd-nav-visible) .scaffold-layout__sidebar {
+  display: none !important;
+}
+
+/* ---- Desktop rails (profile card, news, premium upsell) ---------------- */
+.scaffold-layout__aside,
+.scaffold-layout__sidebar,
+aside.scaffold-layout__aside,
+[role="complementary"],
+.news-module,
+.premium-upsell-link,
+.ad-banner-container,
+.feed-right-rail {
+  display: none !important;
+}
+
+/* ---- Overlays ---------------------------------------------------------- */
+/* Messaging bubble docked bottom-right, app download bars, cookie banner */
+#msg-overlay,
+.msg-overlay-list-bubble,
+.msg-overlay-container,
+.msg-overlay-bubble-header,
+.app-download,
+.top-app-banner,
+.artdeco-global-alert,
+a[href*="/mobile/download"],
+a[href*="apps.apple.com"],
+a[href*="play.google.com"],
+[data-tracking-control-name*="app_download"],
+[data-tracking-control-name*="open_app"] {
+  display: none !important;
+}
+
+/* ---- Feed takes the full column ---------------------------------------- */
+.scaffold-layout,
+.scaffold-layout__inner,
+.scaffold-layout__row,
+.scaffold-layout__content,
+.scaffold-layout__main,
+main,
+main > div {
+  max-width: none !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+.scaffold-layout__content--main-aside,
+.scaffold-layout__content--sidebar-main-aside {
+  display: block !important;
+}
+
+/* ---- Cosmetics --------------------------------------------------------- */
+html.sweetdeck::-webkit-scrollbar {
+  width: 0 !important;
+}

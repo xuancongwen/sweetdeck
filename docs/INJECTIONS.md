@@ -94,6 +94,42 @@ Always hidden: desktop side panes, `.sign-in-banner`, `.getting-started__trends`
 widened to 100%. The JS only hides "download the app" banners. Keep the
 account's *advanced web interface* **off** — SweetDeck is the multi-column UI.
 
+## Facebook (facebook.com) — `facebook.css`, `facebook.js`
+
+Columns use the iPhone UA, so `www.facebook.com` serves the mobile web app
+(`m.facebook.com` redirects there). Class names are generated; the rules use
+ARIA landmarks, `aria-label`s, `data-pagelet` (desktop) and link targets.
+
+| Target | Selector | Note |
+| --- | --- | --- |
+| Mobile top bar / bottom tab bar, desktop header | `[role="banner"]`, `[role="navigation"]` | toggleable |
+| Desktop rails | `[data-pagelet="LeftRail"]`, `[data-pagelet="RightRail"]`, `[role="complementary"]` | |
+| Stories / Reels trays | `[data-pagelet="Stories"]`, `[aria-label="Stories"]`, `[aria-label="Reels"]` | |
+| Sponsored posts | JS: feed unit (`[role="article"]`, `[data-pagelet^="FeedUnit"]`) containing `a[href*="/ads/about"]`, `[aria-label="Sponsored"]`, `[data-ad-preview]`, or a header link whose *visible* text is `Sponsored` | Facebook scrambles the label across spans, so `innerText` is compared, not `textContent` |
+| Modules | JS: headings matching *People you may know / Suggested for you / Reels and short videos / Groups you might like …* | hidden with their feed unit |
+| App prompts | app-store links (`common.js`), `[aria-label="Get the app"]`, fixed boxes whose text is *Get app / Open in app / Install* | |
+| Chat dock | `[data-pagelet="ChatTab"]` | desktop only |
+
+> Written against the current mobile web app without a logged-in session to
+> verify every module; expect to tune the heading list with `inspect()`.
+
+## LinkedIn (linkedin.com) — `linkedin.css`, `linkedin.js`
+
+LinkedIn ships semantic BEM classes (`global-nav`, `scaffold-layout__aside`,
+`feed-shared-update-v2`) that are stable across releases, plus ARIA
+landmarks. With the iPhone UA it serves a lighter mobile layout (top bar,
+bottom tabs, feed); both layouts are covered.
+
+| Target | Selector | Note |
+| --- | --- | --- |
+| Global nav / mobile bars | `#global-nav`, `.global-nav`, `[role="banner"]`, `nav[aria-label*="Primary"]` | toggleable |
+| Desktop rails | `.scaffold-layout__aside`, `.scaffold-layout__sidebar`, `[role="complementary"]`, `.news-module`, `.ad-banner-container` | |
+| Messaging dock | `#msg-overlay`, `.msg-overlay-list-bubble`; JS: fixed boxes with `aria-label` starting *Messaging* | |
+| App download bars | `.app-download`, `.top-app-banner`, `a[href*="/mobile/download"]`, `[data-tracking-control-name*="app_download"]` | |
+| Promoted posts | JS: feed unit (`[data-id^="urn:li:"]`, `.feed-shared-update-v2`, `article`) whose actor sub-description or any span reads *Promoted* | |
+| Modules | JS: headings matching *Add to your feed / People you may know / Try Premium / LinkedIn News / Recommended for you …* | hidden with their unit/section |
+| Feed full width | `.scaffold-layout*`, `main` | grid collapsed to one column |
+
 ## Poster script (`poster.js`)
 
 Crossposting uses a separate document-start script loaded *instead of* the

@@ -27,7 +27,7 @@ pub type DeckError = Box<dyn std::error::Error + Send + Sync>;
 pub const MAIN_WINDOW: &str = "main";
 pub const SHELL_WEBVIEW: &str = "shell";
 const DECK_FILE: &str = "deck.json";
-const DECK_VERSION: u32 = 1;
+const DECK_VERSION: u32 = 2;
 const DEFAULT_COLUMN_WIDTH: u32 = 420;
 
 /// Webviews are created off-screen; the shell lays them out on its first frame.
@@ -107,7 +107,14 @@ pub fn load_deck<R: Runtime>(app: &AppHandle<R>) -> Result<Deck, DeckError> {
     }
     let raw = fs::read_to_string(&path)?;
     match serde_json::from_str::<Deck>(&raw) {
-        Ok(deck) => Ok(deck),
+        Ok(mut deck) => {
+            if migrate(&mut deck) {
+                if let Err(e) = save_deck(app, &deck) {
+                    log::warn!("could not write migrated deck.json: {e}");
+                }
+            }
+            Ok(deck)
+        }
         Err(e) => {
             // Never brick startup on a corrupt file: keep it aside and start fresh.
             log::error!("deck.json is unreadable ({e}); moving it to deck.json.broken");
@@ -115,6 +122,25 @@ pub fn load_deck<R: Runtime>(app: &AppHandle<R>) -> Result<Deck, DeckError> {
             Ok(Deck::default())
         }
     }
+}
+
+/// Upgrades a deck written by an older version in place. Returns `true` when
+/// something changed and the file should be rewritten.
+///
+/// * v1 → v2: columns render the mobile version of their site. v1 wrote the
+///   then-default `desktop` user agent into every column explicitly, so all
+///   of them are switched; re-add a column to opt back into desktop.
+fn migrate(deck: &mut Deck) -> bool {
+    if deck.version >= DECK_VERSION {
+        return false;
+    }
+    if deck.version < 2 {
+        for col in &mut deck.columns {
+            col.user_agent = UserAgentKind::Mobile;
+        }
+    }
+    deck.version = DECK_VERSION;
+    true
 }
 
 pub fn save_deck<R: Runtime>(app: &AppHandle<R>, deck: &Deck) -> Result<(), DeckError> {

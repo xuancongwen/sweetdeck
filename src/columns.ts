@@ -10,6 +10,8 @@ const PLATFORM_LABEL: Record<Platform, string> = {
   threads: "Threads",
   bluesky: "Bluesky",
   mastodon: "Mastodon",
+  facebook: "Facebook",
+  linkedin: "LinkedIn",
 };
 
 export class ColumnManager {

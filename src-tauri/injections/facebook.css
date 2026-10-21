@@ -1,0 +1,65 @@
+/* ==========================================================================
+ * SweetDeck — Facebook (facebook.com, mobile web)
+ *
+ * Columns use the iPhone user agent, so www.facebook.com serves its mobile
+ * web app: a top bar (logo, search, menu), a bottom tab bar, a stories tray
+ * and the feed. Class names are generated and rotate; only ARIA roles,
+ * `aria-label`s, `data-pagelet` (desktop) and link targets are stable.
+ * facebook.js handles sponsored posts and modules that need text matching.
+ * Verify with `window.__sweetdeck.inspect()` after Meta ships UI changes.
+ * ========================================================================== */
+
+/* ---- Navigation chrome ------------------------------------------------- */
+/* Mobile top bar + bottom tab bar, desktop header (all toggleable) */
+html:not(.sd-nav-visible) [role="banner"],
+html:not(.sd-nav-visible) [role="navigation"],
+html:not(.sd-nav-visible) [aria-label="Facebook"][role="navigation"],
+html:not(.sd-nav-visible) [data-pagelet="LeftRail"] {
+  display: none !important;
+}
+
+/* ---- Desktop rails (only render in very wide columns) ------------------ */
+[data-pagelet="LeftRail"],
+[data-pagelet="RightRail"],
+[role="complementary"] {
+  display: none !important;
+}
+
+/* ---- Stories / Reels trays --------------------------------------------- */
+[data-pagelet="Stories"],
+[aria-label="Stories"],
+[aria-label="Stories tray"],
+[aria-label="Reels"],
+[aria-label="Reels tray"],
+[data-pagelet*="Reels"] {
+  display: none !important;
+}
+
+/* ---- Promos ------------------------------------------------------------ */
+/* "Get the app" / "Open in app" links and the smart-banner lookalike */
+a[href*="apps.apple.com"],
+a[href*="play.google.com"],
+a[href*="/mobile/"][href*="download"],
+[aria-label="Get the app"],
+[aria-label="Open in app"],
+[aria-label="Download Facebook"],
+/* Chat bubble / chat dock on desktop */
+[data-pagelet="ChatTab"],
+[aria-label="New message"][role="button"] {
+  display: none !important;
+}
+
+/* ---- Feed takes the full column ---------------------------------------- */
+[role="main"],
+[role="main"] > div,
+[role="main"] > div > div,
+[data-pagelet="MainFeed"] {
+  max-width: none !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+
+/* ---- Cosmetics --------------------------------------------------------- */
+html.sweetdeck::-webkit-scrollbar {
+  width: 0 !important;
+}

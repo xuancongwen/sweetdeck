@@ -79,6 +79,24 @@
         return t ? norm(t.textContent) : null;
       },
     },
+    linkedin: {
+      loggedOut: () =>
+        /^\/(login|uas\/login|checkpoint|authwall|signup)/.test(location.pathname) ||
+        !!document.querySelector('form.login__form, #username[name="session_key"], a[data-tracking-control-name="guest_homepage-basic_nav-header-signin"]'),
+      // `?shareActive=true` opens the share box (a Quill editor) over the feed.
+      composer: () =>
+        document.querySelector(
+          '.share-creation-state__text-editor [contenteditable="true"], .share-box [contenteditable="true"], [role="dialog"] .ql-editor[contenteditable="true"], [role="dialog"] [contenteditable="true"]'
+        ),
+      submit: () =>
+        document.querySelector(".share-actions__primary-action, .share-box_actions button[type=submit]") ||
+        byText('[role="dialog"] button, .share-box button', /^post$/i),
+      done: () => !document.querySelector('.share-creation-state__text-editor, .share-box [contenteditable="true"], [role="dialog"] .ql-editor'),
+      error: () => {
+        const t = byText('[role="alert"], .artdeco-toast-item__message, .artdeco-inline-feedback--error', /./);
+        return t ? norm(t.textContent) : null;
+      },
+    },
     mastodon: {
       loggedOut: () => location.pathname.startsWith("/auth/"),
       composer: () => document.querySelector(".compose-form textarea"),

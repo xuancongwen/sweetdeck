@@ -27,6 +27,8 @@ Compose dialog ──create_post──▶ posts.json (pending)
 | Threads | `https://www.threads.com/intent/post?text=…` | dialog button labelled *Post* |
 | Bluesky | `https://bsky.app/intent/compose?text=…` | `[data-testid="composerPublishBtn"]` |
 | Mastodon | `https://<instance>/share?text=…` | `.compose-form` button labelled *Post/Publish* |
+| LinkedIn | `https://www.linkedin.com/feed/?shareActive=true&text=…` | `.share-actions__primary-action` or the share-box button labelled *Post* |
+| Facebook | — | not supported: Facebook only offers link sharing (`sharer.php?u=`), never a pre-filled text post |
 
 Why intent URLs instead of typing into the editor: the platforms maintain
 these entry points for "share" buttons across the web, and they put the text
@@ -43,11 +45,12 @@ cookies. It has no IPC capability; Rust reads its status by evaluating
 The Compose dialog offers one target per distinct *platform · profile
 (· Mastodon host)* among your columns. That is deliberate: a target is a
 logged-in session, and columns are where you log in. Add a column, log in,
-and it becomes available for posting.
+and it becomes available for posting. Platforms whose `PlatformInfo.crosspost`
+is `false` (Facebook) never appear as targets.
 
 Character limits are enforced before queueing (X 280, Threads 500,
-Bluesky 300, Mastodon 500 — adjust `Platform::char_limit` for X Premium or
-instances with higher limits).
+Bluesky 300, Mastodon 500, LinkedIn 3 000 — adjust `Platform::char_limit`
+for X Premium or instances with higher limits).
 
 ## Scheduling
 

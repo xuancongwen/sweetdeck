@@ -1,8 +1,8 @@
 # SweetDeck
 
 A lightweight, open-source, multi-column social deck for Linux and macOS — the
-classic TweetDeck layout for **X**, **Threads**, **Bluesky** and any
-**Mastodon** instance.
+classic TweetDeck layout for **X**, **Threads**, **Bluesky**, **Facebook**,
+**LinkedIn** and any **Mastodon** instance.
 
 No developer APIs, no OAuth, no server. Each column is the platform's own web
 client, embedded as a native WebKit view and stripped down to its timeline.
@@ -79,8 +79,9 @@ cd src-tauri && cargo check && cargo clippy
 ## Using the deck
 
 * **Add column** (⌘/Ctrl+N): pick a platform, optionally edit the start URL
-  (required for Mastodon), choose a *profile* and whether to render as a
-  desktop or mobile browser.
+  (required for Mastodon) and choose a *profile*. Columns show the site's
+  **mobile** web version by default; pick *Desktop site* per column if you
+  need a feature the phone version lacks.
 * **Column header**: ⌂ home · ← back · ↻ reload · ☰ show/hide the site's own
   nav · ◁ ▷ move · ✕ remove. Drag a header to reorder.
 * **Scrolling the deck**: ◀ ▶ buttons, Shift+←/→, or a mouse wheel over the top
@@ -91,6 +92,7 @@ cd src-tauri && cargo check && cargo clippy
 * Links that leave a platform open in your default browser.
 * **Compose** (Ctrl+Shift+N) writes one post to any set of your columns, now
   or at a scheduled time; **Posts** shows the queue and per-target results.
+  Facebook is column-only (it has no text share intent).
   See [docs/CROSSPOST.md](docs/CROSSPOST.md).
 
 Your layout is stored in `deck.json` under the app config directory

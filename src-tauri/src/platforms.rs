@@ -16,22 +16,26 @@ pub enum Platform {
     Threads,
     Bluesky,
     Mastodon,
+    Facebook,
+    Linkedin,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum UserAgentKind {
-    #[default]
     Desktop,
+    /// The default: every column asks for the site's mobile web version.
+    #[default]
     Mobile,
 }
 
-/// Safari on macOS. The sites' responsive breakpoints already collapse to a
-/// single column at deck widths, and Safari is a first-class target for every
-/// platform we embed, so this is the default.
+/// Safari on macOS. Opt-in per column for sites whose phone version lacks a
+/// feature you need.
 pub const DESKTOP_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Safari/605.1.15";
 
-/// iPhone Safari. Lighter pages on some sites, but more "open in app" nagging.
+/// iPhone Safari — the default. A deck column is phone-sized, and the phone
+/// versions of these sites are lighter and already single-column. The extra
+/// "open in app" prompts are removed by the injections.
 pub const MOBILE_UA: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1";
 
 impl UserAgentKind {
@@ -60,11 +64,13 @@ pub struct PlatformSpec {
 }
 
 impl Platform {
-    pub const ALL: [Platform; 4] = [
+    pub const ALL: [Platform; 6] = [
         Platform::X,
         Platform::Threads,
         Platform::Bluesky,
         Platform::Mastodon,
+        Platform::Facebook,
+        Platform::Linkedin,
     ];
 
     /// Characters the platform's composer accepts (default tiers; X Premium and
@@ -75,7 +81,17 @@ impl Platform {
             Platform::Threads => 500,
             Platform::Bluesky => 300,
             Platform::Mastodon => 500,
+            Platform::Facebook => 63_206,
+            Platform::Linkedin => 3_000,
         }
+    }
+
+    /// Whether the platform exposes a share-intent URL that pre-fills a text
+    /// post, which is what the crossposter relies on (see `intent_url`).
+    /// Facebook only offers link sharing (`sharer.php?u=…`), so it is a
+    /// column-only platform.
+    pub fn supports_crosspost(self) -> bool {
+        !matches!(self, Platform::Facebook)
     }
 
     pub fn spec(self) -> PlatformSpec {
@@ -126,6 +142,31 @@ impl Platform {
                 css: include_str!("../injections/mastodon.css"),
                 js: include_str!("../injections/mastodon.js"),
             },
+            Platform::Facebook => PlatformSpec {
+                id: self,
+                name: "Facebook",
+                // With the (default) iPhone UA, www.facebook.com serves the
+                // mobile web app; m.facebook.com redirects there and is covered
+                // by the facebook.com host entry.
+                default_url: "https://www.facebook.com/",
+                hosts: &["facebook.com", "fb.com"],
+                passthrough_hosts: &["fbcdn.net", "fb.me", "meta.com"],
+                needs_instance: false,
+                accent: "#0866ff",
+                css: include_str!("../injections/facebook.css"),
+                js: include_str!("../injections/facebook.js"),
+            },
+            Platform::Linkedin => PlatformSpec {
+                id: self,
+                name: "LinkedIn",
+                default_url: "https://www.linkedin.com/feed/",
+                hosts: &["linkedin.com"],
+                passthrough_hosts: &["licdn.com", "lnkd.in"],
+                needs_instance: false,
+                accent: "#0a66c2",
+                css: include_str!("../injections/linkedin.css"),
+                js: include_str!("../injections/linkedin.js"),
+            },
         }
     }
 }
@@ -141,6 +182,8 @@ pub struct PlatformInfo {
     pub needs_instance: bool,
     pub accent: &'static str,
     pub char_limit: usize,
+    /// `false` → the Compose dialog never offers this platform as a target.
+    pub crosspost: bool,
 }
 
 impl From<PlatformSpec> for PlatformInfo {
@@ -153,6 +196,7 @@ impl From<PlatformSpec> for PlatformInfo {
             needs_instance: s.needs_instance,
             accent: s.accent,
             char_limit: s.id.char_limit(),
+            crosspost: s.id.supports_crosspost(),
         }
     }
 }
@@ -227,6 +271,11 @@ pub fn intent_url(platform: Platform, host: Option<&str>, text: &str) -> Result<
         Platform::Mastodon => {
             let host = host.filter(|h| !h.is_empty()).ok_or("Mastodon target needs an instance host")?;
             format!("https://{host}/share")
+        }
+        // `shareActive=true` opens the feed's share box; `text` pre-fills it.
+        Platform::Linkedin => "https://www.linkedin.com/feed/?shareActive=true".to_string(),
+        Platform::Facebook => {
+            return Err("Facebook has no share intent for text posts; post from the column instead".into())
         }
     };
     let mut url = Url::parse(&base).map_err(|e| e.to_string())?;

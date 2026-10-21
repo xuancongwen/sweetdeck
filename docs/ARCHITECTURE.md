@@ -88,11 +88,21 @@ Consequences worth knowing:
 
 ## 5. User agents
 
-Default is desktop Safari. The deck's column width (320–640 px) already trips
-every site's responsive breakpoint into its single-column mobile layout, so a
-mobile UA buys little DOM simplification and adds "open in app" nagging.
-`UserAgentKind::Mobile` (iPhone Safari) remains selectable per column for sites
-that serve a materially lighter page to phones.
+Every column renders the **mobile** version of its site when the site offers
+one: `UserAgentKind::Mobile` (iPhone Safari) is the default for new columns
+and for poster webviews. A deck column is phone-sized, the phone versions are
+lighter and already single-column, and Facebook and LinkedIn in particular
+serve a materially different, simpler app to phones. The extra "open in app"
+prompts this invites are removed by the injections (`common.js` plus the
+per-site cleaners).
+
+`UserAgentKind::Desktop` (macOS Safari) stays selectable per column in the
+Add dialog for a site feature that only the desktop version has. The site
+rules in `src-tauri/injections/` cover both layouts.
+
+`deck.json` v1 stored the old `desktop` default in every column; loading a
+v1 file switches all columns to `mobile` and rewrites it as v2
+(`columns.rs::migrate`).
 
 ## 6. IPC commands (`src-tauri/src/commands.rs`)
 
@@ -119,14 +129,15 @@ and current path in each header).
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "columnWidth": 420,
   "columns": [
     { "id": "m2k9x1", "platform": "x", "url": "https://x.com/home",
-      "title": "X", "profile": "default", "userAgent": "desktop", "navVisible": false }
+      "title": "X", "profile": "default", "userAgent": "mobile", "navVisible": false }
   ]
 }
 ```
 
 Written atomically (temp file + rename). A corrupt file is moved aside and the
-app starts empty rather than failing to launch.
+app starts empty rather than failing to launch. Older versions are migrated in
+place on load (see §5 for v1 → v2).

@@ -8,7 +8,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-export type Platform = "x" | "threads" | "bluesky" | "mastodon";
+export type Platform = "x" | "threads" | "bluesky" | "mastodon" | "facebook" | "linkedin";
 export type UserAgentKind = "desktop" | "mobile";
 
 export interface ColumnConfig {
@@ -19,6 +19,7 @@ export interface ColumnConfig {
   title: string;
   /** Cookie-jar name. "default" shares the app-wide store. */
   profile: string;
+  /** "mobile" by default: columns show the site's mobile web version. */
   userAgent: UserAgentKind;
   /** Whether the site's own nav bars are shown inside the column. */
   navVisible: boolean;
@@ -39,6 +40,8 @@ export interface PlatformInfo {
   needsInstance: boolean;
   accent: string;
   charLimit: number;
+  /** false → no share-intent URL; the platform is column-only (Facebook). */
+  crosspost: boolean;
 }
 
 export interface ColumnBounds {

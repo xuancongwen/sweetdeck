@@ -28,7 +28,7 @@ function targetsFromColumns(columns: readonly ColumnConfig[], platforms: Map<str
   const out = new Map<string, TargetOption>();
   for (const col of columns) {
     const info = platforms.get(col.platform);
-    if (!info) continue;
+    if (!info || !info.crosspost) continue;
     const host = info.needsInstance ? safeHost(col.url) : null;
     const target: PostTarget = { platform: col.platform, profile: col.profile, host, userAgent: col.userAgent };
     const key = `${col.platform}|${col.profile}|${host ?? ""}`;
