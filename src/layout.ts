@@ -3,11 +3,13 @@
  * Rust where to put the matching native webview.
  *
  * Coordinates from `getBoundingClientRect()` are CSS (logical) pixels relative
- * to the window's client area, which is exactly what Tauri's
- * `Webview::set_position` / `set_size` take as `LogicalPosition`/`LogicalSize`.
- * Updates are coalesced to one IPC call per animation frame.
+ * to the shell document's origin. Tauri's `Webview::set_position` takes the
+ * same units but relative to the window's content view, and on macOS the
+ * shell document sits below the title bar inside a full-size content view, so
+ * the viewport size goes along and Rust adds the inset. Updates are coalesced
+ * to one IPC call per animation frame.
  */
-import { api, type ColumnBounds } from "./api";
+import { api, type ColumnBounds, type ShellViewport } from "./api";
 
 export class LayoutEngine {
   private pending = false;
@@ -57,12 +59,14 @@ export class LayoutEngine {
       });
     }
 
+    const viewport: ShellViewport = { height: window.innerHeight };
+
     // Skip the IPC round-trip when nothing moved (common during idle frames).
-    const key = JSON.stringify(bounds);
+    const key = JSON.stringify([viewport, bounds]);
     if (key === this.lastKey) return;
     this.lastKey = key;
 
-    void api.setColumnBounds(bounds).catch((err) => console.error("[layout]", err));
+    void api.setColumnBounds(bounds, viewport).catch((err) => console.error("[layout]", err));
   }
 
   /** Invalidate the cache so the next flush always reaches Rust (e.g. after show/hide). */

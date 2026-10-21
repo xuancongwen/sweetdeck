@@ -5,13 +5,13 @@
 //! invoked *from* the main thread (where synchronous commands run).
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Runtime, State};
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Runtime, State};
 
 use crate::{
     adblock::{self, AdblockState, AdblockStatus},
     columns::{
         column_webview, column_webviews, main_window, new_column_id, save_deck, spawn_column,
-        ColumnConfig, Deck, DeckState,
+        ColumnConfig, Deck, DeckState, SHELL_WEBVIEW,
     },
     injection,
     platforms::{validate_home_url, Platform, PlatformInfo, UserAgentKind},
@@ -42,6 +42,19 @@ pub struct ColumnBounds {
     pub width: f64,
     pub height: f64,
     pub visible: bool,
+}
+
+/// The shell's layout viewport (`window.innerHeight`), in CSS px.
+///
+/// Tauri gives the main window a full-size content view (its default
+/// `TitleBarStyle::Visible` on macOS), so the shell webview extends under the
+/// opaque title bar and WebKit insets the document below it. DOM coordinates
+/// are therefore offset from the content view's by that inset; the shell's
+/// native size minus its viewport recovers it. Zero where there is no inset.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShellViewport {
+    pub height: f64,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -161,13 +174,15 @@ pub async fn set_column_bounds<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, DeckState>,
     bounds: Vec<ColumnBounds>,
+    viewport: ShellViewport,
 ) -> CmdResult<()> {
     let globally_hidden = state.hidden();
+    let inset_top = shell_inset_top(&app, &viewport).map_err(err)?;
     for b in bounds {
         let Ok(webview) = column_webview(&app, &b.id) else { continue };
         if b.visible && !globally_hidden {
             webview
-                .set_position(LogicalPosition::new(b.x, b.y))
+                .set_position(LogicalPosition::new(b.x, b.y + inset_top))
                 .map_err(err)?;
             webview
                 .set_size(LogicalSize::new(b.width.max(1.0), b.height.max(1.0)))
@@ -178,6 +193,21 @@ pub async fn set_column_bounds<R: Runtime>(
         }
     }
     Ok(())
+}
+
+/// How far the shell's document origin sits below the shell webview's own
+/// top edge (see [`ShellViewport`]). Only a top inset is assumed: that is what
+/// a title bar produces, and a left/right one has no known source.
+fn shell_inset_top<R: Runtime>(
+    app: &AppHandle<R>,
+    viewport: &ShellViewport,
+) -> Result<f64, tauri::Error> {
+    let Some(shell) = app.get_webview(SHELL_WEBVIEW) else {
+        return Ok(0.0);
+    };
+    let scale = main_window(app).map(|w| w.scale_factor()).unwrap_or(Ok(1.0))?;
+    let native = shell.size()?.to_logical::<f64>(scale);
+    Ok((native.height - viewport.height).max(0.0).round())
 }
 
 /// Hides/shows every column webview (used while the shell displays a modal).
