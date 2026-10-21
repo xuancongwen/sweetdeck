@@ -62,6 +62,12 @@ Consequences worth knowing:
   Shift+←/→.
 * Reordering never recreates a webview; the DOM nodes are re-appended and the
   next layout frame moves the native views.
+* Header drag-to-reorder uses pointer capture, not HTML5 drag-and-drop. An
+  HTML5 drag starts a *native* drag session, and the column webviews are drop
+  targets of their own, so the drop landed in whichever site was under the
+  cursor and the shell never saw it. After a `pointerdown` on a header, every
+  move/up event reaches the shell regardless of the view under the cursor, so
+  `columns.ts` reorders the DOM live and persists on release.
 
 ## 3. Security model
 
