@@ -174,8 +174,7 @@ body {
   scroll-snap-align: start;
   transition: border-color 120ms ease;
 }
-.column.is-dragging { opacity: 0.5; }
-.column.is-drop-target { border-color: var(--accent); }
+.column.is-dragging { opacity: 0.6; border-color: var(--accent); }
 
 .column__header {
   position: relative;
@@ -186,9 +185,12 @@ body {
   height: 36px;
   padding: 0 6px 0 8px;
   cursor: grab;
+  touch-action: none;
   border-bottom: 1px solid var(--border);
 }
-.column__header:active { cursor: grabbing; }
+.column__header:active,
+body.is-reordering,
+body.is-reordering .column__header { cursor: grabbing; }
 
 .column__badge {
   --accent: var(--accent);
