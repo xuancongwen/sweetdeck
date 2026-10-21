@@ -73,6 +73,7 @@ Consequences worth knowing:
 | Shell CSP | `default-src 'self'`, no remote scripts, `frame-src 'none'`. |
 | Navigation | `platforms.rs::NavPolicy` — each column may only navigate within its platform's hosts (+ login/redirector hosts, + the Mastodon instance host). Any other `http(s)` URL is blocked and opened in the system browser (`open` crate); non-web schemes (app deep links such as `barcelona://`, which the mobile sites fire on load) are blocked and dropped. |
 | Injection sources | Compiled into the binary with `include_str!`. The shell only ever sends a *platform id*; script text never crosses IPC. |
+| Ad blocking | Filter lists are compiled in too and turned into a WebKit content rule list enforced in the network layer (`adblock.rs`). No list is fetched at runtime; the shell only sends a boolean. |
 
 ## 4. Session persistence
 
@@ -121,9 +122,11 @@ blocks the caller until the main thread has built the webview, and calling it
 | `set_columns_visible { visible }` | modal support |
 | `column_action { id, action }` | reload / home / back / devtools / set_nav |
 | `set_column_width { width }` | persist slider |
+| `get_adblock` / `set_adblock { enabled }` | bundled content blocker status / global toggle (docs/ADBLOCK.md) |
 
 Rust → shell events: `deck://page-load` `{ id, url, state }` (progress line
-and current path in each header).
+and current path in each header). `deck://adblock` carries the content
+blocker status (`{ enabled, state, rules, lists, message? }`).
 
 ## 7. Persistence format (`deck.json`)
 

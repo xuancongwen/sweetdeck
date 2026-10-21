@@ -37,6 +37,7 @@ use tauri::{
 };
 
 use crate::{
+    adblock,
     columns::{apply_profile, main_window, new_column_id, DeckError, SHELL_WEBVIEW},
     injection,
     platforms::{intent_url, NavPolicy, Platform, UserAgentKind},
@@ -493,6 +494,7 @@ fn post_to_target<R: Runtime>(app: &AppHandle<R>, text: &str, target: &PostTarge
     let webview = window
         .add_child(builder, position, LogicalSize::new(520.0, 860.0))
         .map_err(|e| e.to_string())?;
+    adblock::attach(app, &webview);
 
     let outcome = poll_poster(&webview);
     if show {

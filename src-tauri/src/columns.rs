@@ -18,7 +18,7 @@ use tauri::{
 use url::Url;
 
 use crate::{
-    injection,
+    adblock, injection,
     platforms::{validate_home_url, NavPolicy, Platform, UserAgentKind},
 };
 
@@ -65,7 +65,14 @@ impl ColumnConfig {
 pub struct Deck {
     pub version: u32,
     pub column_width: u32,
+    /// Global ad / tracker blocking (see `adblock.rs`). On by default.
+    #[serde(default = "default_true")]
+    pub adblock: bool,
     pub columns: Vec<ColumnConfig>,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for Deck {
@@ -73,6 +80,7 @@ impl Default for Deck {
         Deck {
             version: DECK_VERSION,
             column_width: DEFAULT_COLUMN_WIDTH,
+            adblock: true,
             columns: Vec::new(),
         }
     }
@@ -288,7 +296,46 @@ pub fn spawn_column<R: Runtime>(
     builder = apply_profile(app, builder, &col.profile)?;
 
     let webview = window.add_child(builder, PARKED, LogicalSize::new(400.0, 600.0))?;
+    // Queued on the main thread right behind the creation, so the rule list
+    // is in place before the page's sub-resources start loading.
+    adblock::attach(app, &webview);
     Ok(webview)
+}
+
+/// Creates the webviews for every persisted column that does not have one
+/// yet, drops columns that fail to spawn, and saves the result.
+///
+/// Runs at startup — possibly a little after the shell is already up, when
+/// the ad blocker is still compiling its list on first launch. A column added
+/// from the shell in the meantime already has its webview and is kept.
+pub fn restore_columns<R: Runtime>(app: &AppHandle<R>) -> Result<(), DeckError> {
+    let window = main_window(app)?;
+    let state = app.state::<DeckState>();
+    let columns = state.deck.lock().map_err(|e| e.to_string())?.columns.clone();
+
+    let mut keep = Vec::with_capacity(columns.len());
+    for col in &columns {
+        if app.get_webview(&col.webview_label()).is_some() {
+            keep.push(col.id.clone());
+            continue;
+        }
+        match spawn_column(app, &window, col) {
+            Ok(webview) => {
+                if state.hidden() {
+                    let _ = webview.hide();
+                }
+                keep.push(col.id.clone());
+            }
+            Err(e) => log::error!("dropping column {} ({}): {e}", col.id, col.url),
+        }
+    }
+
+    let deck = {
+        let mut deck = state.deck.lock().map_err(|e| e.to_string())?;
+        deck.columns.retain(|c| keep.contains(&c.id));
+        deck.clone()
+    };
+    save_deck(app, &deck)
 }
 
 pub fn main_window<R: Runtime>(app: &AppHandle<R>) -> Result<Window<R>, DeckError> {

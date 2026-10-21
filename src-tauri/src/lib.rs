@@ -9,6 +9,7 @@
 //! tells Rust where to position the native views; Rust injects a document-
 //! start user script per platform that strips the site down to its timeline.
 
+mod adblock;
 mod columns;
 mod commands;
 mod injection;
@@ -20,12 +21,18 @@ use tauri::{
     WebviewUrl,
 };
 
-use columns::{load_deck, save_deck, spawn_column, DeckState, MAIN_WINDOW, SHELL_WEBVIEW};
+use columns::{load_deck, restore_columns, DeckState, MAIN_WINDOW, SHELL_WEBVIEW};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let _ = env_logger::Builder::from_env(
+        env_logger::Env::default().default_filter_or("sweetdeck_lib=info"),
+    )
+    .try_init();
+
     tauri::Builder::default()
         .manage(DeckState::default())
+        .manage(adblock::AdblockState::default())
         .manage(posts::PostStore::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_deck,
@@ -37,6 +44,8 @@ pub fn run() {
             commands::set_columns_visible,
             commands::column_action,
             commands::set_column_width,
+            commands::get_adblock,
+            commands::set_adblock,
             commands::list_posts,
             commands::create_post,
             commands::cancel_post,
@@ -69,16 +78,27 @@ pub fn run() {
 
             // 3. Restore persisted columns. Each becomes a native child webview
             //    parked off-screen until the shell reports its slot geometry.
-            let mut deck = load_deck(&handle).map_err(|e| e.to_string())?;
-            deck.columns.retain(|col| match spawn_column(&handle, &window, col) {
-                Ok(_) => true,
-                Err(e) => {
-                    log::error!("dropping column {} ({}): {e}", col.id, col.url);
-                    false
-                }
-            });
-            save_deck(&handle, &deck).map_err(|e| e.to_string())?;
+            //    With ad blocking on, creation waits for the compiled rule
+            //    list (instant from WebKit's cache; a few seconds on the very
+            //    first launch) so it is attached before the sites load.
+            let deck = load_deck(&handle).map_err(|e| e.to_string())?;
+            let adblock_enabled = deck.adblock;
+            app.state::<adblock::AdblockState>().set_enabled(adblock_enabled);
             *app.state::<DeckState>().deck.lock().unwrap() = deck;
+
+            let restore = {
+                let handle = handle.clone();
+                move || {
+                    if let Err(e) = restore_columns(&handle) {
+                        log::error!("restoring columns failed: {e}");
+                    }
+                }
+            };
+            if adblock_enabled {
+                adblock::prepare(&handle, restore);
+            } else {
+                restore();
+            }
 
             // 4. Scheduled / queued posts run on their own thread; posters are
             //    child webviews of this same window.
