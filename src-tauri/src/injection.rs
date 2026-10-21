@@ -18,6 +18,9 @@
 use crate::columns::ColumnConfig;
 
 const COMMON_JS: &str = include_str!("../injections/common.js");
+const POSTER_JS: &str = include_str!("../injections/poster.js");
+
+use crate::platforms::Platform;
 
 pub fn build_init_script(col: &ColumnConfig) -> String {
     let spec = col.platform.spec();
@@ -37,4 +40,15 @@ pub fn build_init_script(col: &ColumnConfig) -> String {
 /// JS snippet run via `Webview::eval` to flip the site's own nav on/off.
 pub fn set_nav_script(visible: bool) -> String {
     format!("window.__sweetdeck && window.__sweetdeck.setNavVisible({visible});")
+}
+
+/// Document-start script for a *poster* webview (see `posts.rs`). It carries
+/// the text so the page-side script can verify the composer was pre-filled.
+pub fn build_poster_script(platform: Platform, text: &str) -> String {
+    let config = serde_json::json!({
+        "mode": "poster",
+        "platform": platform,
+        "text": text,
+    });
+    format!("(() => {{\n\"use strict\";\nconst SD_CONFIG = {config};\n{POSTER_JS}\n}})();")
 }

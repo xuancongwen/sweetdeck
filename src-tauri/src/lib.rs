@@ -13,6 +13,7 @@ mod columns;
 mod commands;
 mod injection;
 mod platforms;
+mod posts;
 
 use tauri::{
     webview::WebviewBuilder, window::WindowBuilder, LogicalPosition, LogicalSize, Manager,
@@ -25,6 +26,7 @@ use columns::{load_deck, save_deck, spawn_column, DeckState, MAIN_WINDOW, SHELL_
 pub fn run() {
     tauri::Builder::default()
         .manage(DeckState::default())
+        .manage(posts::PostStore::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_deck,
             commands::list_platforms,
@@ -35,6 +37,11 @@ pub fn run() {
             commands::set_columns_visible,
             commands::column_action,
             commands::set_column_width,
+            commands::list_posts,
+            commands::create_post,
+            commands::cancel_post,
+            commands::retry_post,
+            commands::delete_post,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -72,6 +79,10 @@ pub fn run() {
             });
             save_deck(&handle, &deck).map_err(|e| e.to_string())?;
             *app.state::<DeckState>().deck.lock().unwrap() = deck;
+
+            // 4. Scheduled / queued posts run on their own thread; posters are
+            //    child webviews of this same window.
+            posts::start_scheduler(handle.clone());
 
             Ok(())
         })

@@ -94,6 +94,14 @@ Always hidden: desktop side panes, `.sign-in-banner`, `.getting-started__trends`
 widened to 100%. The JS only hides "download the app" banners. Keep the
 account's *advanced web interface* **off** — SweetDeck is the multi-column UI.
 
+## Poster script (`poster.js`)
+
+Crossposting uses a separate document-start script loaded *instead of* the
+cleaners into a hidden poster webview. It contains one recipe per platform
+(`loggedOut`, `composer`, `submit`, `done`, `error`) and publishes its state
+in `window.__sdPoster.status` for Rust to poll. See
+[CROSSPOST.md](CROSSPOST.md).
+
 ## Writing / fixing a rule
 
 1. Add a column, click its ☰ to confirm what counts as "nav", open devtools

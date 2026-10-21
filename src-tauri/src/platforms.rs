@@ -67,6 +67,17 @@ impl Platform {
         Platform::Mastodon,
     ];
 
+    /// Characters the platform's composer accepts (default tiers; X Premium and
+    /// some Mastodon instances allow more — tune here if your accounts do).
+    pub fn char_limit(self) -> usize {
+        match self {
+            Platform::X => 280,
+            Platform::Threads => 500,
+            Platform::Bluesky => 300,
+            Platform::Mastodon => 500,
+        }
+    }
+
     pub fn spec(self) -> PlatformSpec {
         match self {
             Platform::X => PlatformSpec {
@@ -129,6 +140,7 @@ pub struct PlatformInfo {
     pub hosts: Vec<&'static str>,
     pub needs_instance: bool,
     pub accent: &'static str,
+    pub char_limit: usize,
 }
 
 impl From<PlatformSpec> for PlatformInfo {
@@ -140,6 +152,7 @@ impl From<PlatformSpec> for PlatformInfo {
             hosts: s.hosts.to_vec(),
             needs_instance: s.needs_instance,
             accent: s.accent,
+            char_limit: s.id.char_limit(),
         }
     }
 }
@@ -200,5 +213,23 @@ pub fn validate_home_url(platform: Platform, raw: Option<&str>) -> Result<Url, S
             spec.hosts.join(" or ")
         ));
     }
+    Ok(url)
+}
+
+/// The platform's "share intent" URL: opens its composer pre-filled with `text`.
+/// This is the only way SweetDeck puts text into a composer — no typing is
+/// simulated, so it survives editor rewrites on the sites.
+pub fn intent_url(platform: Platform, host: Option<&str>, text: &str) -> Result<Url, String> {
+    let base = match platform {
+        Platform::X => "https://x.com/intent/post".to_string(),
+        Platform::Threads => "https://www.threads.com/intent/post".to_string(),
+        Platform::Bluesky => "https://bsky.app/intent/compose".to_string(),
+        Platform::Mastodon => {
+            let host = host.filter(|h| !h.is_empty()).ok_or("Mastodon target needs an instance host")?;
+            format!("https://{host}/share")
+        }
+    };
+    let mut url = Url::parse(&base).map_err(|e| e.to_string())?;
+    url.query_pairs_mut().append_pair("text", text);
     Ok(url)
 }

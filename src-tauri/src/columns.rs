@@ -160,7 +160,7 @@ struct PageLoadPayload {
 ///   app-local-data dir for the `default` profile automatically.
 /// * macOS: `WKWebsiteDataStore(forIdentifier:)` (macOS ≥ 14) keyed by a
 ///   stable 16-byte hash of the profile name.
-fn apply_profile<R: Runtime>(
+pub(crate) fn apply_profile<R: Runtime>(
     app: &AppHandle<R>,
     builder: WebviewBuilder<R>,
     profile: &str,
@@ -267,10 +267,11 @@ pub fn column_webview<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<Webvie
         .ok_or_else(|| format!("column `{id}` has no webview").into())
 }
 
-/// All column webviews (everything on the main window except the shell).
+/// All column webviews (`col-*`). Poster webviews (`post-*`) are excluded so
+/// hiding the deck for a modal never interrupts a post in flight.
 pub fn column_webviews<R: Runtime>(app: &AppHandle<R>) -> Vec<Webview<R>> {
     app.webviews()
         .into_values()
-        .filter(|w| w.label() != SHELL_WEBVIEW)
+        .filter(|w| w.label().starts_with("col-"))
         .collect()
 }

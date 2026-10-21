@@ -10,6 +10,7 @@
 import { api } from "./api";
 import { AddColumnDialog } from "./dialog";
 import { ColumnManager } from "./columns";
+import { ComposeDialog, PostsDialog } from "./compose";
 import { LayoutEngine } from "./layout";
 
 async function boot(): Promise<void> {
@@ -29,6 +30,14 @@ async function boot(): Promise<void> {
   columns.setColumns(deck.columns);
 
   await api.onPageLoad((ev) => columns.updatePageState(ev.id, ev.url, ev.state));
+
+  // ---- crossposting --------------------------------------------------------
+  const posts = new PostsDialog();
+  const compose = new ComposeDialog(platforms, () => columns.list);
+  await posts.load();
+  await api.onPostUpdate((update) => posts.apply(update));
+  document.getElementById("open-compose")!.addEventListener("click", () => void compose.open());
+  document.getElementById("open-scheduled")!.addEventListener("click", () => void posts.open());
 
   // ---- top bar -------------------------------------------------------------
   document.getElementById("add-column")!.addEventListener("click", () => void dialog.open());
@@ -56,7 +65,8 @@ async function boot(): Promise<void> {
   window.addEventListener("keydown", (e) => {
     if (e.shiftKey && e.key === "ArrowLeft") scrollBy(-1);
     if (e.shiftKey && e.key === "ArrowRight") scrollBy(1);
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") void dialog.open();
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === "n") void compose.open();
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") void dialog.open();
   });
 
   // Keep native views glued to their slots while the deck scrolls smoothly.

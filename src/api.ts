@@ -38,6 +38,7 @@ export interface PlatformInfo {
   /** true when the user must supply an instance URL (Mastodon). */
   needsInstance: boolean;
   accent: string;
+  charLimit: number;
 }
 
 export interface ColumnBounds {
@@ -69,6 +70,45 @@ export interface PageLoadEvent {
   state: "started" | "finished";
 }
 
+// ---- crossposting / scheduling ------------------------------------------
+
+export interface PostTarget {
+  platform: Platform;
+  profile: string;
+  /** Mastodon instance host; omitted for other platforms. */
+  host?: string | null;
+  userAgent: UserAgentKind;
+}
+
+export type TargetState = "pending" | "posting" | "posted" | "failed";
+export type PostStatus = "pending" | "posting" | "done" | "failed" | "cancelled";
+
+export interface TargetResult {
+  target: PostTarget;
+  state: TargetState;
+  message: string;
+  finishedAt: number | null;
+}
+
+export interface ScheduledPost {
+  id: string;
+  text: string;
+  /** epoch ms */
+  scheduledAt: number;
+  createdAt: number;
+  status: PostStatus;
+  results: TargetResult[];
+}
+
+export interface NewPost {
+  text: string;
+  targets: PostTarget[];
+  /** epoch ms; omit to post now */
+  scheduledAt?: number | null;
+}
+
+export type PostUpdate = ScheduledPost | { id: string; deleted: true };
+
 export const api = {
   getDeck: () => invoke<Deck>("get_deck"),
   listPlatforms: () => invoke<PlatformInfo[]>("list_platforms"),
@@ -82,4 +122,12 @@ export const api = {
 
   onPageLoad: (handler: (e: PageLoadEvent) => void): Promise<UnlistenFn> =>
     listen<PageLoadEvent>("deck://page-load", (ev) => handler(ev.payload)),
+
+  listPosts: () => invoke<ScheduledPost[]>("list_posts"),
+  createPost: (req: NewPost) => invoke<ScheduledPost>("create_post", { req }),
+  cancelPost: (id: string) => invoke<void>("cancel_post", { id }),
+  retryPost: (id: string) => invoke<void>("retry_post", { id }),
+  deletePost: (id: string) => invoke<void>("delete_post", { id }),
+  onPostUpdate: (handler: (e: PostUpdate) => void): Promise<UnlistenFn> =>
+    listen<PostUpdate>("deck://post-update", (ev) => handler(ev.payload)),
 };

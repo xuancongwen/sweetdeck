@@ -15,6 +15,11 @@ fn main() {
             "set_columns_visible",
             "column_action",
             "set_column_width",
+            "list_posts",
+            "create_post",
+            "cancel_post",
+            "retry_post",
+            "delete_post",
         ])),
     )
     .expect("failed to run tauri-build");
