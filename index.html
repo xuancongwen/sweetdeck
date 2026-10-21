@@ -30,6 +30,8 @@
       </div>
 
       <div class="topbar__actions">
+        <button class="btn" id="open-scheduled" title="Queued and sent posts">🕒 Posts <span class="pill" id="scheduled-count" hidden>0</span></button>
+        <button class="btn" id="open-compose" title="Write once, post to several columns (Ctrl+Shift+N)">✎ Compose</button>
         <button class="btn btn--primary" id="add-column">＋ Add column</button>
       </div>
     </header>
@@ -80,6 +82,64 @@
         </div>
       </form>
     </dialog>
+
+    <!-- Compose: one text, many targets, now or later. -->
+    <dialog id="compose-dialog" class="dialog dialog--wide">
+      <form id="compose-form" class="dialog__form" method="dialog">
+        <h2 class="dialog__title">Compose</h2>
+
+        <label class="field">
+          <span class="field__label">Text</span>
+          <textarea id="compose-text" rows="6" required placeholder="What's happening?"></textarea>
+          <small class="field__hint" id="compose-counter"></small>
+        </label>
+
+        <fieldset class="targets" id="compose-targets" aria-label="Post to">
+          <legend class="field__label">Post to</legend>
+          <!-- one checkbox per logged-in column (platform · profile), filled by src/compose.ts -->
+        </fieldset>
+
+        <div class="field-row field-row--end">
+          <label class="field field--inline">
+            <span class="field__label">Schedule for</span>
+            <input type="datetime-local" id="compose-when" />
+          </label>
+          <div class="dialog__actions">
+            <button type="button" class="btn" id="compose-cancel">Cancel</button>
+            <button type="button" class="btn" id="compose-schedule">Schedule</button>
+            <button type="submit" class="btn btn--primary" id="compose-now">Post now</button>
+          </div>
+        </div>
+        <small class="field__hint">Posts go out through the matching column's logged-in session. Scheduled posts need SweetDeck to be running at that time; anything missed is sent at the next launch.</small>
+      </form>
+    </dialog>
+
+    <!-- Queue / history of crossposts. -->
+    <dialog id="scheduled-dialog" class="dialog dialog--wide">
+      <div class="dialog__form">
+        <div class="dialog__header">
+          <h2 class="dialog__title">Posts</h2>
+          <button type="button" class="btn btn--icon" id="scheduled-close" title="Close">✕</button>
+        </div>
+        <div class="posts" id="posts-list"></div>
+      </div>
+    </dialog>
+
+    <template id="post-template">
+      <article class="post">
+        <header class="post__header">
+          <span class="post__status" data-role="status"></span>
+          <time class="post__time" data-role="time"></time>
+          <div class="post__actions">
+            <button class="btn btn--icon" data-action="retry" title="Retry failed targets">↻</button>
+            <button class="btn btn--icon" data-action="cancel" title="Cancel">⏹</button>
+            <button class="btn btn--icon btn--danger" data-action="delete" title="Delete">✕</button>
+          </div>
+        </header>
+        <p class="post__text" data-role="text"></p>
+        <ul class="post__targets" data-role="targets"></ul>
+      </article>
+    </template>
 
     <template id="column-template">
       <section class="column" draggable="false">

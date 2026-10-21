@@ -14,6 +14,7 @@ use crate::{
     },
     injection,
     platforms::{validate_home_url, Platform, PlatformInfo, UserAgentKind},
+    posts::{self, NewPost, PostStore, ScheduledPost},
 };
 
 type CmdResult<T> = Result<T, String>;
@@ -253,4 +254,31 @@ pub async fn set_column_width<R: Runtime>(
         deck.clone()
     };
     save_deck(&app, &deck).map_err(err)
+}
+
+// ------------------------------------------------------------- crossposting
+
+#[tauri::command]
+pub async fn list_posts(store: State<'_, PostStore>) -> CmdResult<Vec<ScheduledPost>> {
+    Ok(store.posts.lock().map_err(err)?.clone())
+}
+
+#[tauri::command]
+pub async fn create_post<R: Runtime>(app: AppHandle<R>, req: NewPost) -> CmdResult<ScheduledPost> {
+    posts::create(&app, req)
+}
+
+#[tauri::command]
+pub async fn cancel_post<R: Runtime>(app: AppHandle<R>, id: String) -> CmdResult<()> {
+    posts::cancel(&app, &id)
+}
+
+#[tauri::command]
+pub async fn retry_post<R: Runtime>(app: AppHandle<R>, id: String) -> CmdResult<()> {
+    posts::retry(&app, &id)
+}
+
+#[tauri::command]
+pub async fn delete_post<R: Runtime>(app: AppHandle<R>, id: String) -> CmdResult<()> {
+    posts::delete(&app, &id)
 }

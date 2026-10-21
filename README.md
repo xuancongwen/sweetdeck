@@ -30,6 +30,9 @@ client, embedded as a native WebKit view and stripped down to its timeline.
 * **No frame-busting to bypass.** A child webview is a top-level browsing
   context, not an `<iframe>`, so `X-Frame-Options` and CSP `frame-ancestors`
   never apply. Nothing is proxied, no headers are rewritten.
+* **Crossposting without APIs.** A hidden *poster* webview reuses a column's
+  session, opens the platform's share-intent URL with your text and presses
+  its own Post button. A local scheduler sends queued posts when due.
 * **DOM cleansing by user script.** Rust registers a document-start script per
   column (`src-tauri/injections/`) that injects CSS and runs mutation-driven
   cleaners to remove sidebars, nav bars, ads and "get the app" prompts. The ☰
@@ -86,6 +89,9 @@ cd src-tauri && cargo check && cargo clippy
 * **Logging in** happens inside the column exactly like in a browser. Use
   password logins; Google/Apple SSO popups are not supported inside webviews.
 * Links that leave a platform open in your default browser.
+* **Compose** (Ctrl+Shift+N) writes one post to any set of your columns, now
+  or at a scheduled time; **Posts** shows the queue and per-target results.
+  See [docs/CROSSPOST.md](docs/CROSSPOST.md).
 
 Your layout is stored in `deck.json` under the app config directory
 (`~/.config/com.samwen.sweetdeck/` on Linux, `~/Library/Application
@@ -103,6 +109,7 @@ app's local-data directory (`~/.local/share/com.samwen.sweetdeck/` on Linux).
 │   ├── layout.ts              #   measures slots → positions native webviews
 │   ├── columns.ts             #   column chrome, actions, drag-reorder
 │   ├── dialog.ts              #   "Add column" modal
+│   ├── compose.ts             #   Compose + Posts dialogs (crossposting)
 │   └── style.css
 ├── src-tauri/
 │   ├── tauri.conf.json        # no config windows; CSP; capability wiring
@@ -114,6 +121,7 @@ app's local-data directory (`~/.local/share/com.samwen.sweetdeck/` on Linux).
 │       ├── platforms.rs       #   catalogue, UAs, host allow-lists, nav policy
 │       ├── columns.rs         #   deck state, persistence, webview lifecycle
 │       ├── commands.rs        #   IPC commands (all async)
+│       ├── posts.rs           #   crosspost queue, scheduler thread, poster flow
 │       └── injection.rs       #   assembles the document-start script
 ├── scripts/
 │   ├── wt.sh                  # git worktree manager
@@ -121,7 +129,7 @@ app's local-data directory (`~/.local/share/com.samwen.sweetdeck/` on Linux).
 │   └── git-hooks/             # prepare-commit-msg, commit-msg, pre-commit
 ├── mcp/trackstar-server/      # MCP server for the Trackstar project tracker
 ├── .mcp.json                  # Claude Code project-scope MCP config
-└── docs/                      # ARCHITECTURE, INJECTIONS, WORKTREES, MCP
+└── docs/                      # ARCHITECTURE, INJECTIONS, CROSSPOST, WORKTREES, MCP
 ```
 
 ## Git workflow
@@ -148,6 +156,8 @@ updated and closed as milestones land. See [docs/MCP.md](docs/MCP.md).
   them quickly; see docs/INJECTIONS.md.
 * WebKitGTK stores cookies in a plain-text file under the app data dir (Tauri's
   default). Treat `~/.local/share/com.samwen.sweetdeck/` like a browser profile.
+* Crossposting is text-only and relies on each site's composer; a redesign
+  can break a poster recipe (see docs/CROSSPOST.md for debugging).
 * Threads selectors are heuristic (obfuscated class names) and need
   verification against a logged-in session.
 
