@@ -87,8 +87,9 @@ cd src-tauri && cargo check && cargo clippy
 * **Scrolling the deck**: ◀ ▶ buttons, Shift+←/→, or a mouse wheel over the top
   bar. (Wheel events over a native webview go to that site.)
 * **Width** slider resizes every column; sites re-flow to their mobile layout.
-* **Logging in** happens inside the column exactly like in a browser. Use
-  password logins; Google/Apple SSO popups are not supported inside webviews.
+* **Logging in** happens inside the column exactly like in a browser, with
+  your password manager filling or pasting the credentials — see
+  [Logging in and password managers](#logging-in-and-password-managers).
 * Links that leave a platform open in your default browser.
 * **Compose** (Ctrl+Shift+N) writes one post to any set of your columns, now
   or at a scheduled time; **Posts** shows the queue and per-target results.
@@ -99,6 +100,44 @@ Your layout is stored in `deck.json` under the app config directory
 (`~/.config/com.samwen.sweetdeck/` on Linux, `~/Library/Application
 Support/com.samwen.sweetdeck/` on macOS). Cookies and site data live under the
 app's local-data directory (`~/.local/share/com.samwen.sweetdeck/` on Linux).
+
+## Logging in and password managers
+
+A column is a native WebKit view, not a browser tab, so browser extensions
+(the 1Password or Bitwarden extension) cannot run inside it. Log in with the
+site's own password form and let your manager fill it from its desktop app:
+
+| Manager | macOS | Linux |
+| --- | --- | --- |
+| **1Password** | *Universal Autofill*: click the username field and press ⌘\ (or open Quick Access, ⇧⌘Space, and choose *Fill*). Needs 1Password's Accessibility permission and a **signed** SweetDeck build (below). | Copy & paste from the 1Password app; Universal Autofill is Mac-only. |
+| **Bitwarden** | Copy & paste from the desktop app. Bitwarden has no app-level autofill on desktop. | Same. |
+| **KeePassXC** | Auto-Type into the focused field. The window title is `SweetDeck`, so give your entries a window association on it, or use the "select entry" Auto-Type shortcut. | Same (X11; on Wayland Auto-Type depends on the compositor). |
+| **Apple Passwords** | Copy from the Passwords app. Whether the system AutoFill menu also appears inside a column depends on the macOS version; it is reported to on macOS 26. | — |
+
+What SweetDeck does to keep this working:
+
+* The site-stripping rules never hide a box that contains a username,
+  password or one-time-code field, and sites cannot cancel paste into one.
+* Nothing intercepts the managers' shortcuts: the shell binds only ⌘N, ⌘⇧N
+  and Shift+←/→, and only while the shell itself is focused.
+* Sessions persist per column profile, so you log in once per account.
+
+**Signed build for 1Password Universal Autofill.** 1Password refuses to fill
+into apps whose code signature is *ad-hoc* — which is what `tauri dev` and an
+unsigned `tauri build` produce. Sign the bundle with any Apple-issued identity
+(the *Apple Development* certificate of a free developer account is enough):
+
+```bash
+security find-identity -v -p codesigning        # list your identities
+APPLE_SIGNING_IDENTITY="Apple Development: Your Name (TEAMID)" npm run app:build
+open src-tauri/target/release/bundle/macos/SweetDeck.app
+```
+
+The first fill into a column asks whether to link the login to SweetDeck;
+*Always Allow* remembers it. Google / Apple "Sign in with…" popups are not
+supported inside webviews — use the password form (or an app password).
+Passkeys do not work in columns either: WebKit only enables WebAuthn in
+embedded web views for apps holding the browser entitlement.
 
 ## Repository layout
 

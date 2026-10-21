@@ -36,7 +36,8 @@ exists and re-asserted after every mutation burst. `<html>` is tagged with
 | Member | Use |
 | --- | --- |
 | `register(fn)` | add a cleaner; runs after each DOM mutation burst (idle-callback debounced) and on route change |
-| `hide(el, reason)` / `hideAll(selector, reason)` | `display:none !important` + `data-sd-hidden="<reason>"` marker so re-renders are cheap to skip |
+| `hide(el, reason)` / `hideAll(selector, reason)` | `display:none !important` + `data-sd-hidden="<reason>"` marker so re-renders are cheap to skip. **Refuses** elements that hold a credential field (see `holdsCredentials`) — a login form is never clutter |
+| `holdsCredentials(el)` | `true` when `el` is or contains a password / `autocomplete=username|current-password|new-password|one-time-code` input (or LinkedIn's `session_key` / `session_password`). Use it in a cleaner before hiding a box found by heuristics |
 | `fixedAncestor(el)` | nearest `position: fixed|sticky` ancestor (overlays, rails, banners) |
 | `hideAppStoreBanners()` | always-on cleaner: any fixed box containing an App Store / Play Store / OneLink link |
 | `setNavVisible(bool)` / `toggleNav()` | flips `sd-nav-visible` on `<html>` |
@@ -149,3 +150,8 @@ in `window.__sdPoster.status` for Rust to poll. See
    when they should be toggleable; put anything that needs text or geometry in
    `<platform>.js` via `SD.register(...)`.
 4. `cargo build` — the sources are compiled in; no bundler step.
+5. Keep logins fillable. Password managers fill the site's own form (see
+   ARCHITECTURE §8), so a rule must never hide it: `hide()` already refuses
+   boxes with credential fields, but static CSS does not go through `hide()`
+   — scope promo/sign-up selectors tightly (`[data-testid="signUpBtn"]`, not
+   `[role="dialog"]`) and check the logged-out page as well as the timeline.
