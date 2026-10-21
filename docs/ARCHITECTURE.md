@@ -144,3 +144,38 @@ blocker status (`{ enabled, state, rules, lists, message? }`).
 Written atomically (temp file + rename). A corrupt file is moved aside and the
 app starts empty rather than failing to launch. Older versions are migrated in
 place on load (see §5 for v1 → v2).
+
+## 8. Logging in and password managers
+
+Columns are plain `WKWebView` / WebKitGTK views: there is no extension host,
+so the 1Password and Bitwarden *browser* extensions never see them. Logging in
+relies on the managers' app-level paths; SweetDeck's job is not to break them.
+
+| Path | How it reaches a column | What it depends on |
+| --- | --- | --- |
+| **1Password Universal Autofill** (macOS) | Finds the focused text field through the Accessibility API and types into it. WebKit exposes form controls as AX elements, so a focused `<input>` in any column qualifies. | 1Password (≥ 8.7.1) verifies the target app's code signature and rejects **ad-hoc** signatures. `tauri dev` binaries and unsigned `tauri build` bundles are ad-hoc; build with `APPLE_SIGNING_IDENTITY` set (or `bundle.macOS.signingIdentity`). Items are linked to the bundle id `com.samwen.sweetdeck`. |
+| **System AutoFill** (Apple Passwords; 1Password / Bitwarden as credential providers) | Offered by macOS in Safari and native text fields. Whether it appears inside a `WKWebView` depends on the macOS version (reported to work on macOS 26); nothing to configure on our side. | — |
+| **KeePassXC Auto-Type** | Synthesises keystrokes into the focused window and matches on the window title. | The window title is `SweetDeck`; entries need a window association on it. |
+| **Copy & paste** (Bitwarden; everything on Linux) | The user pastes into the site's form. | Tauri installs the default macOS **Edit** menu (`Menu::default`), so ⌘V reaches the webview. `common.js` stops the site from cancelling `paste` on credential fields. |
+
+Rules in the injection runtime (`common.js`):
+
+* `hide()` refuses any element that is, or contains, a *credential field*:
+  `input[type=password]`, `autocomplete` of `username` / `current-password` /
+  `new-password` / `one-time-code`, LinkedIn's `session_key` /
+  `session_password`. Heuristic cleaners (app-store links, promo text, heading
+  walk-ups) could otherwise swallow a login card together with the "Get the
+  app" link rendered next to it.
+* A capturing `paste` listener on `document` calls `stopImmediatePropagation`
+  for those fields. The site's handlers (React listens on its root container,
+  below `document`) never run, and the default insertion proceeds because
+  nothing calls `preventDefault`.
+
+Keyboard: the shell binds only ⌘/Ctrl+N, ⌘/Ctrl+Shift+N and Shift+←/→, and
+only while the shell webview is focused. A focused column receives every other
+key, including ⌘\ (1Password) and the KeePassXC Auto-Type shortcut.
+
+Not supported: Google / Apple SSO popups (`NavPolicy` blocks navigations to
+foreign hosts and opens them in the system browser, where the session does not
+transfer back) and passkeys (WebKit enables WebAuthn in `WKWebView` only for
+apps with the browser public-key-credential entitlement).

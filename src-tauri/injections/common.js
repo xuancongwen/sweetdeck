@@ -15,6 +15,11 @@
  *      router changes route — debounced to one pass per idle frame.
  *   4. Expose `window.__sweetdeck` for Rust (`Webview::eval`) and for the
  *      platform scripts that follow.
+ *   5. Stay out of the way of password managers: a column cannot run browser
+ *      extensions, so logins are filled by a desktop manager (1Password
+ *      Universal Autofill, KeePassXC Auto-Type, system AutoFill) or pasted.
+ *      Cleaners therefore never hide a box that holds a credential field, and
+ *      the site is not allowed to cancel paste into one.
  * ========================================================================== */
 (() => {
   if (window.__sweetdeck) return; // document-start can fire twice on bfcache restores
@@ -26,6 +31,47 @@
   let scheduled = false;
 
   const html = () => document.documentElement;
+
+  /* ---- Password-manager friendliness -------------------------------------
+   * Fields a password manager fills: the site's own password / username /
+   * one-time-code inputs (standard `autocomplete` tokens; LinkedIn names its
+   * fields instead). Anything that contains one of these is login UI, however
+   * promotional the rest of the box looks ("Get the app", "Sign up", …).
+   */
+  const CREDENTIAL_FIELDS = [
+    'input[type="password"]',
+    'input[autocomplete="username"]',
+    'input[autocomplete="current-password"]',
+    'input[autocomplete="new-password"]',
+    'input[autocomplete="one-time-code"]',
+    'input[name="session_key"]',
+    'input[name="session_password"]',
+  ].join(", ");
+
+  /** `true` when `el` is, or contains, a field a password manager would fill. */
+  function holdsCredentials(el) {
+    if (!el || el.nodeType !== 1) return false;
+    return el.matches(CREDENTIAL_FIELDS) || !!el.querySelector(CREDENTIAL_FIELDS);
+  }
+
+  /**
+   * Sites sometimes cancel `paste` on login fields ("type your password").
+   * Bitwarden's desktop app has no autofill into other apps, so copy & paste
+   * is its only route into a column. A capturing listener on the document runs
+   * before the site's handlers (React listens on its root container) and stops
+   * them from seeing the event; the browser's default action — inserting the
+   * text — still happens because nothing calls preventDefault.
+   */
+  function protectPaste() {
+    document.addEventListener(
+      "paste",
+      (e) => {
+        const t = e.target;
+        if (t instanceof HTMLInputElement && t.matches(CREDENTIAL_FIELDS)) e.stopImmediatePropagation();
+      },
+      true
+    );
+  }
 
   function ensureStyle() {
     const root = html();
@@ -60,9 +106,14 @@
     idle(runCleaners, { timeout: 250 });
   }
 
-  /** Hide one element permanently (inline + marker so re-renders are cheap to skip). */
+  /**
+   * Hide one element permanently (inline + marker so re-renders are cheap to
+   * skip). Refuses boxes that hold a credential field: a sign-in form is never
+   * clutter, even when a heuristic (app-store link, promo text) matches it.
+   */
   function hide(el, reason) {
     if (!el || el.dataset.sdHidden) return false;
+    if (holdsCredentials(el)) return false;
     el.dataset.sdHidden = reason || "1";
     el.style.setProperty("display", "none", "important");
     return true;
@@ -153,6 +204,7 @@
     hideAll,
     fixedAncestor,
     hideAppStoreBanners,
+    holdsCredentials,
     inspect,
     /** Register a cleaner: `fn(document)` runs after every DOM mutation burst. */
     register(fn) {
@@ -171,5 +223,6 @@
 
   // Always-on cleaner: app-store overlays are universal across the platforms.
   cleaners.push(hideAppStoreBanners);
+  protectPaste();
   start();
 })();
