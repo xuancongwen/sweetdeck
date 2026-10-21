@@ -5,7 +5,7 @@ description = "Lightweight multi-column social media deck (X, Threads, Bluesky, 
 authors = ["Sam Wen"]
 license = "MIT"
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.80"
 
 [lib]
 name = "sweetdeck_lib"
@@ -23,6 +23,29 @@ url = "2"
 # Opens links that leave a platform in the user's default browser.
 open = "5"
 log = "0.4"
+# Log sink: RUST_LOG overrides; default prints this crate at info level.
+env_logger = "0.11"
+# Converts the bundled EasyList / EasyPrivacy text into WebKit content-blocker JSON.
+adblock = { version = "0.13", features = ["content-blocking"] }
+
+# Content-blocker plumbing (src/adblock/). Versions track the ones wry pulls in
+# so the raw WKWebView / WebKitWebView handles Tauri hands out line up.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSString", "NSError"] }
+objc2-web-kit = { version = "0.3", features = [
+  "block2",
+  "WKContentRuleList",
+  "WKContentRuleListStore",
+  "WKUserContentController",
+  "WKWebView",
+  "WKWebViewConfiguration",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "2.0", features = ["v2_24"] }
+webkit2gtk-sys = { version = "2.0", features = ["v2_24"] }
 
 [profile.release]
 codegen-units = 1

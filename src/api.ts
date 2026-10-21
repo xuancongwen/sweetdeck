@@ -28,7 +28,22 @@ export interface ColumnConfig {
 export interface Deck {
   version: number;
   columnWidth: number;
+  /** Global ad / tracker blocking in every column. */
+  adblock: boolean;
   columns: ColumnConfig[];
+}
+
+/** Compile state of the bundled filter lists (independent of `enabled`). */
+export type AdblockCompileState = "idle" | "compiling" | "ready" | "failed";
+
+export interface AdblockStatus {
+  enabled: boolean;
+  state: AdblockCompileState;
+  /** Content-blocker rules in the compiled list; 0 until ready. */
+  rules: number;
+  /** Names of the bundled lists, e.g. ["EasyList", "EasyPrivacy"]. */
+  lists: string[];
+  message?: string;
 }
 
 export interface PlatformInfo {
@@ -122,6 +137,11 @@ export const api = {
   setColumnsVisible: (visible: boolean) => invoke<void>("set_columns_visible", { visible }),
   columnAction: (id: string, action: ColumnAction) => invoke<void>("column_action", { id, action }),
   setColumnWidth: (width: number) => invoke<void>("set_column_width", { width }),
+
+  getAdblock: () => invoke<AdblockStatus>("get_adblock"),
+  setAdblock: (enabled: boolean) => invoke<AdblockStatus>("set_adblock", { enabled }),
+  onAdblock: (handler: (s: AdblockStatus) => void): Promise<UnlistenFn> =>
+    listen<AdblockStatus>("deck://adblock", (ev) => handler(ev.payload)),
 
   onPageLoad: (handler: (e: PageLoadEvent) => void): Promise<UnlistenFn> =>
     listen<PageLoadEvent>("deck://page-load", (ev) => handler(ev.payload)),

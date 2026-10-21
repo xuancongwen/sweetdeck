@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Runtime, State};
 
 use crate::{
+    adblock::{self, AdblockState, AdblockStatus},
     columns::{
         column_webview, column_webviews, main_window, new_column_id, save_deck, spawn_column,
         ColumnConfig, Deck, DeckState,
@@ -254,6 +255,33 @@ pub async fn set_column_width<R: Runtime>(
         deck.clone()
     };
     save_deck(&app, &deck).map_err(err)
+}
+
+// ------------------------------------------------------------------ adblock
+
+#[tauri::command]
+pub async fn get_adblock(state: State<'_, AdblockState>) -> CmdResult<AdblockStatus> {
+    Ok(state.status())
+}
+
+/// Global toggle: persists the flag, then attaches/detaches the compiled rule
+/// list on every column and reloads them. The returned status may still be
+/// `compiling` on first enable; the shell gets `deck://adblock` when it settles.
+#[tauri::command]
+pub async fn set_adblock<R: Runtime>(
+    app: AppHandle<R>,
+    deck_state: State<'_, DeckState>,
+    adblock_state: State<'_, AdblockState>,
+    enabled: bool,
+) -> CmdResult<AdblockStatus> {
+    let deck = {
+        let mut deck = deck_state.deck.lock().map_err(err)?;
+        deck.adblock = enabled;
+        deck.clone()
+    };
+    save_deck(&app, &deck).map_err(err)?;
+    adblock::set_enabled(&app, enabled);
+    Ok(adblock_state.status())
 }
 
 // ------------------------------------------------------------- crossposting

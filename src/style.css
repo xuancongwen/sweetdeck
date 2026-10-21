@@ -56,7 +56,7 @@ body {
 .topbar__brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .topbar__logo { color: var(--accent); font-size: 18px; }
 .topbar__center { display: flex; align-items: center; gap: 8px; }
-.topbar__actions { display: flex; justify-content: flex-end; }
+.topbar__actions { display: flex; justify-content: flex-end; gap: 6px; }
 
 .topbar__width {
   display: flex;
@@ -97,6 +97,15 @@ body {
 .btn--icon:hover { color: var(--text); }
 .btn--icon.is-active { color: var(--accent); border-color: var(--accent); }
 .btn--danger:hover { color: var(--danger); border-color: var(--danger); }
+
+/* On/off buttons (top-bar Adblock). `is-active` = on, `is-busy` = working. */
+.btn--toggle { color: var(--text-muted); }
+.btn--toggle.is-active { color: var(--accent); border-color: var(--accent); }
+.btn--toggle.is-busy { color: var(--text); animation: pulse 1.2s ease-in-out infinite; }
+.btn--toggle.is-failed { color: var(--danger); border-color: var(--danger); }
+@keyframes pulse {
+  50% { opacity: 0.45; }
+}
 .btn:disabled { opacity: 0.5; cursor: default; }
 
 /* ------------------------------------------------------------------- deck */
@@ -147,6 +156,8 @@ body {
   text-align: center;
   color: var(--text-muted);
 }
+/* `display: grid` above would otherwise beat the UA's [hidden] rule. */
+.deck__empty[hidden] { display: none; }
 
 /* ----------------------------------------------------------------- column */
 

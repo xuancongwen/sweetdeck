@@ -1,0 +1,18 @@
+//! Fallback for platforms without a content-blocker API binding (Windows).
+//! Blocking is reported as failed and the webviews load unfiltered.
+
+use std::path::PathBuf;
+
+use tauri::webview::PlatformWebview;
+
+pub fn compile(
+    _storage_dir: PathBuf,
+    _identifier: String,
+    _json: String,
+    done: impl FnOnce(Result<(), String>) + 'static,
+) {
+    done(Err("ad blocking is not supported on this platform".into()));
+}
+
+pub fn attach(_pw: &PlatformWebview, _label: &str) {}
+pub fn detach(_pw: &PlatformWebview, _label: &str) {}
