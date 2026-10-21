@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "IPC grant for the SweetDeck shell webview only. Remote column webviews (x.com, threads.com, bsky.app, Mastodon) intentionally have NO capability and therefore no IPC, no Tauri API and no access to these commands.",
+  "windows": ["main"],
+  "webviews": ["shell"],
+  "permissions": [
+    "core:default",
+    "allow-get-deck",
+    "allow-list-platforms",
+    "allow-add-column",
+    "allow-remove-column",
+    "allow-reorder-columns",
+    "allow-set-column-bounds",
+    "allow-set-columns-visible",
+    "allow-column-action",
+    "allow-set-column-width"
+  ]
+}

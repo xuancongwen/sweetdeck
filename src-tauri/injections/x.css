@@ -1,0 +1,80 @@
+/* ==========================================================================
+ * SweetDeck — X (x.com / twitter.com)
+ *
+ * X's web client is a React SPA with stable `data-testid` hooks; class names
+ * are generated and must never be used. The responsive layout collapses to a
+ * single column below ~500 px, which is what a deck column is, so most of the
+ * work is hiding the mobile chrome (top/bottom bars) and feed modules.
+ *
+ * Everything that is "navigation" is wrapped in `html:not(.sd-nav-visible)`
+ * so the ☰ button in the column header can bring it back.
+ * ========================================================================== */
+
+/* ---- Navigation chrome ------------------------------------------------- */
+/* Desktop left rail (only renders when the column is wide) */
+html:not(.sd-nav-visible) header[role="banner"],
+/* Mobile top bar (avatar, logo, settings) and bottom tab bar */
+html:not(.sd-nav-visible) div[data-testid="TopNavBar"],
+html:not(.sd-nav-visible) div[data-testid="BottomBar"],
+/* Floating compose button on mobile layout */
+html:not(.sd-nav-visible) a[data-testid="SideNav_NewTweet_Button"],
+html:not(.sd-nav-visible) a[aria-label="Post"][href="/compose/post"] {
+  display: none !important;
+}
+
+/* ---- Right rail: trends, "who to follow", premium upsell --------------- */
+div[data-testid="sidebarColumn"] {
+  display: none !important;
+}
+
+/* ---- Timeline takes the whole column ----------------------------------- */
+div[data-testid="primaryColumn"] {
+  width: 100% !important;
+  max-width: none !important;
+  border-left: 0 !important;
+  border-right: 0 !important;
+}
+main[role="main"],
+main[role="main"] > div,
+main[role="main"] > div > div {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+}
+
+/* ---- Promoted posts / ads ---------------------------------------------- */
+/* Promoted tweets are wrapped in a placementTracking container */
+div[data-testid="cellInnerDiv"]:has(div[data-testid="placementTracking"]) {
+  display: none !important;
+}
+
+/* ---- In-feed modules --------------------------------------------------- */
+/* "Who to follow", "Trending now", "Premium" cards injected between posts */
+div[data-testid="cellInnerDiv"]:has(> div > div > div[aria-label="Timeline: Trending now"]),
+div[data-testid="cellInnerDiv"]:has(a[href="/i/connect_people"]),
+div[data-testid="cellInnerDiv"]:has(a[href^="/i/premium_sign_up"]),
+div[data-testid="cellInnerDiv"]:has(a[href^="/i/verified-choose"]),
+div[data-testid="cellInnerDiv"]:has(div[data-testid="UserCell"]):has(a[href="/i/connect_people"]),
+/* "Subscribe to Premium" aside */
+aside[aria-label="Subscribe to Premium"],
+aside[aria-label*="Premium"] {
+  display: none !important;
+}
+
+/* ---- Overlays ---------------------------------------------------------- */
+/* Messages drawer docked bottom-right on desktop */
+div[data-testid="DMDrawer"],
+/* Logged-out "Don't miss what's happening" bar + cookie notice */
+#layers div[data-testid="BottomBar"],
+div[data-testid="BottomBar"] + div[role="dialog"],
+/* "Open in app" / "Switch to the app" sheets */
+div[data-testid="sheetDialog"]:has(a[href*="apps.apple.com"]),
+div[data-testid="sheetDialog"]:has(a[href*="play.google.com"]) {
+  display: none !important;
+}
+
+/* ---- Cosmetics --------------------------------------------------------- */
+/* Hide the vertical scrollbar; the column is narrow and the bar is noise. */
+html.sweetdeck::-webkit-scrollbar {
+  width: 0 !important;
+}

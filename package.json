@@ -1,0 +1,25 @@
+{
+  "name": "sweetdeck",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Lightweight multi-column social deck (X, Threads, Bluesky, Mastodon) for Linux and macOS, built on Tauri v2.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "app:dev": "tauri dev",
+    "app:build": "tauri build",
+    "mcp:build": "npm --prefix mcp/trackstar-server run build",
+    "setup": "bash scripts/setup-git.sh"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.12.4"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.4",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.5"
+  }
+}

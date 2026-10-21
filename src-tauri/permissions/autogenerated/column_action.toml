@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-column-action"
+description = "Enables the column_action command without any pre-configured scope."
+commands.allow = ["column_action"]
+
+[[permission]]
+identifier = "deny-column-action"
+description = "Denies the column_action command without any pre-configured scope."
+commands.deny = ["column_action"]

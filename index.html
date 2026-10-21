@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SweetDeck</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <!--
+      This document is the *shell*: the thin chrome around the deck.
+      Each column's timeline is NOT an <iframe>; it is a native child webview
+      that Rust positions on top of the matching `.column__viewport` box.
+      Everything in this file is therefore allowed to be plain, static HTML.
+    -->
+    <header class="topbar" id="topbar">
+      <div class="topbar__brand">
+        <span class="topbar__logo" aria-hidden="true">▤</span>
+        <span class="topbar__name">SweetDeck</span>
+      </div>
+
+      <div class="topbar__center">
+        <button class="btn btn--icon" id="scroll-left" title="Scroll columns left (Shift+←)">◀</button>
+        <button class="btn btn--icon" id="scroll-right" title="Scroll columns right (Shift+→)">▶</button>
+        <label class="topbar__width" title="Column width">
+          <span>Width</span>
+          <input type="range" id="column-width" min="320" max="640" step="10" value="420" />
+          <output id="column-width-value">420</output>
+        </label>
+      </div>
+
+      <div class="topbar__actions">
+        <button class="btn btn--primary" id="add-column">＋ Add column</button>
+      </div>
+    </header>
+
+    <main class="deck" id="deck" aria-label="Columns">
+      <div class="deck__empty" id="deck-empty" hidden>
+        <p>No columns yet.</p>
+        <p>Click <strong>Add column</strong> to embed X, Threads, Bluesky or a Mastodon instance.</p>
+      </div>
+    </main>
+
+    <!-- Add-column dialog. While open, the native column webviews are hidden
+         (they always paint above the shell, so an HTML modal cannot cover them). -->
+    <dialog id="add-dialog" class="dialog">
+      <form method="dialog" id="add-form" class="dialog__form">
+        <h2 class="dialog__title">Add a column</h2>
+
+        <fieldset class="platforms" id="platform-list" aria-label="Platform">
+          <!-- filled by src/dialog.ts from `list_platforms` -->
+        </fieldset>
+
+        <label class="field" id="url-field">
+          <span class="field__label">URL</span>
+          <input type="url" name="url" id="url-input" required spellcheck="false" />
+          <small class="field__hint" id="url-hint"></small>
+        </label>
+
+        <div class="field-row">
+          <label class="field">
+            <span class="field__label">Profile</span>
+            <input type="text" name="profile" id="profile-input" value="default" pattern="[A-Za-z0-9_-]{1,32}" />
+            <small class="field__hint">Separate cookie jar per profile (multi-account).</small>
+          </label>
+
+          <label class="field">
+            <span class="field__label">Render as</span>
+            <select name="userAgent" id="ua-select">
+              <option value="desktop">Desktop browser (Safari)</option>
+              <option value="mobile">Mobile browser (iPhone Safari)</option>
+            </select>
+            <small class="field__hint">Column width already triggers the sites' mobile layouts.</small>
+          </label>
+        </div>
+
+        <div class="dialog__actions">
+          <button type="button" class="btn" id="add-cancel">Cancel</button>
+          <button type="submit" class="btn btn--primary" id="add-submit">Add column</button>
+        </div>
+      </form>
+    </dialog>
+
+    <template id="column-template">
+      <section class="column" draggable="false">
+        <header class="column__header" draggable="true" title="Drag to reorder">
+          <span class="column__badge" data-role="badge"></span>
+          <div class="column__meta">
+            <div class="column__title" data-role="title"></div>
+            <div class="column__url" data-role="url"></div>
+          </div>
+          <div class="column__actions">
+            <button class="btn btn--icon" data-action="home" title="Home">⌂</button>
+            <button class="btn btn--icon" data-action="back" title="Back">←</button>
+            <button class="btn btn--icon" data-action="reload" title="Reload">↻</button>
+            <button class="btn btn--icon" data-action="nav" title="Toggle the site's own navigation bars">☰</button>
+            <button class="btn btn--icon" data-action="left" title="Move column left">◁</button>
+            <button class="btn btn--icon" data-action="right" title="Move column right">▷</button>
+            <button class="btn btn--icon btn--danger" data-action="remove" title="Remove column">✕</button>
+          </div>
+          <div class="column__progress" data-role="progress" hidden></div>
+        </header>
+        <div class="column__viewport" data-role="viewport">
+          <div class="column__placeholder">Loading…</div>
+        </div>
+      </section>
+    </template>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

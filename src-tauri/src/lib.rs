@@ -1,0 +1,80 @@
+//! SweetDeck: a multi-column social deck built on Tauri v2's multi-webview API.
+//!
+//! Architecture in one paragraph: a single native window hosts (a) the *shell*
+//! webview, which renders the column chrome from `index.html`, and (b) one
+//! native child webview per column, each pointed straight at the social
+//! site's web client. Because every column is a top-level navigation in its
+//! own WebKit view — not an `<iframe>` — `X-Frame-Options` and
+//! `frame-ancestors` never apply. The shell measures its column slots and
+//! tells Rust where to position the native views; Rust injects a document-
+//! start user script per platform that strips the site down to its timeline.
+
+mod columns;
+mod commands;
+mod injection;
+mod platforms;
+
+use tauri::{
+    webview::WebviewBuilder, window::WindowBuilder, LogicalPosition, LogicalSize, Manager,
+    WebviewUrl,
+};
+
+use columns::{load_deck, save_deck, spawn_column, DeckState, MAIN_WINDOW, SHELL_WEBVIEW};
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .manage(DeckState::default())
+        .invoke_handler(tauri::generate_handler![
+            commands::get_deck,
+            commands::list_platforms,
+            commands::add_column,
+            commands::remove_column,
+            commands::reorder_columns,
+            commands::set_column_bounds,
+            commands::set_columns_visible,
+            commands::column_action,
+            commands::set_column_width,
+        ])
+        .setup(|app| {
+            let handle = app.handle().clone();
+
+            // 1. One plain window. No webview is attached by tauri.conf.json
+            //    (`app.windows` is empty) so it can host multiple children.
+            let window = WindowBuilder::new(app, MAIN_WINDOW)
+                .title("SweetDeck")
+                .inner_size(1440.0, 900.0)
+                .min_inner_size(720.0, 480.0)
+                .build()?;
+
+            let scale = window.scale_factor()?;
+            let size = window.inner_size()?.to_logical::<f64>(scale);
+
+            // 2. The shell: our own HTML, full-window, auto-resizing. It is the
+            //    only webview with IPC capabilities (see capabilities/default.json).
+            window.add_child(
+                WebviewBuilder::new(SHELL_WEBVIEW, WebviewUrl::App(Default::default()))
+                    .auto_resize()
+                    .zoom_hotkeys_enabled(false),
+                LogicalPosition::new(0.0, 0.0),
+                LogicalSize::new(size.width, size.height),
+            )?;
+
+            // 3. Restore persisted columns. Each becomes a native child webview
+            //    parked off-screen until the shell reports its slot geometry.
+            let mut deck = load_deck(&handle).map_err(|e| e.to_string())?;
+            deck.columns.retain(|col| match spawn_column(&handle, &window, col) {
+                Ok(_) => true,
+                Err(e) => {
+                    log::error!("dropping column {} ({}): {e}", col.id, col.url);
+                    false
+                }
+            });
+            save_deck(&handle, &deck).map_err(|e| e.to_string())?;
+            *app.state::<DeckState>().deck.lock().unwrap() = deck;
+
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running SweetDeck");
+}

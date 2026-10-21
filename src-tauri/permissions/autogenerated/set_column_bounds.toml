@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-column-bounds"
+description = "Enables the set_column_bounds command without any pre-configured scope."
+commands.allow = ["set_column_bounds"]
+
+[[permission]]
+identifier = "deny-set-column-bounds"
+description = "Denies the set_column_bounds command without any pre-configured scope."
+commands.deny = ["set_column_bounds"]

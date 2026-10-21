@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Rejects commit messages that attribute work to an AI assistant or bot.
+# This project's history must read as a single human developer's work.
+set -euo pipefail
+msg_file="$1"
+
+# Ignore comment lines (they are dropped by git anyway).
+body="$(grep -v '^#' "$msg_file" || true)"
+
+patterns=(
+  'co-authored-by:.*(claude|anthropic|openai|chatgpt|copilot|gemini|cursor|codex|\[bot\]|noreply@anthropic\.com)'
+  'generated (with|by) .*(claude|chatgpt|copilot|cursor|gemini|codex|ai\b)'
+  '\b(claude|anthropic|chatgpt|openai|copilot)\b'
+  '\bAI[- ](generated|assisted|written)\b'
+  '🤖'
+)
+for p in "${patterns[@]}"; do
+  if printf '%s\n' "$body" | grep -Eiq -- "$p"; then
+    echo "✗ commit message rejected: contains AI/bot attribution matching /$p/" >&2
+    echo "  Edit the message so it reads as your own work." >&2
+    exit 1
+  fi
+done

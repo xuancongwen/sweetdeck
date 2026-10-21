@@ -1,0 +1,21 @@
+//! Build script. Declares the app's IPC commands in the Tauri "app manifest" so
+//! that tauri-build generates `allow-<command>` / `deny-<command>` permissions.
+//! Those are referenced from `capabilities/default.json`; any webview that is
+//! not listed there (i.e. every remote column) cannot call them.
+
+fn main() {
+    tauri_build::try_build(
+        tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
+            "get_deck",
+            "list_platforms",
+            "add_column",
+            "remove_column",
+            "reorder_columns",
+            "set_column_bounds",
+            "set_columns_visible",
+            "column_action",
+            "set_column_width",
+        ])),
+    )
+    .expect("failed to run tauri-build");
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-column-width"
+description = "Enables the set_column_width command without any pre-configured scope."
+commands.allow = ["set_column_width"]
+
+[[permission]]
+identifier = "deny-set-column-width"
+description = "Denies the set_column_width command without any pre-configured scope."
+commands.deny = ["set_column_width"]

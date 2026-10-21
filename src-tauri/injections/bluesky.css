@@ -1,0 +1,44 @@
+/* ==========================================================================
+ * SweetDeck — Bluesky (bsky.app)
+ *
+ * Bluesky's web client is React Native Web with generous `data-testid`s.
+ * Below ~800 px it renders the mobile layout (no left/right nav; a bottom
+ * tab bar instead), so a deck column only needs the mobile chrome removed.
+ * There are no ads on Bluesky; the remaining noise is sign-up prompts.
+ * ========================================================================== */
+
+/* ---- Navigation chrome ------------------------------------------------- */
+html:not(.sd-nav-visible) [data-testid="bottomBar"],
+html:not(.sd-nav-visible) [data-testid="leftNav"],
+html:not(.sd-nav-visible) [data-testid="rightNav"],
+html:not(.sd-nav-visible) [data-testid="viewHeaderDrawerBtn"] {
+  display: none !important;
+}
+
+/* Desktop layout (if the column is made very wide): collapse to the feed */
+[data-testid="leftNav"],
+[data-testid="rightNav"] {
+  display: none !important;
+}
+
+/* ---- Logged-out prompts ------------------------------------------------ */
+[data-testid="signUpBtn"],
+[data-testid="signInBtn"],
+[data-testid="bottomBarSignUpBtn"],
+[data-testid="bottomBarSignInBtn"] {
+  display: none !important;
+}
+
+/* ---- Feed takes the full column ---------------------------------------- */
+[data-testid="homeScreen"],
+main,
+main > div {
+  max-width: none !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+
+/* ---- Cosmetics --------------------------------------------------------- */
+html.sweetdeck::-webkit-scrollbar {
+  width: 0 !important;
+}

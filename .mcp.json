@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "trackstar": {
+      "command": "node",
+      "args": ["mcp/trackstar-server/dist/index.js"],
+      "env": {
+        "TRACKSTAR_API_URL": "${TRACKSTAR_API_URL}",
+        "TRACKSTAR_AUTH_TOKEN": "${TRACKSTAR_AUTH_TOKEN}",
+        "TRACKSTAR_PROJECT": "${TRACKSTAR_PROJECT:-sweetdeck}"
+      }
+    }
+  }
+}

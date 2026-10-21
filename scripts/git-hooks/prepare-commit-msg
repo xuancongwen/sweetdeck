@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Strips AI/bot attribution trailers that tools sometimes append to commit
+# templates, *before* the editor opens. commit-msg then rejects anything left.
+set -euo pipefail
+msg_file="$1"
+tmp="$(mktemp)"
+grep -Ev -i \
+  -e '^co-authored-by:.*(claude|anthropic|openai|chatgpt|copilot|gemini|cursor|codex|\bbot\b|\[bot\])' \
+  -e 'generated with \[?(claude|chatgpt|copilot|cursor|gemini)' \
+  -e '^🤖' \
+  "$msg_file" > "$tmp" || true
+mv "$tmp" "$msg_file"

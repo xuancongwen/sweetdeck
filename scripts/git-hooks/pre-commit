@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Refuses to commit under a placeholder or bot identity.
+set -euo pipefail
+email="$(git config user.email || true)"
+name="$(git config user.name || true)"
+if [[ -z "$email" || -z "$name" ]]; then
+  echo "✗ git identity is not configured (user.name / user.email)" >&2; exit 1
+fi
+if printf '%s' "$email $name" | grep -Eiq 'anthropic|claude|openai|copilot|\[bot\]|noreply@github'; then
+  echo "✗ refusing to commit as '$name <$email>' — configure your own identity" >&2; exit 1
+fi

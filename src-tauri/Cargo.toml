@@ -1,0 +1,32 @@
+[package]
+name = "sweetdeck"
+version = "0.1.0"
+description = "Lightweight multi-column social media deck (X, Threads, Bluesky, Mastodon) built on Tauri v2"
+authors = ["Sam Wen"]
+license = "MIT"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "sweetdeck_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# `unstable` unlocks the multi-webview API (Window::add_child / WebviewBuilder) that the deck is built on.
+tauri = { version = "2", features = ["unstable", "devtools"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+# Opens links that leave a platform in the user's default browser.
+open = "5"
+log = "0.4"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

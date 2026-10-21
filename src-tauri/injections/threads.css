@@ -1,0 +1,44 @@
+/* ==========================================================================
+ * SweetDeck — Threads (threads.com / threads.net)
+ *
+ * Threads ships obfuscated, rotating class names (`x1iyjqo2 …`). Only ARIA
+ * roles, `aria-label`s and link targets are stable enough to select on, and
+ * threads.js adds position-based heuristics for the rest. Verify selectors
+ * with `window.__sweetdeck.inspect()` in the column's devtools after Meta
+ * ships UI changes.
+ * ========================================================================== */
+
+/* ---- Navigation chrome ------------------------------------------------- */
+/* Desktop left rail + mobile top bar/bottom tabs all carry role=navigation */
+html:not(.sd-nav-visible) [role="navigation"],
+html:not(.sd-nav-visible) [aria-label="Primary navigation"],
+html:not(.sd-nav-visible) [aria-label="Primary"],
+/* Mobile header with wordmark */
+html:not(.sd-nav-visible) [aria-label="Threads"]:is(a, svg):not([role="img"]) {
+  display: none !important;
+}
+
+/* ---- Promos ------------------------------------------------------------ */
+/* "Get the app" / "Download" / "Log in" prompts and the QR-code card */
+a[href*="/download"],
+a[href*="apps.apple.com"],
+a[href*="play.google.com"],
+[aria-label="Get app"],
+[aria-label="Download app"],
+[aria-label="QR code"] {
+  display: none !important;
+}
+
+/* ---- Feed takes the full column ---------------------------------------- */
+[role="main"],
+[role="main"] > div,
+[role="main"] > div > div {
+  max-width: none !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+
+/* ---- Cosmetics --------------------------------------------------------- */
+html.sweetdeck::-webkit-scrollbar {
+  width: 0 !important;
+}

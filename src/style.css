@@ -1,0 +1,268 @@
+/* ==========================================================================
+   SweetDeck shell styles. Dark, dense, and deliberately boring: the content
+   lives in native webviews, so the shell only draws the chrome around them.
+   ========================================================================== */
+
+:root {
+  --column-width: 420px;
+  --gap: 8px;
+  --radius: 10px;
+
+  --bg: #0b0d10;
+  --bg-elev: #14181d;
+  --bg-elev-2: #1b2127;
+  --border: #262d35;
+  --text: #e6e9ee;
+  --text-muted: #8a94a0;
+  --accent: #4f8cff;
+  --danger: #ff5c5c;
+
+  color-scheme: dark;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden; /* the deck scrolls, not the page */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body {
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+/* ---------------------------------------------------------------- top bar */
+
+.topbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 12px;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar__brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.topbar__logo { color: var(--accent); font-size: 18px; }
+.topbar__center { display: flex; align-items: center; gap: 8px; }
+.topbar__actions { display: flex; justify-content: flex-end; }
+
+.topbar__width {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  margin-left: 12px;
+}
+.topbar__width input[type="range"] { width: 120px; accent-color: var(--accent); }
+.topbar__width output { min-width: 3ch; font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- buttons */
+
+.btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--bg-elev-2);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font: inherit;
+  cursor: pointer;
+  line-height: 1.2;
+}
+.btn:hover { border-color: #3a4552; background: #222a33; }
+.btn:active { transform: translateY(1px); }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn--primary:hover { background: #3f7cf0; }
+.btn--icon {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.btn--icon:hover { color: var(--text); }
+.btn--icon.is-active { color: var(--accent); border-color: var(--accent); }
+.btn--danger:hover { color: var(--danger); border-color: var(--danger); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+
+/* ------------------------------------------------------------------- deck */
+
+.deck {
+  position: relative;
+  display: flex;
+  gap: var(--gap);
+  align-items: stretch;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: var(--gap);
+  /* leave room so the horizontal scrollbar is never covered by a webview */
+  padding-bottom: calc(var(--gap) + 10px);
+  scroll-snap-type: x proximity;
+  scrollbar-color: var(--border) transparent;
+}
+
+.deck__empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+/* ----------------------------------------------------------------- column */
+
+.column {
+  flex: 0 0 var(--column-width);
+  width: var(--column-width);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  scroll-snap-align: start;
+  transition: border-color 120ms ease;
+}
+.column.is-dragging { opacity: 0.5; }
+.column.is-drop-target { border-color: var(--accent); }
+
+.column__header {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 6px 0 8px;
+  cursor: grab;
+  border-bottom: 1px solid var(--border);
+}
+.column__header:active { cursor: grabbing; }
+
+.column__badge {
+  --accent: var(--accent);
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.column__meta { min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.column__title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.column__url { color: var(--text-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.column__actions { display: flex; gap: 2px; }
+.column__actions .btn--icon { border-color: transparent; background: transparent; }
+.column__actions .btn--icon:hover { background: var(--bg-elev-2); }
+
+/* indeterminate progress line while a page loads */
+.column__progress {
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  background-size: 50% 100%;
+  animation: progress 900ms linear infinite;
+}
+.column__progress[hidden] { display: none; }
+@keyframes progress {
+  from { background-position: -50% 0; }
+  to   { background-position: 150% 0; }
+}
+
+/* The native webview is placed exactly over this box by src/layout.ts. */
+.column__viewport {
+  flex: 1;
+  min-height: 0;
+  background: #000;
+  display: grid;
+  place-items: center;
+}
+.column__placeholder { color: var(--text-muted); }
+
+/* ----------------------------------------------------------------- dialog */
+
+.dialog {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-elev);
+  color: var(--text);
+  padding: 0;
+  width: min(560px, calc(100vw - 32px));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+.dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.dialog__form { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 16px; }
+.dialog__title { margin: 0; font-size: 16px; }
+.dialog__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+.platforms {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.platform {
+  --accent: var(--accent);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev-2);
+  cursor: pointer;
+}
+.platform input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.platform:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.platform__name { font-weight: 600; color: var(--accent); }
+.platform__host { color: var(--text-muted); font-size: 11px; }
+
+.field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.field-row { display: flex; gap: 12px; }
+.field__label { color: var(--text-muted); font-size: 12px; }
+.field__hint { color: var(--text-muted); font-size: 11px; }
+.field input, .field select {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 9px;
+}
+.field input:focus, .field select:focus { outline: none; border-color: var(--accent); }
+
+.fatal {
+  position: fixed;
+  inset: 44px 0 0 0;
+  margin: 0;
+  padding: 16px;
+  color: var(--danger);
+  white-space: pre-wrap;
+}
