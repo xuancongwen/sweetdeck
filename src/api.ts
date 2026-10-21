@@ -68,6 +68,11 @@ export interface ColumnBounds {
   visible: boolean;
 }
 
+/** The shell's layout viewport; lets Rust translate DOM coords to native ones. */
+export interface ShellViewport {
+  height: number;
+}
+
 export interface NewColumn {
   platform: Platform;
   url?: string;
@@ -133,7 +138,8 @@ export const api = {
   addColumn: (req: NewColumn) => invoke<ColumnConfig>("add_column", { req }),
   removeColumn: (id: string) => invoke<void>("remove_column", { id }),
   reorderColumns: (ids: string[]) => invoke<void>("reorder_columns", { ids }),
-  setColumnBounds: (bounds: ColumnBounds[]) => invoke<void>("set_column_bounds", { bounds }),
+  setColumnBounds: (bounds: ColumnBounds[], viewport: ShellViewport) =>
+    invoke<void>("set_column_bounds", { bounds, viewport }),
   setColumnsVisible: (visible: boolean) => invoke<void>("set_columns_visible", { visible }),
   columnAction: (id: string, action: ColumnAction) => invoke<void>("column_action", { id, action }),
   setColumnWidth: (width: number) => invoke<void>("set_column_width", { width }),
