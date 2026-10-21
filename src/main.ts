@@ -7,7 +7,7 @@
  *   3. start the layout engine so native webviews snap onto their slots,
  *   4. subscribe to page-load events for progress + URL display.
  */
-import { api } from "./api";
+import { api, type AdblockStatus } from "./api";
 import { AddColumnDialog } from "./dialog";
 import { ColumnManager } from "./columns";
 import { ComposeDialog, PostsDialog } from "./compose";
@@ -29,7 +29,42 @@ async function boot(): Promise<void> {
   applyColumnWidth(deck.columnWidth, layout, false);
   columns.setColumns(deck.columns);
 
-  await api.onPageLoad((ev) => columns.updatePageState(ev.id, ev.url, ev.state));
+  await api.onPageLoad((ev) => {
+    columns.updatePageState(ev.id, ev.url, ev.state);
+    // Columns restored after the shell booted (first launch with the ad
+    // blocker compiling) have no bounds yet; the first load is the cue.
+    // The slot geometry has not changed since the shell's first measure, so
+    // the layout engine's dedupe would swallow the re-send without this.
+    if (ev.state === "started") {
+      layout.invalidate();
+      layout.schedule();
+    }
+  });
+
+  // ---- ad / tracker blocking ----------------------------------------------
+  const adblockBtn = document.getElementById("toggle-adblock") as HTMLButtonElement;
+  let adblock: AdblockStatus = await api.getAdblock();
+  const renderAdblock = (status: AdblockStatus) => {
+    adblock = status;
+    const on = status.enabled;
+    adblockBtn.setAttribute("aria-pressed", String(on));
+    adblockBtn.classList.toggle("is-active", on && status.state === "ready");
+    adblockBtn.classList.toggle("is-busy", on && status.state === "compiling");
+    adblockBtn.classList.toggle("is-failed", on && status.state === "failed");
+    adblockBtn.disabled = on && status.state === "compiling";
+    adblockBtn.title = adblockTitle(status);
+  };
+  renderAdblock(adblock);
+  await api.onAdblock(renderAdblock);
+  adblockBtn.addEventListener("click", async () => {
+    adblockBtn.disabled = true;
+    try {
+      renderAdblock(await api.setAdblock(!adblock.enabled));
+    } catch (err) {
+      console.error("toggling adblock failed", err);
+      adblockBtn.disabled = false;
+    }
+  });
 
   // ---- crossposting --------------------------------------------------------
   const posts = new PostsDialog();
@@ -86,6 +121,21 @@ async function boot(): Promise<void> {
 
   layout.invalidate();
   layout.flush();
+}
+
+function adblockTitle(s: AdblockStatus): string {
+  const lists = s.lists.join(" + ");
+  if (!s.enabled) return `Ad & tracker blocking is off (${lists}). Click to turn on; columns reload.`;
+  switch (s.state) {
+    case "compiling":
+      return `Compiling ${lists}… columns load once the rules are ready.`;
+    case "ready":
+      return `Ad & tracker blocking is on: ${s.rules.toLocaleString()} rules from ${lists}. Click to turn off; columns reload.`;
+    case "failed":
+      return `Ad blocking failed: ${s.message ?? "unknown error"}. Columns load unfiltered; click to retry.`;
+    default:
+      return `Ad & tracker blocking (${lists}).`;
+  }
 }
 
 function applyColumnWidth(width: number, layout: LayoutEngine, persist: boolean): void {

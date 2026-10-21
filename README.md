@@ -37,6 +37,10 @@ client, embedded as a native WebKit view and stripped down to its timeline.
   column (`src-tauri/injections/`) that injects CSS and runs mutation-driven
   cleaners to remove sidebars, nav bars, ads and "get the app" prompts. The ☰
   button in each column header toggles the site's own navigation back on.
+* **Built-in ad & tracker blocking.** EasyList + EasyPrivacy are bundled and
+  compiled by WebKit itself into a content rule list (`WKContentRuleList` /
+  `WebKitUserContentFilter`), enforced in the network layer of every column.
+  One top-bar button toggles it; see [docs/ADBLOCK.md](docs/ADBLOCK.md).
 * **Sessions persist natively.** WebKit's cookie jar, localStorage and caches
   live in the app's data directory. Named *profiles* give a column its own
   cookie jar for multi-account use.
@@ -52,7 +56,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and
 | --- | --- |
 | Linux | `webkit2gtk-4.1`, `libsoup3`, `gtk3` (Arch: `webkit2gtk-4.1`; Debian/Ubuntu: `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev`) |
 | macOS | Xcode command-line tools; macOS 12+ (named profiles need macOS 14+) |
-| Both | Rust stable ≥ 1.77, Node ≥ 20 |
+| Both | Rust stable ≥ 1.80, Node ≥ 20 |
 
 ## Quick start
 
@@ -87,6 +91,9 @@ cd src-tauri && cargo check && cargo clippy
 * **Scrolling the deck**: ◀ ▶ buttons, Shift+←/→, or a mouse wheel over the top
   bar. (Wheel events over a native webview go to that site.)
 * **Width** slider resizes every column; sites re-flow to their mobile layout.
+* **🛡 Adblock** turns the bundled ad/tracker blocker on or off for all
+  columns (they reload). Blue = on, pulsing = compiling the lists (first
+  launch only), red = failed (hover for the reason).
 * **Logging in** happens inside the column exactly like in a browser, with
   your password manager filling or pasting the credentials — see
   [Logging in and password managers](#logging-in-and-password-managers).
@@ -157,20 +164,23 @@ embedded web views for apps holding the browser entitlement.
 │   ├── capabilities/default.json   # IPC grant for the shell webview ONLY
 │   ├── build.rs               # declares commands → generated allow-* perms
 │   ├── injections/            # per-platform CSS/JS, compiled in via include_str!
+│   ├── adblock/               # bundled EasyList + EasyPrivacy (include_str!)
 │   └── src/
 │       ├── lib.rs             #   window + shell + column restore
 │       ├── platforms.rs       #   catalogue, UAs, host allow-lists, nav policy
 │       ├── columns.rs         #   deck state, persistence, webview lifecycle
 │       ├── commands.rs        #   IPC commands (all async)
 │       ├── posts.rs           #   crosspost queue, scheduler thread, poster flow
+│       ├── adblock/           #   content-blocker: list conversion + macOS/Linux backends
 │       └── injection.rs       #   assembles the document-start script
 ├── scripts/
 │   ├── wt.sh                  # git worktree manager
+│   ├── update-filters.sh      # refreshes src-tauri/adblock/*.txt
 │   ├── setup-git.sh           # installs hooks (core.hooksPath)
 │   └── git-hooks/             # prepare-commit-msg, commit-msg, pre-commit
 ├── mcp/trackstar-server/      # MCP server for the Trackstar project tracker
 ├── .mcp.json                  # Claude Code project-scope MCP config
-└── docs/                      # ARCHITECTURE, INJECTIONS, CROSSPOST, WORKTREES, MCP
+└── docs/                      # ARCHITECTURE, INJECTIONS, ADBLOCK, CROSSPOST, WORKTREES, MCP
 ```
 
 ## Git workflow

@@ -13,4 +13,5 @@
 - Backend: Tauri v2 + Rust (`src-tauri/`). Multi-webview via the `unstable` feature; all IPC commands are `async`.
 - Frontend: vanilla TypeScript + CSS (`src/`). No frameworks, no Tailwind.
 - Site-stripping rules live in `src-tauri/injections/` and are compiled in with `include_str!`. Prefer `data-testid` / ARIA selectors; never generated class names.
+- Ad blocking: bundled EasyList/EasyPrivacy in `src-tauri/adblock/` → WebKit content rule list (`src-tauri/src/adblock/`). Refresh lists with `scripts/update-filters.sh`; never fetch lists at runtime.
 - Validate with `npm run build` and `cargo check` / `cargo clippy` in `src-tauri/` before finishing.
