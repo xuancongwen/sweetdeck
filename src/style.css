@@ -106,14 +106,38 @@ body {
   display: flex;
   gap: var(--gap);
   align-items: stretch;
-  overflow-x: auto;
+  /* `scroll` rather than `auto`: the track is always reserved, so adding the
+     column that first overflows does not shift every webview up. The classic
+     scrollbar below takes its own layout space, so no extra padding is needed
+     to keep it clear of the native webviews. */
+  overflow-x: scroll;
   overflow-y: hidden;
   padding: var(--gap);
-  /* leave room so the horizontal scrollbar is never covered by a webview */
-  padding-bottom: calc(var(--gap) + 10px);
   scroll-snap-type: x proximity;
-  scrollbar-color: var(--border) transparent;
 }
+
+/* macOS draws overlay scrollbars that only appear while scrolling, and wheel
+   events over the native column webviews never reach the shell, so the deck's
+   scrollbar was effectively invisible. Styling the WebKit scrollbar parts
+   switches to a classic, always-visible scrollbar. (Do not set the standard
+   `scrollbar-color`/`scrollbar-width` here: on recent WebKit they disable
+   these pseudo-element rules and bring back the overlay behaviour.) */
+.deck::-webkit-scrollbar {
+  height: 10px;
+  background: var(--bg);
+}
+.deck::-webkit-scrollbar-track {
+  background: var(--bg-elev);
+  border-top: 1px solid var(--border);
+}
+.deck::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 5px;
+  border: 2px solid var(--bg-elev);
+  min-width: 48px;
+}
+.deck::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+.deck::-webkit-scrollbar-thumb:active { background: var(--accent); }
 
 .deck__empty {
   position: absolute;
