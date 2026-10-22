@@ -89,7 +89,8 @@ cd src-tauri && cargo check && cargo clippy
   platform's home page with its own login. Columns show the site's
   **mobile** web version by default; pick *Desktop site* per column if you
   need a feature the phone version lacks.
-* **Column header**: ⌂ home · ← back · ↻ reload · ✕ remove. To move a column, drag its header (the ⠿ grip marks it):
+* **Column header**: ⌂ home · ← back · ↻ reload · ✕ remove (asks first: the
+  column's login goes with it). To move a column, drag its header (the ⠿ grip marks it):
   the whole column lifts and follows the pointer, the others slide aside, and
   it drops into the dashed slot. Esc cancels.
 * **Scrolling the deck**: the bar under the top bar is a map of the columns

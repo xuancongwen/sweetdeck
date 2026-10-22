@@ -89,6 +89,18 @@
       </form>
     </dialog>
 
+    <!-- Remove-column confirmation (src/confirm.ts); columns are hidden while it is open. -->
+    <dialog id="remove-dialog" class="dialog dialog--narrow">
+      <form method="dialog" class="dialog__form">
+        <h2 class="dialog__title" id="remove-title">Remove this column?</h2>
+        <p class="dialog__text" id="remove-body"></p>
+        <div class="dialog__actions">
+          <button type="button" class="btn" id="remove-cancel">Keep column</button>
+          <button type="button" class="btn btn--destructive" id="remove-confirm">Remove column</button>
+        </div>
+      </form>
+    </dialog>
+
     <!-- Compose: one text, many targets, now or later. -->
     <dialog id="compose-dialog" class="dialog dialog--wide">
       <!-- Whole-window drop area, shown while a file is dragged over SweetDeck (src/compose.ts). -->

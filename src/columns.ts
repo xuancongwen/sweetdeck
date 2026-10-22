@@ -20,6 +20,7 @@
  * order is persisted and the live views come back.
  */
 import { api, type ColumnConfig, type Platform, type PlatformInfo } from "./api";
+import { RemoveColumnDialog } from "./confirm";
 import type { LayoutEngine } from "./layout";
 
 const PLATFORM_LABEL: Record<Platform, string> = {
@@ -37,6 +38,7 @@ export class ColumnManager {
   private readonly template: HTMLTemplateElement;
   private readonly emptyEl: HTMLElement;
   private drag: DragState | null = null;
+  private readonly removeDialog = new RemoveColumnDialog();
 
   constructor(
     private readonly deckEl: HTMLElement,
@@ -126,13 +128,17 @@ export class ColumnManager {
       case "reload":
         await api.columnAction(id, { type: "reload" });
         break;
-      case "remove":
+      case "remove": {
+        const col = this.columns[idx];
+        const name = this.platforms.get(col.platform)?.name ?? PLATFORM_LABEL[col.platform];
+        if (!(await this.removeDialog.ask(col, name))) return;
         await api.removeColumn(id);
-        this.columns.splice(idx, 1);
+        this.columns = this.columns.filter((c) => c.id !== id);
         this.sectionFor(id)?.remove();
         this.emptyEl.hidden = this.columns.length > 0;
         this.layout.schedule();
         break;
+      }
     }
   }
 

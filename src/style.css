@@ -97,6 +97,9 @@ body {
 .btn--icon:hover { color: var(--text); }
 .btn--icon.is-active { color: var(--accent); border-color: var(--accent); }
 .btn--danger:hover { color: var(--danger); border-color: var(--danger); }
+/* Filled red: the confirming button of a destructive dialog. */
+.btn--destructive { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn--destructive:hover { background: #ff7a7a; }
 
 /* On/off buttons (top-bar Adblock). `is-active` = on, `is-busy` = working. */
 .btn--toggle { color: var(--text-muted); }
@@ -462,6 +465,8 @@ body.is-reordering .column {
 .dialog__form { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 16px; }
 .dialog__title { margin: 0; font-size: 16px; }
 .dialog__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.dialog__text { margin: 0; color: var(--text-muted); line-height: 1.4; }
+.dialog--narrow { width: min(400px, calc(100vw - 32px)); }
 
 .platforms {
   display: grid;
