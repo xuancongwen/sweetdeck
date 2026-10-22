@@ -25,12 +25,22 @@
         "object-src": "'none'"
       },
       "freezePrototype": false,
-      "capabilities": ["default"]
+      "capabilities": [
+        "default"
+      ]
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["appimage", "deb", "rpm", "dmg", "app"],
+    "targets": [
+      "appimage",
+      "deb",
+      "rpm",
+      "dmg",
+      "app",
+      "nsis",
+      "msi"
+    ],
     "category": "SocialNetworking",
     "shortDescription": "Multi-column social deck",
     "longDescription": "Side-by-side timelines for X, Threads, Facebook, LinkedIn, Instagram and TikTok, embedded as native webviews with the sites' clutter stripped away.",
@@ -42,11 +52,30 @@
       "icons/icon.ico"
     ],
     "linux": {
-      "deb": { "depends": [] },
-      "appimage": { "bundleMediaFramework": true }
+      "deb": {
+        "depends": []
+      },
+      "appimage": {
+        "bundleMediaFramework": true
+      }
     },
     "macOS": {
       "minimumSystemVersion": "12.0"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "English"
+        ]
+      },
+      "wix": {
+        "language": "en-US"
+      }
     }
   }
 }
