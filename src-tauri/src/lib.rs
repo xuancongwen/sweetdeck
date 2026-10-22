@@ -14,6 +14,7 @@ mod columns;
 mod commands;
 mod injection;
 mod layer;
+mod license;
 mod media;
 mod platforms;
 mod posts;
@@ -40,6 +41,7 @@ pub fn run() {
         .manage(DeckState::default())
         .manage(adblock::AdblockState::default())
         .manage(posts::PostStore::default())
+        .manage(license::LicenseState::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_deck,
             commands::list_platforms,
@@ -63,6 +65,11 @@ pub fn run() {
             commands::stage_media,
             commands::copy_media,
             commands::discard_media,
+            commands::get_license,
+            commands::activate_license,
+            commands::refresh_license,
+            commands::deactivate_license,
+            commands::open_checkout,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -127,7 +134,12 @@ pub fn run() {
                 restore();
             }
 
-            // 4. Scheduled / queued posts run on their own thread; posters are
+            // 4. Pro license: read the cached key now (the shell asks for it
+            //    at boot) and re-validate with Polar in the background.
+            license::load(&handle);
+            license::start_revalidation(handle.clone());
+
+            // 5. Scheduled / queued posts run on their own thread; posters are
             //    child webviews of this same window.
             posts::start_scheduler(handle.clone());
 

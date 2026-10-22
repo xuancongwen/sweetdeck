@@ -189,6 +189,32 @@ export interface TargetCheck {
 
 export type PostUpdate = ScheduledPost | { id: string; deleted: true };
 
+// ---- Pro license -----------------------------------------------------------
+
+export type LicenseKind = "unlicensed" | "active" | "offline" | "lapsed" | "invalid" | "dev";
+
+/** Computed by Rust (`license.rs`); the shell only renders it. */
+export interface LicenseStatus {
+  pro: boolean;
+  state: LicenseKind;
+  /** Masked key, e.g. "****-E304DA". */
+  displayKey: string | null;
+  email: string | null;
+  /** epoch ms */
+  activatedAt: number | null;
+  /** epoch ms of the last successful check */
+  validatedAt: number | null;
+  /** RFC 3339; null = perpetual */
+  expiresAt: string | null;
+  /** Days left while `offline`. */
+  graceDaysLeft: number | null;
+  /** The last error, or empty. */
+  message: string;
+  checkoutUrl: string | null;
+  /** false → the build has no Polar organization id. */
+  configured: boolean;
+}
+
 export const api = {
   getDeck: () => invoke<Deck>("get_deck"),
   listPlatforms: () => invoke<PlatformInfo[]>("list_platforms"),
@@ -238,4 +264,15 @@ export const api = {
     }),
   /** Deletes staged files no post refers to. */
   discardMedia: (media: MediaAttachment[]) => invoke<void>("discard_media", { media }),
+
+  getLicense: () => invoke<LicenseStatus>("get_license"),
+  /** Activates the key for this computer (a network round trip). */
+  activateLicense: (key: string) => invoke<LicenseStatus>("activate_license", { key }),
+  refreshLicense: () => invoke<LicenseStatus>("refresh_license"),
+  /** Releases this computer's activation and forgets the key. */
+  deactivateLicense: () => invoke<LicenseStatus>("deactivate_license"),
+  /** Opens the Polar checkout in the default browser. */
+  openCheckout: () => invoke<void>("open_checkout"),
+  onLicense: (handler: (s: LicenseStatus) => void): Promise<UnlistenFn> =>
+    listen<LicenseStatus>("deck://license", (ev) => handler(ev.payload)),
 };

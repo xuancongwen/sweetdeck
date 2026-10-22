@@ -76,6 +76,10 @@ things:
 # .env.release
 SIGNING_IDENTITY='Developer ID Application: Your Name (TEAMID)'
 NOTARY_PROFILE=sweetdeck
+
+# Pro licensing, compiled into the binary (docs/LICENSING.md)
+SWEETDECK_POLAR_ORG_ID=00000000-0000-0000-0000-000000000000
+SWEETDECK_CHECKOUT_URL=https://buy.polar.sh/polar_cl_…
 ```
 
 A profile created for another app of the same team works as well; the
@@ -141,6 +145,10 @@ Settings → Secrets and variables → Actions:
 | `APPLE_CERTIFICATE_PASSWORD` | the `.p12` export password |
 | `APPLE_SIGNING_IDENTITY` | `Developer ID Application: Your Name (TEAMID)` |
 | `APPLE_ID` / `APPLE_PASSWORD` / `APPLE_TEAM_ID` | as in `.env.release` |
+
+Two repository **variables** (not secrets; they are public ids) feed the
+license check: `SWEETDECK_POLAR_ORG_ID` and `SWEETDECK_CHECKOUT_URL`, see
+[LICENSING.md](LICENSING.md). Without them the build cannot accept keys.
 
 The Tauri CLI imports the certificate into a temporary keychain for the
 duration of the build. The workflow has not run yet; the first tag push is

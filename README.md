@@ -267,6 +267,14 @@ updated and closed as milestones land. See [docs/MCP.md](docs/MCP.md).
 * Threads, Instagram and TikTok selectors are heuristic (obfuscated class
   names) and need verification against a logged-in session.
 
+## Pro
+
+Everything is free except two actions: posting to several columns at once
+and scheduling a post. Those are **SweetDeck Pro**, unlocked with a license
+key bought through Polar. See
+[docs/LICENSING.md](docs/LICENSING.md) for the gate, the build-time
+configuration and how keys are checked.
+
 ## License
 
 Proprietary. © 2026 Sam Wen. All rights reserved. The bundled EasyList and

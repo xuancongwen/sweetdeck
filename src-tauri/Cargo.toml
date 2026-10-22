@@ -32,6 +32,8 @@ base64 = "0.22"
 # File names arrive percent-encoded in the raw-body IPC headers (src/commands.rs).
 percent-encoding = "2"
 tauri-plugin-notification = "2"
+ureq = { version = "3", default-features = false, features = ["json", "rustls", "gzip"] }
+gethostname = "1.1.0"
 
 # Content-blocker plumbing (src/adblock/). Versions track the ones wry pulls in
 # so the raw WKWebView / WebKitWebView handles Tauri hands out line up.
