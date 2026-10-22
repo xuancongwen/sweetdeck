@@ -156,7 +156,16 @@ impl Platform {
                 default_url: "https://www.linkedin.com/feed/",
                 hosts: &["linkedin.com"],
                 // accounts.google.com: "Continue with Google" iframe on the login page.
-                passthrough_hosts: &["licdn.com", "lnkd.in", "accounts.google.com"],
+                // protechts.net: HUMAN Security's bot-detection frame; profile
+                // pages embed it. cedexis.com: a CDN-performance beacon frame
+                // loaded alongside it. Blocking either bounces it to the browser.
+                passthrough_hosts: &[
+                    "licdn.com",
+                    "lnkd.in",
+                    "accounts.google.com",
+                    "protechts.net",
+                    "cedexis.com",
+                ],
                 passthrough_prefixes: &[],
                 accent: "#0a66c2",
                 css: include_str!("../injections/linkedin.css"),
@@ -303,5 +312,13 @@ mod tests {
         assert!(!allows(Platform::Facebook, "https://www.google.com/search?q=sweetdeck"));
         assert!(!allows(Platform::X, "https://www.google.com/recaptcha/api2/anchor"));
         assert!(allows(Platform::Facebook, "https://m.facebook.com/checkpoint/"));
+    }
+
+    #[test]
+    fn linkedin_profile_frames_load_in_the_column() {
+        assert!(allows(Platform::Linkedin, "https://li.protechts.net/index.html?ts=1&app_id=x"));
+        assert!(allows(Platform::Linkedin, "https://radar.cedexis.com/1/11326/radar.html"));
+        assert!(!allows(Platform::X, "https://li.protechts.net/index.html"));
+        assert!(!allows(Platform::Linkedin, "https://example.com/"));
     }
 }
