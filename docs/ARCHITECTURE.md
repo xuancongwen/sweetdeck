@@ -77,6 +77,7 @@ Consequences worth knowing:
 | Column webviews (remote origins) | **No capability.** Tauri refuses IPC from webviews that are not listed in a capability; the sites cannot call `add_column`, read `deck.json`, etc. |
 | App commands | Declared in `build.rs` via `AppManifest::commands`, so tauri-build generates `allow-<cmd>` permissions and validates the capability file at compile time. |
 | Shell CSP | `default-src 'self'`, no remote scripts, `frame-src 'none'`. |
+| Shell prototype | `Object.freeze(Object.prototype)` as a document-start script on the shell webview only (`lib.rs`). Tauri's `app.security.freezePrototype` is off: it would reach every webview, and Facebook's mobile runtime assigns to inherited `Object.prototype` members (`URI.prototype.valueOf`, a module's `exports.constructor`), which throws under a frozen prototype and stalled sign-in. |
 | Navigation | `platforms.rs::NavPolicy` — each column may only navigate within its platform's hosts (+ login/redirector hosts, + the Mastodon instance host). Any other `http(s)` URL is blocked and opened in the system browser (`open` crate); non-web schemes (app deep links such as `barcelona://`, which the mobile sites fire on load) are blocked and dropped. |
 | Injection sources | Compiled into the binary with `include_str!`. The shell only ever sends a *platform id*; script text never crosses IPC. |
 | Ad blocking | Filter lists are compiled in too and turned into a WebKit content rule list enforced in the network layer (`adblock.rs`). No list is fetched at runtime; the shell only sends a boolean. |
