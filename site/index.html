@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>SweetDeck — Every feed. One window.</title>
-  <meta name="description" content="SweetDeck is a lightweight multi-column deck for X, Threads, Facebook, LinkedIn, Instagram and TikTok on macOS and Linux. The real sites, side by side. No APIs, no server." />
+  <meta name="description" content="SweetDeck is a lightweight multi-column deck for X, Threads, Facebook, LinkedIn, Instagram and TikTok on macOS, Windows and Linux. The real sites, side by side. No APIs, no server." />
   <meta property="og:title" content="SweetDeck — Every feed. One window." />
   <meta property="og:description" content="The classic deck for X, Threads, Facebook, LinkedIn, Instagram and TikTok. The real sites, side by side. No APIs, no server." />
   <meta property="og:image" content="assets/og.png" />
@@ -38,9 +38,10 @@
       <p class="hero__sub">The classic deck for X, Threads, Facebook, LinkedIn, Instagram and TikTok.<br class="br-wide" />
         The real sites, side by side. No APIs. No server.</p>
       <div class="hero__cta">
-        <a class="btn btn--primary" href="#download">Download for Mac</a>
-        <a class="btn btn--ghost" href="#download">Linux builds</a>
+        <a class="btn btn--primary" href="https://buy.polar.sh/polar_cl_6jFUqJsxCdJr5qwhBnX3pQbB9Mz5PwotToi4e2ps2Su" rel="noopener" data-umami-event="Checkout">Get SweetDeck</a>
+        <a class="btn btn--ghost" href="#download">Downloads</a>
       </div>
+      <p class="hero__price">$10, one-time. <strong>The first 20 copies are free</strong> with code <code class="code">FIRST20FREE</code>.</p>
     </div>
 
     <!-- Hero deck: a live CSS recreation of the shell. Replace with a real
@@ -137,7 +138,7 @@
         <article class="card">
           <div class="card__text">
             <h3>Ads blocked at the network.</h3>
-            <p>EasyList and EasyPrivacy ship inside the app and are compiled by WebKit itself into content rules. Requests never leave the machine. One button turns it off.</p>
+            <p>EasyList and EasyPrivacy ship inside the app and are compiled by WebKit itself into content rules. Requests never leave the machine. One button turns it off. macOS and Linux today; Windows to follow.</p>
           </div>
           <div class="card__media card__media--center">
             <div class="shield"><span>🛡</span><b>Adblock</b><i>on · 110k rules</i></div>
@@ -179,10 +180,10 @@
         <article class="card">
           <div class="card__text">
             <h3>Light on the machine.</h3>
-            <p>A Rust core and a shell of plain HTML. No Electron, no bundled browser. Each column is the system's WebKit, the same engine as Safari.</p>
+            <p>A Rust core and a shell of plain HTML. No Electron, no bundled browser. Each column runs in the system's own web engine: WebKit on macOS and Linux, WebView2 on Windows.</p>
           </div>
           <div class="card__media card__media--center">
-            <div class="stat"><b>Native</b><i>WebKit, macOS &amp; Linux</i></div>
+            <div class="stat"><b>Native</b><i>macOS · Windows · Linux</i></div>
           </div>
         </article>
 
@@ -217,7 +218,7 @@
         <div class="dlg" aria-label="Compose dialog">
           <h4>Compose</h4>
           <label class="dlg__label">Text</label>
-          <div class="dlg__textarea">Shipping SweetDeck 0.1 today: one window for every feed, and a Compose button that posts to all of them.<span class="caret"></span></div>
+          <div class="dlg__textarea">Shipping SweetDeck 1.0 today: one window for every feed, and a Compose button that posts to all of them.<span class="caret"></span></div>
           <div class="dlg__hint">119 / 280 · X</div>
           <label class="dlg__label">Post to</label>
           <div class="chips">
@@ -240,7 +241,7 @@
   <section class="section section--light" id="privacy">
     <div class="wrap">
       <h2 class="h2">Nothing in between.</h2>
-      <p class="lede">No OAuth app sits between you and your accounts. SweetDeck has no server: your sessions live only in WebKit's data store in the app's folder on your disk, nothing is sent to us, and the column views cannot call a single command in the app.</p>
+      <p class="lede">No OAuth app sits between you and your accounts. SweetDeck has no server: your sessions live only in the web engine's data store in the app's folder on your disk, nothing about your accounts is sent to us, and the column views cannot call a single command in the app.</p>
       <div class="trio">
         <div><b>No API keys</b><span>The sites, as they are</span></div>
         <div><b>No server</b><span>Everything runs locally</span></div>
@@ -254,17 +255,38 @@
     <div class="wrap">
       <img class="download__icon" src="assets/icon.png" alt="" width="128" height="128" />
       <h2 class="h2">Get SweetDeck.</h2>
-      <p class="lede">Version 0.1 for macOS and Linux.</p>
+      <p class="lede">Version 1.0 for macOS, Windows and Linux. Buy once, get a license key by email, download below.</p>
+
+      <div class="pricing">
+        <div class="price">
+          <span class="price__amount">$10</span>
+          <span class="price__meta">one-time purchase<br />macOS, Windows and Linux</span>
+        </div>
+        <div class="offer">
+          <span class="offer__kicker">Launch offer</span>
+          <p class="offer__text">The first 20 copies are free.</p>
+          <p class="offer__how">Enter code <code class="code" id="launch-code">FIRST20FREE</code> at checkout <button type="button" class="copy" id="copy-code" aria-label="Copy code">Copy</button></p>
+        </div>
+      </div>
+      <div class="hero__cta hero__cta--section">
+        <a class="btn btn--primary" href="https://buy.polar.sh/polar_cl_6jFUqJsxCdJr5qwhBnX3pQbB9Mz5PwotToi4e2ps2Su" rel="noopener" data-umami-event="Checkout">Get SweetDeck</a>
+      </div>
+
       <div class="downloads">
-        <a class="dl" href="https://github.com/xuancongwen/sweetdeck/releases/latest" data-umami-event="Download" data-umami-event-os="macOS">
+        <a class="dl" href="downloads/SweetDeck_1.0.0_universal.dmg" data-umami-event="Download" data-umami-event-os="macOS">
           <b>macOS</b><span>Universal · macOS 12 or later · signed and notarized</span><i>Download .dmg</i>
         </a>
-        <a class="dl" href="https://github.com/xuancongwen/sweetdeck/releases/latest" data-umami-event="Download" data-umami-event-os="Linux">
-          <b>Linux</b><span>AppImage, .deb and .rpm · WebKitGTK 4.1</span><i>Download</i>
-        </a>
+        <div class="dl dl--multi">
+          <b>Windows</b><span>Windows 10 or later · x64 · WebView2</span>
+          <span class="dl__links"><a href="downloads/SweetDeck_1.0.0_x64-setup.exe" data-umami-event="Download" data-umami-event-os="Windows" data-umami-event-file="exe">Installer .exe</a><a href="downloads/SweetDeck_1.0.0_x64_en-US.msi" data-umami-event="Download" data-umami-event-os="Windows" data-umami-event-file="msi">.msi</a></span>
+        </div>
+        <div class="dl dl--multi">
+          <b>Linux</b><span>WebKitGTK 4.1 · x86_64</span>
+          <span class="dl__links"><a href="downloads/sweetdeck_1.0.0_amd64.AppImage" data-umami-event="Download" data-umami-event-os="Linux" data-umami-event-file="appimage">AppImage</a><a href="downloads/sweetdeck_1.0.0_amd64.deb" data-umami-event="Download" data-umami-event-os="Linux" data-umami-event-file="deb">.deb</a><a href="downloads/sweetdeck-1.0.0-1.x86_64.rpm" data-umami-event="Download" data-umami-event-os="Linux" data-umami-event-file="rpm">.rpm</a></span>
+        </div>
       </div>
       <p class="terms-note"><strong>SweetDeck is a browser.</strong> Using a third-party client may violate each network's terms of service; you are responsible for your accounts. 30-day refunds, no questions, and a full refund at any time if a network bans an account you used with it. <a href="terms.html">Read the terms per network</a>.</p>
-      <p class="fine">On Linux, SweetDeck needs <code>webkit2gtk-4.1</code>, <code>libsoup3</code> and <code>gtk3</code>.</p>
+      <p class="fine">On Linux, SweetDeck needs <code>webkit2gtk-4.1</code>, <code>libsoup3</code> and <code>gtk3</code>. On Windows it uses the WebView2 runtime that ships with Windows 10 and 11. Ad blocking is not yet available on Windows.</p>
     </div>
   </section>
 
@@ -272,7 +294,7 @@
 
 <footer class="footer">
   <div class="wrap">
-    <p>© 2026 Sam Wen. All rights reserved. X, Threads, Facebook, LinkedIn, Instagram and TikTok are trademarks of their respective owners; SweetDeck is not affiliated with them.</p>
+    <p>© 2026 Casa Labs LLC. All rights reserved. X, Threads, Facebook, LinkedIn, Instagram and TikTok are trademarks of their respective owners; SweetDeck is not affiliated with them.</p>
     <p>Ad blocking uses EasyList and EasyPrivacy, © The EasyList authors, CC BY-SA 3.0. <a href="terms.html">Accounts, terms and refunds</a>.</p>
   </div>
 </footer>

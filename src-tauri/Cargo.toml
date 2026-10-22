@@ -1,6 +1,6 @@
 [package]
 name = "sweetdeck"
-version = "0.1.0"
+version = "1.0.0"
 description = "Lightweight multi-column social media deck (X, Threads, Facebook, LinkedIn, Instagram, TikTok) built on Tauri v2"
 authors = ["Sam Wen"]
 publish = false

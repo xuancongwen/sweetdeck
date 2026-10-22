@@ -1,8 +1,10 @@
 # SweetDeck marketing site
 
 A single static page: `index.html`, `site.css`, `site.js` and `assets/`.
-No build step; open `index.html` in a browser or serve the folder from any
-static host (GitHub Pages, Netlify, an S3 bucket).
+No build step and no CI: open `index.html` in a browser to check it, then
+copy the folder to the web host as-is. Release binaries go in `downloads/`
+next to it (see `downloads/README.md`); they are served by the same host and
+are not committed.
 
 ## Imagery
 
@@ -26,6 +28,9 @@ timeline. To use a real capture instead:
 
 ## Links
 
-The download buttons point at the latest GitHub release
-(`github.com/xuancongwen/sweetdeck/releases/latest`); update them when the
-binaries move.
+"Get SweetDeck" buttons go to the Polar checkout link
+(`buy.polar.sh/polar_cl_6jFUqJsxCdJr5qwhBnX3pQbB9Mz5PwotToi4e2ps2Su`); the
+download cards link to files in `downloads/`. The price is $10 one-time. The launch offer (first 20 copies free with code
+`FIRST20FREE`) appears twice: the `.hero__price` line under the hero buttons
+and the `.offer` card in the download section. When the 20 redemptions are
+gone, delete both in one commit and leave the `.price` card.

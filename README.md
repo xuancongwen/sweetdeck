@@ -321,6 +321,6 @@ anywhere.
 
 ## License
 
-Proprietary. © 2026 Sam Wen. All rights reserved. The bundled EasyList and
+Proprietary. © 2026 Casa Labs LLC. All rights reserved. The bundled EasyList and
 EasyPrivacy filter lists are © The EasyList authors, used under CC BY-SA 3.0;
 see [src-tauri/adblock/README.md](src-tauri/adblock/README.md).
