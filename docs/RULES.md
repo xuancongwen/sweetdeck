@@ -58,8 +58,10 @@ npx tauri signer generate -w ~/.tauri/sweetdeck-rules.key
 scripts/update-filters.sh          # optional: fresh EasyList / EasyPrivacy
 scripts/rules-pack.sh              # → rules-dist/, bumps src-tauri/rules.version
 git add src-tauri/injections src-tauri/adblock src-tauri/rules.version && git commit -m "Rules: …"
-# upload rules-dist/ as-is to plugins.rules.url (currently
-# https://xuancongwen.github.io/sweetdeck/rules/)
+scripts/publish-rules.sh         # the two steps above plus: copies rules-dist/ into the
+                                 # casa-labs checkout, commits and pushes it there
+(cd ../casa-labs && deploy/deploy.sh)   # goes live at https://casa.samwen.com/sweetdeck/rules/
+git commit -m "Rules: publish <version>" src-tauri/rules.version
 ```
 
 `rules-pack.sh` refuses to sign with a key whose public half differs from
@@ -86,10 +88,21 @@ file fetched.
 
 ### Hosting
 
-Any static host works; the files are immutable except `manifest.json` and
-its `.sig`, which should be served with a short cache lifetime (the blobs
-can be cached forever). The repository is private, so raw GitHub URLs do not
-work; use the marketing site's host or GitHub Pages.
+The bundle lives in the CASA Labs site (`git@github.com:xuancongwen/casa-labs.git`,
+checked out next to this repository or at `CASA_LABS_REPO`) under
+`public/sweetdeck/rules/`, the same way Bellow publishes its site and
+appcast. Vite copies `public/` into that site's build verbatim, and
+`deploy/deploy.sh` there uploads the build to the nginx host behind
+casa.samwen.com with an atomic switch-over. nginx serves everything outside
+`/assets/` as `no-cache`, so the manifest is revalidated on every check and a
+new bundle is seen within one daily check of the deploy.
+
+`scripts/publish-rules.sh` refuses to run when the casa-labs checkout has
+changes outside `public/sweetdeck/`, and warns when the rule sources here
+are uncommitted (the casa-labs commit names this repository's commit).
+`scripts/publish-site.sh` publishes the marketing site (`site/`) to
+`public/sweetdeck/` the same way and leaves `rules/` and `downloads/`
+alone.
 
 ## Threat model
 

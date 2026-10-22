@@ -83,7 +83,10 @@ PY
 )
 
 say "signing manifest.json ($manifest files, version $version, app $app_req)"
-npx tauri signer sign -f "$key" -p "${RULES_KEY_PASSWORD:-}" "$out/manifest.json" >/dev/null
+# The CLI refuses a key path next to TAURI_SIGNING_PRIVATE_KEY from the environment
+# (.env.release may carry the updater's key); the rules key is the one given here.
+env -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PATH -u TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
+  npx tauri signer sign -f "$key" -p "${RULES_KEY_PASSWORD:-}" "$out/manifest.json" >/dev/null
 [ -s "$out/manifest.json.sig" ] || die "tauri signer wrote no signature"
 
 if [ "$bump" = 1 ]; then
