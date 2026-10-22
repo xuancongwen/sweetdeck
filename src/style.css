@@ -332,9 +332,13 @@ body.is-reordering * { cursor: grabbing !important; }
 
 /* No snapping while a column is being moved: WebKit re-snaps to follow the
    snapped column when it changes place in the DOM, which scrolled the deck a
-   whole column mid-drag. */
+   whole column mid-drag. Nor while the thumb is dragged or a wheel gesture
+   is scrolling the deck (see DeckNav.scrollByWheel): WebKit's snap
+   animations, interrupted by the next programmatic scroll, left the
+   compositor and `scrollLeft` disagreeing about where the deck was. */
 body.is-reordering .deck,
-body.is-scrubbing .deck { scroll-snap-type: none; }
+body.is-scrubbing .deck,
+body.is-wheeling .deck { scroll-snap-type: none; }
 
 /* Columns slide aside as the pointer crosses them. */
 body.is-reordering .column {

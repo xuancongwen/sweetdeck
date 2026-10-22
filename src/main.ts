@@ -95,14 +95,15 @@ async function boot(): Promise<void> {
 
   const columnStep = () => Number(widthInput.value) + 8;
   const scrollBy = (dir: -1 | 1) => deckEl.scrollBy({ left: dir * columnStep(), behavior: "smooth" });
-  new DeckNav(deckEl, document.getElementById("decknav")!, columnStep, (order) => columns.reorder(order));
+  const nav = new DeckNav(deckEl, document.getElementById("decknav")!, columnStep, (order) => columns.reorder(order));
 
   // Wheel events over native webviews never reach the shell, but a vertical
-  // wheel over the column headers / top bar translates to horizontal scrolling.
+  // wheel over the top bar translates to horizontal scrolling (through the
+  // nav, which keeps CSS snapping out of the gesture's way).
   document.getElementById("topbar")!.addEventListener(
     "wheel",
     (e) => {
-      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) deckEl.scrollBy({ left: e.deltaY });
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) nav.scrollByWheel(e.deltaY);
     },
     { passive: true },
   );
