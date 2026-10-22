@@ -23,6 +23,9 @@ fn main() {
             "cancel_post",
             "retry_post",
             "delete_post",
+            "stage_media",
+            "stage_media_paths",
+            "discard_media",
         ])),
     )
     .expect("failed to run tauri-build");

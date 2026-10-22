@@ -13,6 +13,7 @@ mod adblock;
 mod columns;
 mod commands;
 mod injection;
+mod media;
 mod platforms;
 mod posts;
 mod snapshot;
@@ -53,6 +54,9 @@ pub fn run() {
             commands::cancel_post,
             commands::retry_post,
             commands::delete_post,
+            commands::stage_media,
+            commands::stage_media_paths,
+            commands::discard_media,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

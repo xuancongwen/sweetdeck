@@ -7,6 +7,7 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 
 export type Platform = "x" | "threads" | "facebook" | "linkedin";
 export type UserAgentKind = "desktop" | "mobile";
@@ -58,7 +59,40 @@ export interface PlatformInfo {
   charLimit: number;
   /** false → no share-intent URL; the platform is column-only (Facebook). */
   crosspost: boolean;
+  media: MediaLimits;
 }
+
+/** What a platform's composer accepts as attachments (see `media::check`). */
+export interface MediaLimits {
+  /** Attachments per post; 0 → none. */
+  maxItems: number;
+  imageBytes: number;
+  /** 0 → the site takes no GIF uploads. */
+  gifBytes: number;
+  /** 0 → no video. */
+  videoBytes: number;
+  /** false → a GIF or video must be the only attachment. */
+  mixed: boolean;
+}
+
+export type MediaKind = "image" | "gif" | "video";
+
+/** A file copied into SweetDeck's media directory, ready to be attached. */
+export interface MediaAttachment {
+  id: string;
+  /** The user's file name. */
+  name: string;
+  mime: string;
+  kind: MediaKind;
+  size: number;
+  /** File name inside the media directory. */
+  file: string;
+}
+
+/** Largest single file SweetDeck attaches (mirrors `media::MAX_FILE_BYTES`). */
+export const MAX_MEDIA_BYTES = 512 * 1024 * 1024;
+/** MIME types every supported composer takes; the file picker's `accept`. */
+export const MEDIA_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/quicktime"];
 
 export interface ColumnBounds {
   id: string;
@@ -118,6 +152,7 @@ export interface ScheduledPost {
   createdAt: number;
   status: PostStatus;
   results: TargetResult[];
+  media: MediaAttachment[];
 }
 
 export interface NewPost {
@@ -125,6 +160,13 @@ export interface NewPost {
   targets: PostTarget[];
   /** epoch ms; omit to post now */
   scheduledAt?: number | null;
+  /** Previously staged with `stageMedia`. */
+  media?: MediaAttachment[];
+}
+
+/** Files dropped onto the window arrive as native paths, not File objects. */
+export interface DropEvent {
+  paths: string[];
 }
 
 export type PostUpdate = ScheduledPost | { id: string; deleted: true };
@@ -158,4 +200,24 @@ export const api = {
   deletePost: (id: string) => invoke<void>("delete_post", { id }),
   onPostUpdate: (handler: (e: PostUpdate) => void): Promise<UnlistenFn> =>
     listen<PostUpdate>("deck://post-update", (ev) => handler(ev.payload)),
+
+  /**
+   * Copies a picked file into the media directory. The bytes go as the raw
+   * request body (no JSON/base64 detour); the name is percent-encoded because
+   * header values are Latin-1 only.
+   */
+  stageMedia: async (file: File) =>
+    invoke<MediaAttachment>("stage_media", new Uint8Array(await file.arrayBuffer()), {
+      headers: { "x-sd-name": encodeURIComponent(file.name), "x-sd-type": file.type },
+    }),
+  /** Copies files by path (drag and drop). One result per path, in order. */
+  stageMediaPaths: (paths: string[]) =>
+    invoke<Array<{ Ok: MediaAttachment } | { Err: string }>>("stage_media_paths", { paths }),
+  /** Deletes staged files no post refers to. */
+  discardMedia: (media: MediaAttachment[]) => invoke<void>("discard_media", { media }),
+  /** Native drops on the shell webview (Tauri swallows the HTML5 drop events). */
+  onDrop: (handler: (e: DropEvent) => void): Promise<UnlistenFn> =>
+    getCurrentWebview().onDragDropEvent((ev) => {
+      if (ev.payload.type === "drop") handler({ paths: ev.payload.paths });
+    }),
 };

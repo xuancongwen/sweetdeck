@@ -96,9 +96,19 @@
 
         <label class="field">
           <span class="field__label">Text</span>
-          <textarea id="compose-text" rows="6" required placeholder="What's happening?"></textarea>
+          <textarea id="compose-text" rows="6" placeholder="What's happening?"></textarea>
           <small class="field__hint" id="compose-counter"></small>
         </label>
+
+        <!-- Attachments: picked with the button or dropped onto the dialog; filled by src/compose.ts -->
+        <div class="attachments" id="compose-attachments">
+          <ul class="attachments__list" id="compose-media" aria-label="Attachments"></ul>
+          <div class="attachments__bar">
+            <button type="button" class="btn" id="compose-attach">📎 Add media</button>
+            <input type="file" id="compose-file" multiple hidden />
+            <small class="field__hint" id="compose-media-hint">Images, GIFs or video — or drop files here.</small>
+          </div>
+        </div>
 
         <fieldset class="targets" id="compose-targets" aria-label="Post to">
           <legend class="field__label">Post to</legend>
@@ -143,6 +153,7 @@
           </div>
         </header>
         <p class="post__text" data-role="text"></p>
+        <ul class="post__media" data-role="media"></ul>
         <ul class="post__targets" data-role="targets"></ul>
       </article>
     </template>

@@ -27,6 +27,10 @@ log = "0.4"
 env_logger = "0.11"
 # Converts the bundled EasyList / EasyPrivacy text into WebKit content-blocker JSON.
 adblock = { version = "0.13", features = ["content-blocking"] }
+# Media attachments travel into the poster webview as base64 chunks (src/posts.rs).
+base64 = "0.22"
+# File names arrive percent-encoded in the raw-body IPC headers (src/commands.rs).
+percent-encoding = "2"
 
 # Content-blocker plumbing (src/adblock/). Versions track the ones wry pulls in
 # so the raw WKWebView / WebKitWebView handles Tauri hands out line up.

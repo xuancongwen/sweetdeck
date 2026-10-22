@@ -14,6 +14,7 @@ use crate::{
         ColumnConfig, Deck, DeckState, SHELL_WEBVIEW,
     },
     injection,
+    media::{self, MediaAttachment},
     platforms::{Platform, PlatformInfo, UserAgentKind},
     posts::{self, NewPost, PostStore, ScheduledPost},
     snapshot,
@@ -352,4 +353,66 @@ pub async fn retry_post<R: Runtime>(app: AppHandle<R>, id: String) -> CmdResult<
 #[tauri::command]
 pub async fn delete_post<R: Runtime>(app: AppHandle<R>, id: String) -> CmdResult<()> {
     posts::delete(&app, &id)
+}
+
+// -------------------------------------------------------------------- media
+
+/// Stores one file the Compose dialog picked. The bytes come as the raw
+/// request body (`invoke(cmd, ArrayBuffer, { headers })`) rather than JSON,
+/// so a video does not get base64-encoded twice on its way in. The file name
+/// is percent-encoded in `x-sd-name` because header values are Latin-1 only.
+#[tauri::command]
+pub async fn stage_media<R: Runtime>(
+    app: AppHandle<R>,
+    request: tauri::ipc::Request<'_>,
+) -> CmdResult<MediaAttachment> {
+    let header = |key: &str| {
+        request
+            .headers()
+            .get(key)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string)
+    };
+    let name = header("x-sd-name")
+        .map(|n| percent_encoding::percent_decode_str(&n).decode_utf8_lossy().into_owned())
+        .unwrap_or_else(|| "file".into());
+    let mime = header("x-sd-type").unwrap_or_default();
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("expected the file as a raw body".into());
+    };
+    media::stage(&app, &name, &mime, bytes)
+}
+
+/// Copies files dropped onto the window (Tauri delivers drops as paths).
+/// Each path is reported separately so one bad file does not lose the rest.
+#[tauri::command]
+pub async fn stage_media_paths<R: Runtime>(
+    app: AppHandle<R>,
+    paths: Vec<String>,
+) -> CmdResult<Vec<Result<MediaAttachment, String>>> {
+    Ok(paths
+        .iter()
+        .map(|p| media::stage_path(&app, std::path::Path::new(p)))
+        .collect())
+}
+
+/// Removes staged files the user took back out of the Compose dialog (or
+/// left behind by closing it). Files a queued post refers to are kept.
+#[tauri::command]
+pub async fn discard_media<R: Runtime>(
+    app: AppHandle<R>,
+    store: State<'_, PostStore>,
+    media: Vec<MediaAttachment>,
+) -> CmdResult<()> {
+    let in_use: std::collections::HashSet<String> = store
+        .posts
+        .lock()
+        .map_err(err)?
+        .iter()
+        .flat_map(|p| p.media.iter().map(|m| m.file.clone()))
+        .collect();
+    for m in media.iter().filter(|m| !in_use.contains(&m.file)) {
+        media::remove(&app, m);
+    }
+    Ok(())
 }

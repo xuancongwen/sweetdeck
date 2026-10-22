@@ -3144,6 +3144,7 @@ name = "sweetdeck"
 version = "0.1.0"
 dependencies = [
  "adblock",
+ "base64 0.22.1",
  "block2",
  "env_logger",
  "log",
@@ -3152,6 +3153,7 @@ dependencies = [
  "objc2-foundation",
  "objc2-web-kit",
  "open",
+ "percent-encoding",
  "serde",
  "serde_json",
  "tauri",

@@ -95,6 +95,47 @@ impl Platform {
         }
     }
 
+    /// What the platform's composer accepts as attachments (free-tier
+    /// figures from each site's help pages; tune for a paid account).
+    pub fn media_limits(self) -> MediaLimits {
+        const MB: u64 = 1024 * 1024;
+        match self {
+            // 4 photos, or a single GIF / video.
+            Platform::X => MediaLimits {
+                max_items: 4,
+                image_bytes: 5 * MB,
+                gif_bytes: 15 * MB,
+                video_bytes: 512 * MB,
+                mixed: false,
+            },
+            // Up to 20 photos and videos in one carousel.
+            Platform::Threads => MediaLimits {
+                max_items: 20,
+                image_bytes: 8 * MB,
+                gif_bytes: 8 * MB,
+                video_bytes: 1024 * MB,
+                mixed: true,
+            },
+            // Multi-image posts take up to 20 photos; a video is posted alone.
+            // Animated GIF uploads are not offered by LinkedIn's composer.
+            Platform::Linkedin => MediaLimits {
+                max_items: 20,
+                image_bytes: 8 * MB,
+                gif_bytes: 0,
+                video_bytes: 5 * 1024 * MB,
+                mixed: false,
+            },
+            // Not a crosspost target.
+            Platform::Facebook => MediaLimits {
+                max_items: 0,
+                image_bytes: 0,
+                gif_bytes: 0,
+                video_bytes: 0,
+                mixed: false,
+            },
+        }
+    }
+
     /// Whether the platform exposes a share-intent URL that pre-fills a text
     /// post, which is what the crossposter relies on (see `intent_url`).
     /// Facebook only offers link sharing (`sharer.php?u=…`), so it is a
@@ -165,6 +206,23 @@ impl Platform {
     }
 }
 
+/// What a composer accepts as attachments. Enforced in `media::check` before
+/// a post is queued and mirrored by the Compose dialog for its live hints.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaLimits {
+    /// Attachments per post; 0 → no media at all.
+    pub max_items: usize,
+    /// Largest JPEG / PNG / WebP, in bytes.
+    pub image_bytes: u64,
+    /// Largest animated GIF, in bytes; 0 → the site takes no GIF uploads.
+    pub gif_bytes: u64,
+    /// Largest video, in bytes; 0 → no video.
+    pub video_bytes: u64,
+    /// `false` → a GIF or video must be the post's only attachment.
+    pub mixed: bool,
+}
+
 /// Serializable view of a platform for the shell's "Add column" dialog.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -177,6 +235,7 @@ pub struct PlatformInfo {
     pub char_limit: usize,
     /// `false` → the Compose dialog never offers this platform as a target.
     pub crosspost: bool,
+    pub media: MediaLimits,
 }
 
 impl From<PlatformSpec> for PlatformInfo {
@@ -189,6 +248,7 @@ impl From<PlatformSpec> for PlatformInfo {
             accent: s.accent,
             char_limit: s.id.char_limit(),
             crosspost: s.id.supports_crosspost(),
+            media: s.id.media_limits(),
         }
     }
 }

@@ -2,8 +2,12 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "IPC grant for the SweetDeck shell webview only. Remote column webviews (x.com, threads.com, facebook.com, linkedin.com) intentionally have NO capability and therefore no IPC, no Tauri API and no access to these commands.",
-  "windows": ["main"],
-  "webviews": ["shell"],
+  "windows": [
+    "main"
+  ],
+  "webviews": [
+    "shell"
+  ],
   "permissions": [
     "core:default",
     "allow-get-deck",
@@ -22,6 +26,9 @@
     "allow-create-post",
     "allow-cancel-post",
     "allow-retry-post",
-    "allow-delete-post"
+    "allow-delete-post",
+    "allow-stage-media",
+    "allow-stage-media-paths",
+    "allow-discard-media"
   ]
 }
