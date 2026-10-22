@@ -15,6 +15,7 @@ fn main() {
             "set_columns_visible",
             "column_action",
             "set_column_width",
+            "snapshot_column",
             "get_adblock",
             "set_adblock",
             "list_posts",

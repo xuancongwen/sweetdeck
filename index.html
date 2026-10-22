@@ -156,7 +156,8 @@
 
     <template id="column-template">
       <section class="column">
-        <header class="column__header" title="Drag to reorder">
+        <header class="column__header" title="Drag to move this column">
+          <span class="column__grip" aria-hidden="true">⠿</span>
           <span class="column__badge" data-role="badge"></span>
           <div class="column__meta">
             <div class="column__title" data-role="title"></div>
@@ -167,8 +168,6 @@
             <button class="btn btn--icon" data-action="back" title="Back">←</button>
             <button class="btn btn--icon" data-action="reload" title="Reload">↻</button>
             <button class="btn btn--icon" data-action="nav" title="Toggle the site's own navigation bars">☰</button>
-            <button class="btn btn--icon" data-action="left" title="Move column left">◁</button>
-            <button class="btn btn--icon" data-action="right" title="Move column right">▷</button>
             <button class="btn btn--icon btn--danger" data-action="remove" title="Remove column">✕</button>
           </div>
           <div class="column__progress" data-role="progress" hidden></div>

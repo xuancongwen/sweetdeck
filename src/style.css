@@ -197,6 +197,8 @@ body:has(.deckbar.is-scrubbing) { cursor: grabbing; }
   overflow-y: hidden;
   padding: var(--gap);
   scroll-snap-type: x proximity;
+  /* Snap columns to the inside of the gutter, not the scrollport edge. */
+  scroll-padding-inline-start: var(--gap);
 }
 
 /* The deck's own scrollbar is hidden: macOS draws it as an overlay that only
@@ -234,23 +236,114 @@ body:has(.deckbar.is-scrubbing) { cursor: grabbing; }
   scroll-snap-align: start;
   transition: border-color 120ms ease;
 }
-.column.is-dragging { opacity: 0.6; border-color: var(--accent); }
 
 .column__header {
   position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto auto 1fr auto;
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 6px 0 8px;
+  padding: 0 6px 0 6px;
   cursor: grab;
   touch-action: none;
   border-bottom: 1px solid var(--border);
 }
 .column__header:active,
 body.is-reordering,
-body.is-reordering .column__header { cursor: grabbing; }
+body.is-reordering * { cursor: grabbing !important; }
+
+/* Grip: the visible "this moves" affordance. Brightens on header hover. */
+.column__grip {
+  color: var(--text-muted);
+  opacity: 0.55;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+  transition: opacity 120ms ease, color 120ms ease;
+}
+.column__header:hover .column__grip { opacity: 1; color: var(--text); }
+
+/* ------------------------------------------------------- drag to reorder */
+
+/* While a drag is in progress every column shows a snapshot in place of its
+   live webview, so the ghost can float above everything and the columns can
+   slide with a plain CSS transition. */
+.column__viewport { position: relative; }
+.column__snapshot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+  pointer-events: none;
+}
+.column.is-frozen .column__placeholder { visibility: hidden; }
+
+/* No snapping while a column is being moved: WebKit re-snaps to follow the
+   snapped column when it changes place in the DOM, which scrolled the deck a
+   whole column mid-drag. */
+body.is-reordering .deck { scroll-snap-type: none; }
+
+/* Columns slide aside as the pointer crosses them. */
+body.is-reordering .column {
+  transition: border-color 120ms ease, transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.column.no-transition { transition: none !important; }
+
+/* The dragged column's own slot: an empty dashed well where it will land. */
+.column.is-dragging {
+  border: 1px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg));
+}
+.column.is-dragging > * { visibility: hidden; }
+
+/* The ghost: the lifted column following the pointer, Finder-style. */
+.drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+  background: var(--bg-elev);
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, var(--border));
+  border-radius: var(--radius);
+  overflow: hidden;
+  opacity: 0.94;
+  box-shadow:
+    0 30px 70px rgba(0, 0, 0, 0.65),
+    0 6px 18px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(79, 140, 255, 0.18);
+  transform-origin: center;
+  will-change: transform;
+}
+.drag-ghost .column__header { cursor: grabbing; }
+.drag-ghost__body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+}
+.drag-ghost__body img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+  /* Shown once loaded (no fade: the picture replaces a same-coloured card). */
+  opacity: 0;
+}
+.drag-ghost.has-image img { opacity: 1; }
+.drag-ghost__label { color: var(--text-muted); font-size: 15px; font-weight: 600; }
+.drag-ghost.has-image .drag-ghost__label { display: none; }
+.drag-ghost.is-settling {
+  opacity: 1;
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 200ms ease;
+}
 
 .column__badge {
   --accent: var(--accent);
