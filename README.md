@@ -1,6 +1,6 @@
 # SweetDeck
 
-A lightweight, open-source, multi-column social deck for Linux and macOS — the
+A lightweight, multi-column social deck for Linux and macOS — the
 classic TweetDeck layout for **X**, **Threads**, **Facebook**,
 **LinkedIn**, **Instagram** and **TikTok**.
 
@@ -86,9 +86,14 @@ npm run app:build
 ```
 
 They land in `src-tauri/target/release/bundle/` (or `$CARGO_TARGET_DIR`).
-Each platform's installers are built on that platform; the
-[release workflow](.github/workflows/release.yml) does all three on a
-`v*` tag and attaches them to a draft GitHub release.
+Each platform's installers are built on that platform. On a `v*` tag the
+[Linux/Windows release workflow](.github/workflows/release.yml) and the
+[macOS one](.github/workflows/release-macos.yml) build them and attach
+them to the draft GitHub release for that tag.
+
+To ship to other Macs, the build has to be signed with a Developer ID,
+notarized and universal. `scripts/release-mac.sh` does all of it; see
+[docs/RELEASING.md](docs/RELEASING.md).
 
 ### Distribution notes
 
@@ -101,9 +106,10 @@ Each platform's installers are built on that platform; the
   available**: WebView2 has no content-blocker API, so the toolbar toggle is
   disabled and columns load unfiltered. The NSIS installer is per-user (no
   admin prompt) and downloads the WebView2 runtime only if it is missing.
-* **Signing**: the installers are unsigned. Windows SmartScreen and macOS
-  Gatekeeper warn on first launch until a code-signing certificate is wired
-  into `bundle.windows.certificateThumbprint` / `bundle.macOS.signingIdentity`.
+* **Signing**: the Linux and Windows installers are unsigned; Windows
+  SmartScreen warns on first launch until a certificate is wired into
+  `bundle.windows.certificateThumbprint`. macOS builds are signed and
+  notarized by `scripts/release-mac.sh`.
 
 Rust-only checks:
 
@@ -204,6 +210,8 @@ embedded web views for apps holding the browser entitlement.
 │   └── style.css
 ├── src-tauri/
 │   ├── tauri.conf.json        # no config windows; CSP; capability wiring
+│   ├── tauri.macos.conf.json  # macOS bundle overlay (app + dmg, min version)
+│   ├── Info.plist             # usage strings merged into the app bundle
 │   ├── capabilities/default.json   # IPC grant for the shell webview ONLY
 │   ├── build.rs               # declares commands → generated allow-* perms
 │   ├── injections/            # per-platform CSS/JS, compiled in via include_str!
@@ -219,11 +227,12 @@ embedded web views for apps holding the browser entitlement.
 ├── scripts/
 │   ├── wt.sh                  # git worktree manager
 │   ├── update-filters.sh      # refreshes src-tauri/adblock/*.txt
+│   ├── release-mac.sh         # signed, notarized, universal macOS dmg (docs/RELEASING.md)
 │   ├── setup-git.sh           # installs hooks (core.hooksPath)
 │   └── git-hooks/             # prepare-commit-msg, commit-msg, pre-commit
 ├── mcp/trackstar-server/      # MCP server for the Trackstar project tracker
 ├── .mcp.json                  # Claude Code project-scope MCP config
-└── docs/                      # ARCHITECTURE, INJECTIONS, ADBLOCK, CROSSPOST, WORKTREES, MCP
+└── docs/                      # ARCHITECTURE, INJECTIONS, ADBLOCK, CROSSPOST, WORKTREES, MCP, RELEASING
 ```
 
 ## Git workflow
@@ -260,4 +269,6 @@ updated and closed as milestones land. See [docs/MCP.md](docs/MCP.md).
 
 ## License
 
-MIT.
+Proprietary. © 2026 Sam Wen. All rights reserved. The bundled EasyList and
+EasyPrivacy filter lists are © The EasyList authors, used under CC BY-SA 3.0;
+see [src-tauri/adblock/README.md](src-tauri/adblock/README.md).

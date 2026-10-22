@@ -44,6 +44,9 @@
     "category": "SocialNetworking",
     "shortDescription": "Multi-column social deck",
     "longDescription": "Side-by-side timelines for X, Threads, Facebook, LinkedIn, Instagram and TikTok, embedded as native webviews with the sites' clutter stripped away.",
+    "copyright": "© 2026 Sam Wen",
+    "publisher": "Sam Wen",
+    "homepage": "https://github.com/xuancongwen/sweetdeck",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -58,9 +61,6 @@
       "appimage": {
         "bundleMediaFramework": true
       }
-    },
-    "macOS": {
-      "minimumSystemVersion": "12.0"
     },
     "windows": {
       "webviewInstallMode": {

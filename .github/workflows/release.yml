@@ -1,10 +1,11 @@
-# Builds the installers for every desktop platform and attaches them to a
-# draft GitHub release. Trigger: push a tag `v*` (the version should match
+# Builds the Linux and Windows installers and attaches them to the draft
+# GitHub release for the tag. macOS is built, signed and notarized by
+# release-macos.yml. Trigger: push a tag `v*` (the version should match
 # `src-tauri/tauri.conf.json`), or run it by hand from the Actions tab.
 #
-# The installers are unsigned. Windows SmartScreen and macOS Gatekeeper will
-# warn on first launch until signing is set up (see README, Distribution).
-name: Release
+# These installers are unsigned; Windows SmartScreen warns on first launch
+# until signing is set up (see README, Distribution notes).
+name: Release (Linux, Windows)
 
 on:
   push:
@@ -25,12 +26,6 @@ jobs:
           - name: Linux x86_64
             os: ubuntu-22.04
             args: ""
-          - name: macOS Apple Silicon
-            os: macos-latest
-            args: "--target aarch64-apple-darwin"
-          - name: macOS Intel
-            os: macos-latest
-            args: "--target x86_64-apple-darwin"
           - name: Windows x86_64
             os: windows-latest
             args: ""
@@ -41,8 +36,6 @@ jobs:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
