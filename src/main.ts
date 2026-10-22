@@ -101,7 +101,6 @@ async function boot(): Promise<void> {
       section?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
     },
   });
-  posts.setShowPoster(deck.showPoster);
   await posts.load();
   await api.onPostUpdate((update) => posts.apply(update));
   document.getElementById("open-compose")!.addEventListener("click", () => void compose.open());

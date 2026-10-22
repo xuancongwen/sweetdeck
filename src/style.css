@@ -536,8 +536,6 @@ body.is-reordering .column {
 
 /* Posts dialog: tools row, dry-run results, filter chips. */
 .posts__tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); margin-left: auto; }
-.check input { margin: 0; accent-color: var(--accent); }
 .checks { list-style: none; margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .checks[hidden] { display: none; }
 .checks__hint { color: var(--text-muted); }

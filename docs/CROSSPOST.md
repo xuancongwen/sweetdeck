@@ -116,12 +116,10 @@ The tools row:
   shows up here instead of in a failed post later. About a minute per column
   at most; nothing is posted (on Facebook the typed text is discarded with
   the hidden webview).
-* **Clear history** removes sent and cancelled posts and their files. Failed
-  posts stay. Independently of this, the attachment *files* of sent and
-  cancelled posts are deleted 30 days after the post (the names stay in the
-  history, marked "files removed after 30 days").
-* **Show the poster at work** keeps the poster webview on screen instead of
-  parked off-screen — the in-app form of `SWEETDECK_SHOW_POSTER=1`.
+* **Clear history** removes sent, failed and cancelled posts and their
+  files; queued posts stay. Independently of this, the attachment *files* of
+  sent and cancelled posts are deleted 30 days after the post (the names stay
+  in the history, marked "files removed after 30 days").
 
 A system notification goes out when a post has been through all its
 targets: "Posted to X, Threads and LinkedIn", or which targets failed and
@@ -198,9 +196,10 @@ A post may be media only: the text is optional once something is attached.
   matching column and log in; the poster shares its cookie jar.
 * **"composer not found"**, **"site did not confirm the post"** or **"the
   composer shows n of m attachments"** — a selector in
-  `src-tauri/injections/poster.js` is stale. Tick **Show the poster at
-  work** in the Posts dialog (or run with `SWEETDECK_SHOW_POSTER=1`) and
-  use **Check targets** to watch the poster drive the site without posting
+  `src-tauri/injections/poster.js` is stale. Run with
+  `SWEETDECK_SHOW_POSTER=1` (the poster webview then stays on screen instead
+  of parked off-screen) and use **Check targets** to watch it drive the site
+  without posting
   (it stays visible for five seconds after finishing), then fix the recipe
   for that platform.
 * Everything the scheduler does is logged at `info` level (`RUST_LOG=info`).

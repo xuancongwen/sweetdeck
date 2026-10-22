@@ -287,21 +287,6 @@ pub async fn set_column_width<R: Runtime>(
     save_deck(&app, &deck).map_err(err)
 }
 
-/// Keep the poster webview on screen while it works (persisted in deck.json).
-#[tauri::command]
-pub async fn set_show_poster<R: Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, DeckState>,
-    show: bool,
-) -> CmdResult<()> {
-    let deck = {
-        let mut deck = state.deck.lock().map_err(err)?;
-        deck.show_poster = show;
-        deck.clone()
-    };
-    save_deck(&app, &deck).map_err(err)
-}
-
 // ------------------------------------------------------------------ adblock
 
 #[tauri::command]

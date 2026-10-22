@@ -31,8 +31,6 @@ export interface Deck {
   columnWidth: number;
   /** Global ad / tracker blocking in every column. */
   adblock: boolean;
-  /** Keep the poster webview on screen while it works (debugging recipes). */
-  showPoster: boolean;
   columns: ColumnConfig[];
 }
 
@@ -219,7 +217,6 @@ export const api = {
   checkTargets: (targets: PostTarget[]) => invoke<TargetCheck[]>("check_targets", { targets }),
   onTargetCheck: (handler: (c: TargetCheck) => void): Promise<UnlistenFn> =>
     listen<TargetCheck>("deck://target-check", (ev) => handler(ev.payload)),
-  setShowPoster: (show: boolean) => invoke<void>("set_show_poster", { show }),
   /** Fresh staged copies of an earlier post's attachments. */
   copyMedia: (media: MediaAttachment[]) => invoke<MediaAttachment[]>("copy_media", { media }),
 

@@ -678,8 +678,8 @@ const FILTERS: Record<PostsFilter, { test: (p: ScheduledPost) => boolean; empty:
  * with its outcome, live-updated as Rust works through the queue. Posts can
  * be retried (failed targets only), cancelled while pending, deleted, edited
  * while pending, or used as the starting point of a new one ("Post again").
- * The tools row runs a dry run against every column ("Check targets"),
- * clears the history, and can keep the poster on screen while it works.
+ * The tools row runs a dry run against every column ("Check targets")
+ * and clears the history.
  */
 export class PostsDialog {
   private readonly dialog = document.getElementById("scheduled-dialog") as HTMLDialogElement;
@@ -689,7 +689,6 @@ export class PostsDialog {
   private readonly badge = document.getElementById("scheduled-count") as HTMLElement;
   private readonly checkBtn = document.getElementById("posts-check") as HTMLButtonElement;
   private readonly clearBtn = document.getElementById("posts-clear") as HTMLButtonElement;
-  private readonly showPoster = document.getElementById("posts-show-poster") as HTMLInputElement;
   private readonly checksEl = document.getElementById("posts-checks") as HTMLElement;
   private readonly platforms: Map<string, PlatformInfo>;
   private posts = new Map<string, ScheduledPost>();
@@ -731,17 +730,10 @@ export class PostsDialog {
     });
     this.checkBtn.addEventListener("click", () => void this.checkTargets());
     this.clearBtn.addEventListener("click", () => void this.clearHistory());
-    this.showPoster.addEventListener("change", () => {
-      void api.setShowPoster(this.showPoster.checked).catch((err) => alert(String(err)));
-    });
     void api.onTargetCheck((c) => {
       this.checks.set(targetKey(c.target), c);
       this.renderChecks();
     });
-  }
-
-  setShowPoster(show: boolean): void {
-    this.showPoster.checked = show;
   }
 
   async load(): Promise<void> {
@@ -760,6 +752,8 @@ export class PostsDialog {
   async open(): Promise<void> {
     await this.load();
     await withColumnsHidden(this.dialog, () => this.dialog.showModal());
+    // render() only fills the list while the dialog is open, so once more now.
+    this.render();
   }
 
   private async action(id: string, action: string, row: HTMLElement | null): Promise<void> {
@@ -793,9 +787,9 @@ export class PostsDialog {
   }
 
   private async clearHistory(): Promise<void> {
-    const n = [...this.posts.values()].filter((p) => p.status === "done" || p.status === "cancelled").length;
-    if (n === 0) return void alert("Nothing to clear: no sent or cancelled posts.");
-    if (!confirm(`Remove ${n} sent or cancelled post${n === 1 ? "" : "s"} and their attachments? Failed posts stay.`)) return;
+    const n = [...this.posts.values()].filter((p) => !FILTERS.queued.test(p)).length;
+    if (n === 0) return void alert("Nothing to clear: only queued posts, which stay until they go out or are cancelled.");
+    if (!confirm(`Remove ${n} sent, failed or cancelled post${n === 1 ? "" : "s"} and their attachments? Queued posts stay.`)) return;
     this.clearBtn.disabled = true;
     try {
       await api.clearHistory();

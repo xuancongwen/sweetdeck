@@ -51,7 +51,7 @@ use tauri_plugin_notification::NotificationExt;
 
 use crate::{
     adblock,
-    columns::{apply_profile, main_window, new_column_id, DeckError, DeckState, SHELL_WEBVIEW},
+    columns::{apply_profile, main_window, new_column_id, DeckError, SHELL_WEBVIEW},
     injection,
     media::{self, MediaAttachment},
     platforms::{poster_url, NavPolicy, Platform, UserAgentKind},
@@ -437,15 +437,15 @@ pub fn delete<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Removes every sent or cancelled post (and its files). Failed posts stay:
-/// they may still be retried. Returns how many went.
+/// Removes every sent, failed or cancelled post (and its files). Queued
+/// posts stay. Returns how many went.
 pub fn clear_history<R: Runtime>(app: &AppHandle<R>) -> Result<usize, String> {
     let gone: Vec<ScheduledPost> = mutate(
         app,
         |posts| {
             let (gone, kept): (Vec<_>, Vec<_>) = posts
                 .drain(..)
-                .partition(|p| matches!(p.status, PostStatus::Done | PostStatus::Cancelled));
+                .partition(|p| !matches!(p.status, PostStatus::Pending | PostStatus::Posting));
             *posts = kept;
             Ok(gone)
         },
@@ -776,10 +776,8 @@ fn post_to_target<R: Runtime>(
         .on_navigation(move |u| policy.allows(u));
     builder = apply_profile(app, builder, &target.profile).map_err(|e| fail(e.to_string()))?;
 
-    // Watch the poster work (debugging selectors): the Posts dialog's "show
-    // the poster" switch, or SWEETDECK_SHOW_POSTER=1.
-    let show = std::env::var_os("SWEETDECK_SHOW_POSTER").is_some()
-        || app.state::<DeckState>().deck.lock().map(|d| d.show_poster).unwrap_or(false);
+    // Watch the poster work (debugging selectors): SWEETDECK_SHOW_POSTER=1.
+    let show = std::env::var_os("SWEETDECK_SHOW_POSTER").is_some();
     let position = if show { LogicalPosition::new(0.0, 44.0) } else { PARKED };
 
     let window = main_window(app).map_err(|e| fail(e.to_string()))?;

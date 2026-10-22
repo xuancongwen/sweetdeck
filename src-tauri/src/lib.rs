@@ -59,7 +59,6 @@ pub fn run() {
             commands::delete_post,
             commands::clear_history,
             commands::check_targets,
-            commands::set_show_poster,
             commands::stage_media,
             commands::copy_media,
             commands::discard_media,

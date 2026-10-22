@@ -156,10 +156,7 @@
         </div>
         <div class="posts__tools">
           <button type="button" class="btn" id="posts-check" title="Open every target's composer and stop before Post — finds a logged-out column or a site change before a real post hits it">Check targets</button>
-          <button type="button" class="btn" id="posts-clear" title="Remove sent and cancelled posts (failed ones stay)">Clear history</button>
-          <label class="check" title="Keep the hidden poster webview on screen while it drives a site, to see what it does">
-            <input type="checkbox" id="posts-show-poster" /> Show the poster at work
-          </label>
+          <button type="button" class="btn" id="posts-clear" title="Remove sent, failed and cancelled posts (queued ones stay)">Clear history</button>
         </div>
         <!-- Results of "Check targets", one row per column; filled by src/compose.ts -->
         <ul class="checks" id="posts-checks" hidden></ul>
