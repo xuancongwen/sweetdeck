@@ -41,6 +41,7 @@ suggestions, promos, ads and feed modules only.
 | `hide(el, reason)` / `hideAll(selector, reason)` | `display:none !important` + `data-sd-hidden="<reason>"` marker so re-renders are cheap to skip. **Refuses** elements that hold a credential field (see `holdsCredentials`) — a login form is never clutter |
 | `holdsCredentials(el)` | `true` when `el` is or contains a password / `autocomplete=username|current-password|new-password|one-time-code` input (or LinkedIn's `session_key` / `session_password`). Use it in a cleaner before hiding a box found by heuristics |
 | `fixedAncestor(el)` | nearest `position: fixed|sticky` ancestor (overlays, rails, banners) |
+| `fixedBoxes(doc)` | every `position: fixed|sticky` element not inside something already hidden. The walk (one `getComputedStyle` per element) runs at most once a second; between walks callers get the previous list. Cleaners iterate this instead of `body *` themselves: runs are mutation-driven, and a live feed would otherwise repeat the full walk several times a second. Cleaner runs are also skipped while the document is hidden (column unmapped) and caught up on when it is shown. |
 | `hideAppStoreBanners()` | always-on cleaner: any fixed box containing an App Store / Play Store / OneLink link |
 | `inspect()` | **debugging**: `console.table` of every visible fixed/sticky element with tag/role/aria-label/testid/box — open the column's devtools (`column_action { type: "devtools" }`) and call this to find what to hide after a site redesign |
 | `rerun()` | force a cleaner pass |

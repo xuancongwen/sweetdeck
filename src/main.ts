@@ -53,8 +53,8 @@ async function boot(): Promise<void> {
     adblockBtn.setAttribute("aria-pressed", String(on));
     adblockBtn.classList.toggle("is-active", on && status.state === "ready");
     adblockBtn.classList.toggle("is-busy", on && status.state === "compiling");
-    adblockBtn.classList.toggle("is-failed", on && status.state === "failed");
-    adblockBtn.disabled = on && status.state === "compiling";
+    adblockBtn.classList.toggle("is-failed", status.supported && on && status.state === "failed");
+    adblockBtn.disabled = !status.supported || (on && status.state === "compiling");
     adblockBtn.title = adblockTitle(status);
   };
   renderAdblock(adblock);
@@ -192,6 +192,9 @@ async function boot(): Promise<void> {
 
 function adblockTitle(s: AdblockStatus): string {
   const lists = s.lists.join(" + ");
+  if (!s.supported) {
+    return "Ad & tracker blocking is not available on this platform (WebView2 has no content-blocker API). Columns load unfiltered.";
+  }
   if (!s.enabled) return `Ad & tracker blocking is off (${lists}). Click to turn on; columns reload.`;
   switch (s.state) {
     case "compiling":

@@ -42,6 +42,8 @@ export interface Deck {
 export type AdblockCompileState = "idle" | "compiling" | "ready" | "failed";
 
 export interface AdblockStatus {
+  /** false where the platform has no content-blocker API (Windows). */
+  supported: boolean;
   enabled: boolean;
   state: AdblockCompileState;
   /** Content-blocker rules in the compiled list; 0 until ready. */

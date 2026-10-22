@@ -213,6 +213,8 @@ struct PageLoadPayload {
 ///
 /// * Linux: a dedicated WebKitGTK `WebContext` data directory. Tauri uses the
 ///   app-local-data dir for the `default` profile automatically.
+/// * Windows: the same `data_directory`, which becomes the WebView2 user data
+///   folder of a separate browser environment (cookies, cache, storage).
 /// * macOS: `WKWebsiteDataStore(forIdentifier:)` (macOS ≥ 14) keyed by a
 ///   stable 16-byte hash of the profile name.
 pub(crate) fn apply_profile<R: Runtime>(
@@ -224,7 +226,7 @@ pub(crate) fn apply_profile<R: Runtime>(
         return Ok(builder);
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
     {
         let dir = app
             .path()
@@ -241,7 +243,7 @@ pub(crate) fn apply_profile<R: Runtime>(
         Ok(builder.data_store_identifier(profile_identifier(profile)))
     }
 
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         let _ = app;
         Ok(builder)

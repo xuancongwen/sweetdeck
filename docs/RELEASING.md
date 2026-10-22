@@ -181,3 +181,12 @@ open SweetDeck_0.1.0_universal.dmg
 * **Updater**: not configured. Users download new versions by hand; adding
   `tauri-plugin-updater` later needs a signing key pair and the
   `createUpdaterArtifacts` bundle option.
+
+## Linux and Windows
+
+Neither needs the signing dance. `npm run app:build` on a Linux box yields
+the AppImage, deb and rpm (the AppImage step needs `patchelf`); on Windows,
+with the Visual Studio Build Tools installed, the NSIS `-setup.exe` and the
+`.msi`. The [Linux/Windows release workflow](../.github/workflows/release.yml)
+builds both on the same `v*` tag and attaches them to the draft release next
+to the macOS dmg. They are unsigned; see the README's distribution notes.

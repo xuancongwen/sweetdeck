@@ -37,7 +37,9 @@
       "deb",
       "rpm",
       "dmg",
-      "app"
+      "app",
+      "nsis",
+      "msi"
     ],
     "category": "SocialNetworking",
     "shortDescription": "Multi-column social deck",
@@ -58,6 +60,21 @@
       },
       "appimage": {
         "bundleMediaFramework": true
+      }
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "English"
+        ]
+      },
+      "wix": {
+        "language": "en-US"
       }
     }
   }

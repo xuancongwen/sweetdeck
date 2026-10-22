@@ -26,12 +26,18 @@ Pipeline (`src-tauri/src/adblock/mod.rs`):
 1. `src-tauri/adblock/easylist.txt` and `easyprivacy.txt` are compiled into
    the binary with `include_str!`. The app never fetches lists.
 2. When blocking is first needed (startup with the flag on, or the toggle),
-   a worker thread converts the ABP syntax to content-blocker JSON with
-   Brave's [`adblock`](https://crates.io/crates/adblock) crate
-   (`FilterSet::into_content_blocking`). ~110 k rules take ~0.1 s.
-3. On the main thread WebKit is asked for a list with the identifier
-   `sweetdeck-adblock-<hash of the sources + converter version>`. If it is
-   cached the lookup is instant; otherwise WebKit compiles the JSON (a few
+   WebKit is asked on the main thread for a list with the identifier
+   `sweetdeck-adblock-<hash of the sources + converter version>`. Every
+   launch after the first finds it cached: the lookup is instant and nothing
+   else happens. The rule count shown in the button's tooltip is read from
+   `<app-local-data>/adblock/<identifier>.rules`, written when the list was
+   compiled.
+3. On a miss (first launch, or the bundled lists changed) a worker thread
+   converts the ABP syntax to content-blocker JSON with Brave's
+   [`adblock`](https://crates.io/crates/adblock) crate
+   (`FilterSet::into_content_blocking`); ~110 k rules take over a second of
+   CPU and ~140 MB at peak in a debug build, which is why it is not done on
+   every launch. WebKit then compiles the JSON on the main thread (a few
    seconds, once per list version) and caches it.
 4. `spawn_column` / the poster spawner call `adblock::attach` right after
    `add_child`. Both go through the webview's main-thread queue, so the list
