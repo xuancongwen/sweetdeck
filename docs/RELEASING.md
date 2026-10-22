@@ -152,6 +152,28 @@ gh release create v0.2.0 --draft --title "SweetDeck v0.2.0" \
   "$bundle/macos/SweetDeck.app.tar.gz.sig#SweetDeck_0.2.0_universal.app.tar.gz.sig"
 ```
 
+## The website
+
+The download cards on casa.samwen.com/sweetdeck link to
+`downloads/<file>` next to the site, not to GitHub, so a release is not done
+until the binaries are there too. `scripts/publish-site.sh` does both: it
+stages the current version's artifacts from the local build output into
+`site/downloads/` (the universal dmg from `scripts/release-mac.sh`; drop
+Windows and Linux builds from other machines in by hand), copies the site and
+the binaries into the casa-labs checkout, and **refuses to publish while any
+file the page links to is missing**. `--allow-missing` overrides that for a
+page-only update. Then deploy the CASA Labs site:
+
+```bash
+scripts/release-mac.sh                      # the dmg
+scripts/publish-site.sh                     # site + binaries → ../casa-labs, committed and pushed
+(cd ../casa-labs && deploy/deploy.sh)       # live
+```
+
+The binaries are never committed: gitignored in `site/downloads/` here and in
+`public/sweetdeck/downloads/` over there. The deploy uploads them from the
+local checkout, so publish from the machine that holds the builds.
+
 ### GitHub Actions secrets
 
 Settings → Secrets and variables → Actions:

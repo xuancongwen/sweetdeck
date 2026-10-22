@@ -2,9 +2,11 @@
 
 A single static page: `index.html`, `site.css`, `site.js` and `assets/`.
 No build step and no CI: open `index.html` in a browser to check it, then
-copy the folder to the web host as-is. Release binaries go in `downloads/`
-next to it (see `downloads/README.md`); they are served by the same host and
-are not committed.
+`scripts/publish-site.sh` copies the folder into the CASA Labs site checkout,
+which serves it at casa.samwen.com/sweetdeck/. Release binaries travel with
+it from `downloads/` (see `downloads/README.md`); the script refuses to
+publish while a linked binary is missing, so the site and the builds move
+together.
 
 ## Imagery
 

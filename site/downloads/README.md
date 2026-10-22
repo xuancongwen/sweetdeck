@@ -1,13 +1,17 @@
 # downloads/
 
-Release binaries are served from here, next to the site. Copy the files the
-download cards link to, with these exact names (bump the version in
-`index.html` when it changes):
+Staging area for the release binaries the download cards link to. Nothing
+here is committed; `scripts/publish-site.sh` copies the files to the web host
+next to the site and refuses to publish while any linked file is missing.
 
-- `SweetDeck_<version>_universal.dmg` — from `scripts/release-mac.sh`
-- `SweetDeck_<version>_x64-setup.exe`, `SweetDeck_<version>_x64_en-US.msi` — from
-  `npm run app:build` on Windows
+The script fills this folder itself from the local build output (the
+universal macOS dmg from `scripts/release-mac.sh`, and whatever
+`npm run app:build` produced here). Builds from other machines go in by hand,
+with Tauri's own names:
+
+- `SweetDeck_<version>_universal.dmg`
+- `SweetDeck_<version>_x64-setup.exe`, `SweetDeck_<version>_x64_en-US.msi`
 - `sweetdeck_<version>_amd64.AppImage`, `sweetdeck_<version>_amd64.deb`,
-  `sweetdeck-<version>-1.x86_64.rpm` — from `npm run app:build` on Linux
+  `sweetdeck-<version>-1.x86_64.rpm`
 
-Binaries are ignored by git; upload them to the host together with the site.
+Bump the version in `index.html` when it changes.
