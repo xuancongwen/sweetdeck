@@ -3,7 +3,8 @@
 ## How a script reaches a column
 
 1. `src-tauri/injections/<platform>.css` and `.js` are embedded at compile time
-   (`include_str!` in `platforms.rs`).
+   (`include_str!` in `rules.rs`) and can be replaced by a newer signed rule
+   bundle fetched out of band ([RULES.md](RULES.md)).
 2. `injection.rs::build_init_script` wraps them:
 
    ```js
@@ -169,7 +170,9 @@ in `window.__sdPoster.status` for Rust to poll. See
 3. Put static rules in `<platform>.css`; put anything that needs text or
    geometry in `<platform>.js` via `SD.register(...)`. Never hide the site's
    own navigation bars.
-4. `cargo build` — the sources are compiled in; no bundler step.
+4. `cargo build` — the sources are compiled in; no bundler step. To ship
+   the fix to installed copies without a release, `scripts/rules-pack.sh`
+   and upload (see [RULES.md](RULES.md)).
 5. Keep logins fillable. Password managers fill the site's own form (see
    ARCHITECTURE §8), so a rule must never hide it: `hide()` already refuses
    boxes with credential fields, but static CSS does not go through `hide()`

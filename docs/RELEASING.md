@@ -80,6 +80,10 @@ NOTARY_PROFILE=sweetdeck
 # Pro licensing, compiled into the binary (docs/LICENSING.md)
 SWEETDECK_POLAR_ORG_ID=00000000-0000-0000-0000-000000000000
 SWEETDECK_CHECKOUT_URL=https://buy.polar.sh/polar_cl_…
+
+# Rule bundle signing (docs/RULES.md); defaults shown
+RULES_SIGNING_KEY=~/.tauri/sweetdeck-rules.key
+RULES_KEY_PASSWORD=
 ```
 
 A profile created for another app of the same team works as well; the

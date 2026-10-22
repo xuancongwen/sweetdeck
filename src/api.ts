@@ -53,6 +53,24 @@ export interface AdblockStatus {
   message?: string;
 }
 
+/** Where the site rules (injections + filter lists) in force came from. */
+export type RulesSource = "bundled" | "remote";
+
+export interface RulesStatus {
+  version: number;
+  bundledVersion: number;
+  source: RulesSource;
+  /** The bundle's generation stamp; "built in" for the compiled-in copy. */
+  generated: string;
+  /** Update URL; empty when updates are off. */
+  url: string;
+  /** Unix seconds of the last completed check, whatever its outcome. */
+  checkedAt: number | null;
+  error?: string;
+  /** Live columns built with an older rule set; they pick the current one up on reload. */
+  staleColumns: number;
+}
+
 export interface PlatformInfo {
   id: Platform;
   name: string;
@@ -233,6 +251,12 @@ export const api = {
   setAdblock: (enabled: boolean) => invoke<AdblockStatus>("set_adblock", { enabled }),
   onAdblock: (handler: (s: AdblockStatus) => void): Promise<UnlistenFn> =>
     listen<AdblockStatus>("deck://adblock", (ev) => handler(ev.payload)),
+
+  getRules: () => invoke<RulesStatus>("get_rules"),
+  /** Checks the update URL now; resolves once the check is done. */
+  refreshRules: () => invoke<RulesStatus>("refresh_rules"),
+  onRules: (handler: (s: RulesStatus) => void): Promise<UnlistenFn> =>
+    listen<RulesStatus>("deck://rules", (ev) => handler(ev.payload)),
 
   onPageLoad: (handler: (e: PageLoadEvent) => void): Promise<UnlistenFn> =>
     listen<PageLoadEvent>("deck://page-load", (ev) => handler(ev.payload)),

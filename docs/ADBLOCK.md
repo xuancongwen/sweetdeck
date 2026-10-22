@@ -24,7 +24,9 @@ whether the blocker is on or off.
 Pipeline (`src-tauri/src/adblock/mod.rs`):
 
 1. `src-tauri/adblock/easylist.txt` and `easyprivacy.txt` are compiled into
-   the binary with `include_str!`. The app never fetches lists.
+   the binary with `include_str!` and reach the blocker through the rule set
+   in force (`rules.rs`), which a signed rule bundle can replace
+   ([RULES.md](RULES.md)). Lists are never fetched on their own.
 2. When blocking is first needed (startup with the flag on, or the toggle),
    WebKit is asked on the main thread for a list with the identifier
    `sweetdeck-adblock-<hash of the sources + converter version>`. Every
@@ -67,6 +69,7 @@ content rule lists — so the button only shows the rule count.
 
 ```
 get_adblock  → { enabled, state: "idle"|"compiling"|"ready"|"failed", rules, lists, message? }
+get_rules    → { version, bundledVersion, source, generated, url, checkedAt, error?, staleColumns }
 set_adblock { enabled } → same shape (may still be "compiling")
 event deck://adblock      → same shape, whenever the state changes
 ```
@@ -76,6 +79,7 @@ event deck://adblock      → same shape, whenever the state changes
 ```bash
 scripts/update-filters.sh     # fetches the current EasyList + EasyPrivacy
 cargo build                   # the sources are compiled in
+scripts/rules-pack.sh         # or ship them to installed copies as a signed bundle (RULES.md)
 ```
 
 The compiled-list identifier includes a hash of the sources, so WebKit

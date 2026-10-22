@@ -8,7 +8,7 @@
  *      and the tab strip + scrollbar that navigate the deck,
  *   4. subscribe to page-load events for progress + URL display.
  */
-import { api, type AdblockStatus, type MediaAttachment } from "./api";
+import { api, type AdblockStatus, type MediaAttachment, type RulesStatus } from "./api";
 import { AddColumnDialog } from "./dialog";
 import { ColumnManager } from "./columns";
 import { ComposeDialog, PostsDialog } from "./compose";
@@ -46,7 +46,7 @@ async function boot(): Promise<void> {
 
   // ---- ad / tracker blocking ----------------------------------------------
   const adblockBtn = document.getElementById("toggle-adblock") as HTMLButtonElement;
-  let adblock: AdblockStatus = await api.getAdblock();
+  let [adblock, rules]: [AdblockStatus, RulesStatus] = await Promise.all([api.getAdblock(), api.getRules()]);
   const renderAdblock = (status: AdblockStatus) => {
     adblock = status;
     const on = status.enabled;
@@ -55,10 +55,16 @@ async function boot(): Promise<void> {
     adblockBtn.classList.toggle("is-busy", on && status.state === "compiling");
     adblockBtn.classList.toggle("is-failed", status.supported && on && status.state === "failed");
     adblockBtn.disabled = !status.supported || (on && status.state === "compiling");
-    adblockBtn.title = adblockTitle(status);
+    adblockBtn.title = `${adblockTitle(status)}\n${rulesLine(rules)}`;
   };
   renderAdblock(adblock);
   await api.onAdblock(renderAdblock);
+  // The site rules (injections + filter lists) share the tooltip: the
+  // version a user runs is what a bug report needs.
+  await api.onRules((status) => {
+    rules = status;
+    renderAdblock(adblock);
+  });
   adblockBtn.addEventListener("click", async () => {
     adblockBtn.disabled = true;
     try {
@@ -206,6 +212,30 @@ function adblockTitle(s: AdblockStatus): string {
     default:
       return `Ad & tracker blocking (${lists}).`;
   }
+}
+
+/** One line on the rule set in force, for the adblock tooltip. */
+function rulesLine(r: RulesStatus): string {
+  const origin = r.source === "remote" ? `update ${r.generated}` : "built in";
+  let line = `Site rules v${r.version} (${origin})`;
+  if (!r.url) return `${line}; updates off.`;
+  if (r.error) line += `; last check failed: ${r.error}`;
+  else if (r.checkedAt) line += `; checked ${relativeTime(r.checkedAt)}`;
+  if (r.staleColumns > 0) {
+    line += `. ${r.staleColumns} column${r.staleColumns === 1 ? "" : "s"} on older rules: reload to update.`;
+  } else {
+    line += ".";
+  }
+  return line;
+}
+
+function relativeTime(unixSeconds: number): string {
+  const minutes = Math.max(0, Math.round((Date.now() / 1000 - unixSeconds) / 60));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} d ago`;
 }
 
 function applyColumnWidth(width: number, layout: LayoutEngine, persist: boolean): void {

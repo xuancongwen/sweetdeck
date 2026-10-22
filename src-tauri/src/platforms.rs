@@ -1,10 +1,10 @@
-//! Static catalogue of supported platforms: start URLs, host allow-lists,
-//! user agents and the CSS/JS that gets injected into each column webview.
-//!
-//! The injection sources live in `src-tauri/injections/` and are compiled into
-//! the binary with `include_str!`. The shell webview never sends script text
-//! over IPC; it only names a platform. That keeps "what runs inside a
-//! logged-in session" fully determined at build time.
+//! Static catalogue of supported platforms: start URLs, host allow-lists and
+//! user agents. The CSS/JS injected into a column lives in
+//! `src-tauri/injections/<platform>.{css,js}` and reaches the webview through
+//! `rules.rs` (the compiled-in copy or a signed update). The shell webview
+//! never sends script text over IPC; it only names a platform, so what runs
+//! inside a logged-in session is determined by this crate and by bundles
+//! signed with its key.
 
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -80,8 +80,6 @@ pub struct PlatformSpec {
     /// only the phone site re-flows (Facebook, LinkedIn). Either can be
     /// switched per column from its header.
     pub user_agent: UserAgentKind,
-    pub css: &'static str,
-    pub js: &'static str,
 }
 
 impl Platform {
@@ -242,8 +240,6 @@ impl Platform {
                 passthrough_prefixes: &[],
                 accent: "#e7e9ea",
                 user_agent: UserAgentKind::Desktop,
-                css: include_str!("../injections/x.css"),
-                js: include_str!("../injections/x.js"),
             },
             Platform::Threads => PlatformSpec {
                 id: self,
@@ -260,8 +256,6 @@ impl Platform {
                 passthrough_prefixes: RECAPTCHA_FRAMES,
                 accent: "#f3f5f7",
                 user_agent: UserAgentKind::Desktop,
-                css: include_str!("../injections/threads.css"),
-                js: include_str!("../injections/threads.js"),
             },
             Platform::Facebook => PlatformSpec {
                 id: self,
@@ -280,8 +274,6 @@ impl Platform {
                 passthrough_prefixes: RECAPTCHA_FRAMES,
                 accent: "#0866ff",
                 user_agent: UserAgentKind::Mobile,
-                css: include_str!("../injections/facebook.css"),
-                js: include_str!("../injections/facebook.js"),
             },
             Platform::Linkedin => PlatformSpec {
                 id: self,
@@ -306,8 +298,6 @@ impl Platform {
                 passthrough_prefixes: &[],
                 accent: "#0a66c2",
                 user_agent: UserAgentKind::Mobile,
-                css: include_str!("../injections/linkedin.css"),
-                js: include_str!("../injections/linkedin.js"),
             },
             Platform::Instagram => PlatformSpec {
                 id: self,
@@ -334,8 +324,6 @@ impl Platform {
                 passthrough_prefixes: RECAPTCHA_FRAMES,
                 accent: "#e1306c",
                 user_agent: UserAgentKind::Desktop,
-                css: include_str!("../injections/instagram.css"),
-                js: include_str!("../injections/instagram.js"),
             },
             Platform::Tiktok => PlatformSpec {
                 id: self,
@@ -363,8 +351,6 @@ impl Platform {
                 passthrough_prefixes: RECAPTCHA_FRAMES,
                 accent: "#fe2c55",
                 user_agent: UserAgentKind::Desktop,
-                css: include_str!("../injections/tiktok.css"),
-                js: include_str!("../injections/tiktok.js"),
             },
         }
     }

@@ -4,6 +4,7 @@ dist/
 *.local
 
 # Rust / Tauri
+rules-dist/
 src-tauri/target/
 src-tauri/gen/schemas/
 .cargo-target/
