@@ -49,6 +49,9 @@
  *   fileInput(c) the composer's <input type="file">, or null to drop instead
  *   attached(c)  how many attachment previews the composer shows
  *   afterAttach(c) dismiss an editor step the site opens after picking files
+ *   uploader(c)  bring the site's file input into existence (LinkedIn builds
+ *                it when "Upload from computer" is pressed); called every few
+ *                seconds while fileInput(c) is null, before attaching
  * Media-first sites (`mediaFirst: true` — Instagram, TikTok) have no text
  * composer until a file is picked: the loop runs the other way round. It
  * brings the uploader up (`open()` until `fileInput()` exists), reports
@@ -177,7 +180,7 @@
   // are looked for there first so an avatar or a feed image is not mistaken
   // for an attachment.
   const scopeOf = (composer) =>
-    (composer && composer.closest('[role="dialog"], form, .share-box, .share-creation-state')) || document;
+    (composer && composer.closest('dialog, [data-testid="dialog"], [role="dialog"], form, .share-box, .share-creation-state')) || document;
   const fileInputIn = (composer) =>
     scopeOf(composer).querySelector('input[type="file"]') ||
     document.querySelector('input[type="file"][accept*="image"], input[type="file"][accept*="video"]');
@@ -185,6 +188,34 @@
   // one signal that is the same on every site.
   const previewsIn = (root) =>
     root.querySelectorAll('img[src^="blob:"], img[src^="data:"], video[src^="blob:"], video source[src^="blob:"]').length;
+
+  // Some sites build their file input on demand and open the native picker
+  // on it in the same breath (LinkedIn's "Upload from computer"). No picker
+  // can open in the hidden poster, so the call is swallowed and the input it
+  // was about to open is remembered: that is the one the files go into.
+  let trapped = null;
+  let trapInstalled = false;
+  const trapFilePicker = () => {
+    if (trapInstalled) return;
+    trapInstalled = true;
+    const proto = HTMLInputElement.prototype;
+    for (const name of ["click", "showPicker"]) {
+      const original = proto[name];
+      if (typeof original !== "function") continue;
+      proto[name] = function (...args) {
+        if (this.type === "file") {
+          trapped = this;
+          return undefined;
+        }
+        return original.apply(this, args);
+      };
+    }
+  };
+  const trappedInput = () => (trapped && trapped.isConnected ? trapped : null);
+  const topDialog = () => {
+    const dialogs = document.querySelectorAll('dialog, [data-testid="dialog"], [role="dialog"], .artdeco-modal');
+    return dialogs[dialogs.length - 1] || null;
+  };
 
   const attach = (site, composer) => {
     const dt = new DataTransfer();
@@ -211,6 +242,10 @@
   };
 
   /* ---- per-site recipes -------------------------------------------------- */
+  const LINKEDIN_EDITOR =
+    '[componentkey="ShareBox_textEditor"], [data-testid="ui-core-tiptap-text-editor-wrapper"] [contenteditable="true"], ' +
+    '[data-testid="dialog"] [contenteditable="true"], .share-creation-state__text-editor [contenteditable="true"], ' +
+    '.share-box [contenteditable="true"], [role="dialog"] .ql-editor[contenteditable="true"]';
   const SITES = {
     x: {
       loggedOut: () =>
@@ -281,26 +316,48 @@
       },
     },
     linkedin: {
+      // Verified on www.linkedin.com's desktop site, which the poster uses
+      // whatever the column runs as (`Platform::poster_user_agent`): the
+      // phone site has no share box the share URL can open.
+      // `/feed/?shareActive=true&text=…` redirects to `/sharing/compose`, a
+      // <dialog data-testid="dialog"> over the feed holding a TipTap editor
+      // with the text in it. Class names are generated per build; only
+      // `data-testid`, `componentkey` and button labels are stable. The
+      // older Quill share box selectors stay as fallbacks.
       loggedOut: () =>
         /^\/(login|uas\/login|checkpoint|authwall|signup)/.test(location.pathname) ||
         !!document.querySelector('form.login__form, #username[name="session_key"], a[data-tracking-control-name="guest_homepage-basic_nav-header-signin"]'),
-      // `?shareActive=true` opens the share box (a Quill editor) over the feed.
-      composer: () =>
-        document.querySelector(
-          '.share-creation-state__text-editor [contenteditable="true"], .share-box [contenteditable="true"], [role="dialog"] .ql-editor[contenteditable="true"], [role="dialog"] [contenteditable="true"]'
-        ),
+      composer: () => document.querySelector(LINKEDIN_EDITOR),
       submit: () =>
-        document.querySelector(".share-actions__primary-action, .share-box_actions button[type=submit]") ||
-        byText('[role="dialog"] button, .share-box button', /^post$/i),
-      done: () => !document.querySelector('.share-creation-state__text-editor, .share-box [contenteditable="true"], [role="dialog"] .ql-editor'),
+        byText('[data-testid="dialog"] button, [role="dialog"] button, .share-box button', /^post$/i) ||
+        document.querySelector(".share-actions__primary-action, .share-box_actions button[type=submit]"),
+      done: () => !document.querySelector(LINKEDIN_EDITOR),
       error: () => {
-        const t = byText('[role="alert"], .artdeco-toast-item__message, .artdeco-inline-feedback--error', /./);
+        const t = byText(
+          '[role="alert"], [role="status"], .artdeco-toast-item__message, .artdeco-inline-feedback--error',
+          /wrong|error|try again|unable|fail|couldn.t|not (be )?posted/i,
+        );
         return t ? norm(t.textContent) : null;
       },
-      // Picking images opens LinkedIn's editor step over the share box; its
-      // Next / Done button returns to the composer with the previews in place.
+      // Media goes through the composer's own Media → "Upload from computer"
+      // step. The site creates the <input type="file"> only when that button
+      // is pressed and opens the picker on it at once, so the picker call is
+      // trapped (see `trapFilePicker`) and the files go into that input. The
+      // editor step that follows (crop, alt text) returns to the composer
+      // through its Next button with the previews in place.
+      uploader: () => {
+        trapFilePicker();
+        const top = topDialog();
+        if (!top) return;
+        const upload = findIn(top, "button", /upload from computer/i);
+        if (enabled(upload)) return upload.click();
+        const media = Array.from(top.querySelectorAll("button")).find((b) => /^media$/i.test(labelOf(b)));
+        if (enabled(media)) media.click();
+      },
+      fileInput: (c) => trappedInput() || fileInputIn(c),
       afterAttach: () => {
-        const next = byText('[role="dialog"] button, .artdeco-modal button', /^(next|done)$/i);
+        const top = topDialog();
+        const next = top && findIn(top, "button", /^(next|done)$/i);
         if (enabled(next)) next.click();
       },
     },
@@ -439,6 +496,7 @@
   let filledAt = 0;
   let fills = 0;
   let composerAt = 0;
+  let uploaderAt = 0;
   let attachedAt = 0;
 
   const tick = () => {
@@ -495,6 +553,16 @@
             if (!status.mediaAttached) {
               if (status.mediaReceived < MEDIA.length) {
                 if (now - composerAt > RECEIVE_TIMEOUT) return set("error", "the attachments never reached the composer");
+                return;
+              }
+              if (site.uploader && !site.fileInput(c)) {
+                // The site builds its file input on demand: bring it up first.
+                if (!uploaderAt) uploaderAt = now;
+                if (now - openedAt > OPEN_EVERY) {
+                  openedAt = now;
+                  site.uploader(c);
+                }
+                if (now - uploaderAt > UPLOAD_TIMEOUT) return set("error", "the site's uploader never appeared — selectors changed?");
                 return;
               }
               const err = attach(site, c);

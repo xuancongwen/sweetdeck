@@ -192,11 +192,12 @@ impl Platform {
     /// User agent the *poster* webview uses for the platform, when it must
     /// differ from the column's. Instagram's and TikTok's upload wizards only
     /// exist on their desktop sites (the mobile web pages hand off to the
-    /// app), so their posters run as desktop Safari whatever the column is.
+    /// app), and LinkedIn's share URL only opens a composer on its desktop
+    /// site, so those posters run as desktop Safari whatever the column is.
     /// The cookie jar is per profile, not per UA, so the login carries over.
     pub fn poster_user_agent(self) -> Option<UserAgentKind> {
         match self {
-            Platform::Instagram | Platform::Tiktok => Some(UserAgentKind::Desktop),
+            Platform::Instagram | Platform::Tiktok | Platform::Linkedin => Some(UserAgentKind::Desktop),
             _ => None,
         }
     }
@@ -461,7 +462,9 @@ pub fn poster_url(platform: Platform, text: &str) -> Result<Url, String> {
     let (base, prefill) = match platform {
         Platform::X => ("https://x.com/intent/post", true),
         Platform::Threads => ("https://www.threads.com/intent/post", true),
-        // `shareActive=true` opens the feed's share box; `text` pre-fills it.
+        // On the desktop site this redirects to `/sharing/compose`, the
+        // share dialog over the feed, with `text` pre-filled. The phone site
+        // ignores it, hence `poster_user_agent`.
         Platform::Linkedin => ("https://www.linkedin.com/feed/?shareActive=true", true),
         Platform::Facebook => ("https://www.facebook.com/", false),
         // The home page's "Create" entry opens the "Create new post" dialog.
@@ -513,6 +516,7 @@ mod tests {
         assert_eq!(poster_url(Platform::Instagram, "hi").unwrap().as_str(), "https://www.instagram.com/");
         assert_eq!(poster_url(Platform::Tiktok, "hi").unwrap().as_str(), "https://www.tiktok.com/upload");
         assert!(Platform::X.poster_user_agent().is_none());
+        assert_eq!(Platform::Linkedin.poster_user_agent(), Some(UserAgentKind::Desktop));
         assert!(!Platform::X.media_limits().required);
         assert_eq!(Platform::Tiktok.spec().user_agent, UserAgentKind::Desktop);
         assert!(allows(Platform::Tiktok, "https://www.tiktok.com/tiktokstudio/upload"));
