@@ -15,6 +15,7 @@ mod commands;
 mod injection;
 mod platforms;
 mod posts;
+mod snapshot;
 
 use tauri::{
     webview::WebviewBuilder, window::WindowBuilder, LogicalPosition, LogicalSize, Manager,
@@ -44,6 +45,7 @@ pub fn run() {
             commands::set_columns_visible,
             commands::column_action,
             commands::set_column_width,
+            commands::snapshot_column,
             commands::get_adblock,
             commands::set_adblock,
             commands::list_posts,

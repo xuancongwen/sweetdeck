@@ -16,6 +16,7 @@ use crate::{
     injection,
     platforms::{validate_home_url, Platform, PlatformInfo, UserAgentKind},
     posts::{self, NewPost, PostStore, ScheduledPost},
+    snapshot,
 };
 
 type CmdResult<T> = Result<T, String>;
@@ -204,6 +205,35 @@ fn shell_inset_top<R: Runtime>(
     let native = shell.size()?.to_logical::<f64>(scale);
     Ok((native.height - viewport.height).max(0.0).round())
 }
+
+/// A JPEG of the column's current contents, as raw bytes; empty where the
+/// platform cannot render one. The shell swaps live webviews for these while
+/// a column is being dragged (see `snapshot.rs`).
+#[tauri::command]
+pub async fn snapshot_column<R: Runtime>(
+    app: AppHandle<R>,
+    id: String,
+) -> CmdResult<tauri::ipc::Response> {
+    let webview = column_webview(&app, &id).map_err(err)?;
+    let (tx, rx) = std::sync::mpsc::channel::<snapshot::Picture>();
+    webview
+        .with_webview(move |pw| {
+            snapshot::capture(&pw, move |picture| {
+                let _ = tx.send(picture);
+            })
+        })
+        .map_err(err)?;
+    // WebKit renders in the web process; block a pool thread, not the runtime.
+    let bytes = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(SNAPSHOT_TIMEOUT))
+        .await
+        .map_err(err)?
+        .map_err(|_| "snapshot timed out".to_string())??;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// Longer than any snapshot should take; the shell falls back to a plain
+/// card for that column when it elapses.
+const SNAPSHOT_TIMEOUT: std::time::Duration = std::time::Duration::from_millis(1500);
 
 /// Hides/shows every column webview (used while the shell displays a modal).
 #[tauri::command]

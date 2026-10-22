@@ -15,6 +15,7 @@
     "allow-set-columns-visible",
     "allow-column-action",
     "allow-set-column-width",
+    "allow-snapshot-column",
     "allow-get-adblock",
     "allow-set-adblock",
     "allow-list-posts",

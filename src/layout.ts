@@ -46,8 +46,11 @@ export class LayoutEngine {
       const r = viewport.getBoundingClientRect();
       // A column scrolled fully out of the deck is hidden rather than placed
       // at a negative offset, so it cannot bleed over the top bar/scrollbar.
+      // While a drag is in progress the shell shows snapshots instead of the
+      // live views (`is-frozen`), and the dragged column is a ghost.
+      const frozen = section.classList.contains("is-frozen") || section.classList.contains("is-dragging");
       const visible =
-        r.width > 0 && r.height > 0 && r.right > deckRect.left && r.left < deckRect.right;
+        !frozen && r.width > 0 && r.height > 0 && r.right > deckRect.left && r.left < deckRect.right;
 
       bounds.push({
         id,

@@ -66,8 +66,18 @@ Consequences worth knowing:
   HTML5 drag starts a *native* drag session, and the column webviews are drop
   targets of their own, so the drop landed in whichever site was under the
   cursor and the shell never saw it. After a `pointerdown` on a header, every
-  move/up event reaches the shell regardless of the view under the cursor, so
-  `columns.ts` reorders the DOM live and persists on release.
+  move/up event reaches the shell regardless of the view under the cursor.
+* The drag itself is pure DOM. Native views paint above the shell and cannot
+  be made translucent or layered, so a ghost dragged across them would vanish
+  behind them. When a drag begins the shell calls `snapshot_column` for every
+  column (`WKWebView.takeSnapshot` → JPEG, `snapshot.rs`), puts each picture
+  over its viewport and hides the live view (`is-frozen`, honoured by
+  `layout.ts`). The dragged column becomes a dashed slot, a `.drag-ghost`
+  built from its snapshot follows the pointer, and the other columns slide
+  with a FLIP transform. On release the ghost settles into the slot, the
+  order is persisted, the live views are shown again and the pictures are
+  removed a few frames later. Platforms without a snapshot API get a
+  labelled card instead of a picture.
 
 ## 3. Security model
 
@@ -132,6 +142,7 @@ blocks the caller until the main thread has built the webview, and calling it
 | `set_columns_visible { visible }` | modal support |
 | `column_action { id, action }` | reload / home / back / devtools / set_nav |
 | `set_column_width { width }` | persist slider |
+| `snapshot_column { id }` | JPEG of the column (raw bytes) for the drag ghost; empty where unsupported |
 | `get_adblock` / `set_adblock { enabled }` | bundled content blocker status / global toggle (docs/ADBLOCK.md) |
 
 Rust → shell events: `deck://page-load` `{ id, url, state }` (progress line

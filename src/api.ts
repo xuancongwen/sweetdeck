@@ -139,6 +139,8 @@ export const api = {
   setColumnsVisible: (visible: boolean) => invoke<void>("set_columns_visible", { visible }),
   columnAction: (id: string, action: ColumnAction) => invoke<void>("column_action", { id, action }),
   setColumnWidth: (width: number) => invoke<void>("set_column_width", { width }),
+  /** JPEG of the column's current contents; empty on platforms that cannot render one. */
+  snapshotColumn: (id: string) => invoke<ArrayBuffer>("snapshot_column", { id }),
 
   getAdblock: () => invoke<AdblockStatus>("get_adblock"),
   setAdblock: (enabled: boolean) => invoke<AdblockStatus>("set_adblock", { enabled }),

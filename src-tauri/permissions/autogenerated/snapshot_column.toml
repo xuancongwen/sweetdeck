@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-snapshot-column"
+description = "Enables the snapshot_column command without any pre-configured scope."
+commands.allow = ["snapshot_column"]
+
+[[permission]]
+identifier = "deny-snapshot-column"
+description = "Denies the snapshot_column command without any pre-configured scope."
+commands.deny = ["snapshot_column"]

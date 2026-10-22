@@ -12,7 +12,7 @@ client, embedded as a native WebKit view and stripped down to its timeline.
 │ ▤ SweetDeck        ◀ ▶  Width ───●──── 420                 ＋ Add column │
 ├──────────────┬──────────────┬──────────────┬──────────────┬─────────────┤
 │ X  Home      │ Threads      │ Facebook     │ LinkedIn     │             │
-│ ⌂ ← ↻ ☰ ◁ ▷ ✕│ ⌂ ← ↻ ☰ ◁ ▷ ✕│ ⌂ ← ↻ ☰ ◁ ▷ ✕│ ⌂ ← ↻ ☰ ◁ ▷ ✕│             │
+│ ⠿ ⌂ ← ↻ ☰ ✕  │ ⠿ ⌂ ← ↻ ☰ ✕  │ ⠿ ⌂ ← ↻ ☰ ✕  │ ⠿ ⌂ ← ↻ ☰ ✕  │             │
 │ ╭──────────╮ │ ╭──────────╮ │ ╭──────────╮ │ ╭──────────╮ │             │
 │ │ native   │ │ │ native   │ │ │ native   │ │ │ native   │ │             │
 │ │ webview  │ │ │ webview  │ │ │ webview  │ │ │ webview  │ │             │
@@ -87,7 +87,9 @@ cd src-tauri && cargo check && cargo clippy
   **mobile** web version by default; pick *Desktop site* per column if you
   need a feature the phone version lacks.
 * **Column header**: ⌂ home · ← back · ↻ reload · ☰ show/hide the site's own
-  nav · ◁ ▷ move · ✕ remove. Drag a header to reorder.
+  nav · ✕ remove. To move a column, drag its header (the ⠿ grip marks it):
+  the whole column lifts and follows the pointer, the others slide aside, and
+  it drops into the dashed slot. Esc cancels.
 * **Scrolling the deck**: ◀ ▶ buttons, Shift+←/→, or a mouse wheel over the top
   bar. (Wheel events over a native webview go to that site.)
 * **Width** slider resizes every column; sites re-flow to their mobile layout.
