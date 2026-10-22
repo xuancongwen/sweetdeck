@@ -24,8 +24,6 @@ export interface ColumnConfig {
   profile: string;
   /** "mobile" by default: columns show the site's mobile web version. */
   userAgent: UserAgentKind;
-  /** Whether the site's own nav bars are shown inside the column. */
-  navVisible: boolean;
 }
 
 export interface Deck {
@@ -122,8 +120,7 @@ export type ColumnAction =
   | { type: "reload" }
   | { type: "home" }
   | { type: "back" }
-  | { type: "devtools" }
-  | { type: "set_nav"; visible: boolean };
+  | { type: "devtools" };
 
 export interface PageLoadEvent {
   id: string;

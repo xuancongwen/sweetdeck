@@ -4,7 +4,7 @@
 //!
 //! ```text
 //! (() => {
-//!   const SD_CONFIG = { platform, css, navVisible };   // JSON-encoded by Rust
+//!   const SD_CONFIG = { platform, css };               // JSON-encoded by Rust
 //!   <injections/common.js>                             // runtime + style injector
 //!   <injections/<platform>.js>                         // site-specific cleaners
 //! })();
@@ -27,7 +27,6 @@ pub fn build_init_script(col: &ColumnConfig) -> String {
     let config = serde_json::json!({
         "platform": col.platform,
         "css": spec.css,
-        "navVisible": col.nav_visible,
     });
     format!(
         "(() => {{\n\"use strict\";\nconst SD_CONFIG = {config};\n{common}\n{site}\n}})();",
@@ -35,11 +34,6 @@ pub fn build_init_script(col: &ColumnConfig) -> String {
         common = COMMON_JS,
         site = spec.js,
     )
-}
-
-/// JS snippet run via `Webview::eval` to flip the site's own nav on/off.
-pub fn set_nav_script(visible: bool) -> String {
-    format!("window.__sweetdeck && window.__sweetdeck.setNavVisible({visible});")
 }
 
 /// Document-start script for a *poster* webview (see `posts.rs`). It carries

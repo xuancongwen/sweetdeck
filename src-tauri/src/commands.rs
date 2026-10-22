@@ -13,7 +13,6 @@ use crate::{
         column_webview, column_webviews, main_window, new_column_id, save_deck, spawn_column,
         ColumnConfig, Deck, DeckState, SHELL_WEBVIEW,
     },
-    injection,
     media::{self, MediaAttachment},
     platforms::{Platform, PlatformInfo, UserAgentKind},
     posts::{self, NewPost, PostStore, PostTarget, ScheduledPost, TargetCheck},
@@ -64,7 +63,6 @@ pub enum ColumnAction {
     Home,
     Back,
     Devtools,
-    SetNav { visible: bool },
 }
 
 #[tauri::command]
@@ -96,7 +94,6 @@ pub async fn add_column<R: Runtime>(
         url: spec.default_url.to_string(),
         title: spec.name.to_string(),
         user_agent: req.user_agent.unwrap_or(req.platform.spec().user_agent),
-        nav_visible: false,
     };
 
     let window = main_window(&app).map_err(err)?;
@@ -272,17 +269,6 @@ pub async fn column_action<R: Runtime>(
             };
             let url = home.parse().map_err(err)?;
             webview.navigate(url).map_err(err)
-        }
-        ColumnAction::SetNav { visible } => {
-            webview.eval(injection::set_nav_script(visible)).map_err(err)?;
-            let deck = {
-                let mut deck = state.deck.lock().map_err(err)?;
-                if let Some(c) = deck.columns.iter_mut().find(|c| c.id == id) {
-                    c.nav_visible = visible;
-                }
-                deck.clone()
-            };
-            save_deck(&app, &deck).map_err(err)
         }
     }
 }

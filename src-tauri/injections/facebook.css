@@ -9,15 +9,6 @@
  * Verify with `window.__sweetdeck.inspect()` after Meta ships UI changes.
  * ========================================================================== */
 
-/* ---- Navigation chrome ------------------------------------------------- */
-/* Mobile top bar + bottom tab bar, desktop header (all toggleable) */
-html:not(.sd-nav-visible) [role="banner"],
-html:not(.sd-nav-visible) [role="navigation"],
-html:not(.sd-nav-visible) [aria-label="Facebook"][role="navigation"],
-html:not(.sd-nav-visible) [data-pagelet="LeftRail"] {
-  display: none !important;
-}
-
 /* ---- Desktop rails (only render in very wide columns) ------------------ */
 [data-pagelet="LeftRail"],
 [data-pagelet="RightRail"],

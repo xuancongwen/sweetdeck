@@ -26,8 +26,6 @@
   }
 
   SD.register((doc) => {
-    const navHidden = !doc.documentElement.classList.contains("sd-nav-visible");
-
     // 1. Promoted posts
     for (const unit of doc.querySelectorAll(`${UNIT}:not([data-sd-checked])`)) {
       unit.dataset.sdChecked = "1";
@@ -42,7 +40,8 @@
       if (box) SD.hide(box, "module");
     }
 
-    // 3. Fixed/sticky boxes: messaging dock, app prompts, mobile FAB
+    // 3. Fixed/sticky boxes: messaging dock, app prompts, mobile "start a
+    //    post" FAB (SweetDeck has its own composer)
     for (const el of doc.querySelectorAll("body *:not([data-sd-hidden])")) {
       const pos = getComputedStyle(el).position;
       if (pos !== "fixed" && pos !== "sticky") continue;
@@ -51,7 +50,7 @@
         SD.hide(el, "messaging");
         continue;
       }
-      if (navHidden && /^(start a post|create a post|post)$/i.test(label)) {
+      if (/^(start a post|create a post|post)$/i.test(label)) {
         SD.hide(el, "fab");
         continue;
       }

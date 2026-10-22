@@ -10,18 +10,6 @@
  * `window.__sweetdeck.inspect()` after Meta ships UI changes.
  * ========================================================================== */
 
-/* ---- Navigation chrome ------------------------------------------------- */
-/* Mobile top bar + bottom tabs, desktop left rail (all toggleable) */
-html:not(.sd-nav-visible) [role="navigation"],
-html:not(.sd-nav-visible) nav[aria-label],
-html:not(.sd-nav-visible) [aria-label="Primary navigation"],
-html:not(.sd-nav-visible) [role="banner"],
-/* Mobile header: the wordmark link and the icon row beside it */
-html:not(.sd-nav-visible) header > a[href="/"],
-html:not(.sd-nav-visible) a[href="/"] > svg[aria-label="Instagram"] {
-  display: none !important;
-}
-
 /* ---- Desktop right rail (profile switcher + suggestions) --------------- */
 [role="complementary"],
 aside[aria-label] {

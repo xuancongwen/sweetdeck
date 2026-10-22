@@ -8,16 +8,6 @@
  * ships UI changes.
  * ========================================================================== */
 
-/* ---- Navigation chrome ------------------------------------------------- */
-/* Desktop left rail + mobile top bar/bottom tabs all carry role=navigation */
-html:not(.sd-nav-visible) [role="navigation"],
-html:not(.sd-nav-visible) [aria-label="Primary navigation"],
-html:not(.sd-nav-visible) [aria-label="Primary"],
-/* Mobile header with wordmark */
-html:not(.sd-nav-visible) [aria-label="Threads"]:is(a, svg):not([role="img"]) {
-  display: none !important;
-}
-
 /* ---- Promos ------------------------------------------------------------ */
 /* "Get the app" / "Download" / "Log in" prompts and the QR-code card */
 a[href*="/download"],

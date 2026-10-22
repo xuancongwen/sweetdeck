@@ -46,8 +46,6 @@ pub struct ColumnConfig {
     pub profile: String,
     #[serde(default)]
     pub user_agent: UserAgentKind,
-    #[serde(default)]
-    pub nav_visible: bool,
 }
 
 fn default_profile() -> String {

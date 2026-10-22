@@ -4,21 +4,14 @@
  * X's web client is a React SPA with stable `data-testid` hooks; class names
  * are generated and must never be used. The responsive layout collapses to a
  * single column below ~500 px, which is what a deck column is, so most of the
- * work is hiding the mobile chrome (top/bottom bars) and feed modules.
- *
- * Everything that is "navigation" is wrapped in `html:not(.sd-nav-visible)`
- * so the ☰ button in the column header can bring it back.
+ * work is hiding feed modules and promos. The site's own navigation (top
+ * bar, bottom tab bar, desktop rail) is left alone: it is how the column is
+ * navigated.
  * ========================================================================== */
 
-/* ---- Navigation chrome ------------------------------------------------- */
-/* Desktop left rail (only renders when the column is wide) */
-html:not(.sd-nav-visible) header[role="banner"],
-/* Mobile top bar (avatar, logo, settings) and bottom tab bar */
-html:not(.sd-nav-visible) div[data-testid="TopNavBar"],
-html:not(.sd-nav-visible) div[data-testid="BottomBar"],
-/* Floating compose button on mobile layout */
-html:not(.sd-nav-visible) a[data-testid="SideNav_NewTweet_Button"],
-html:not(.sd-nav-visible) a[aria-label="Post"][href="/compose/post"] {
+/* ---- Floating compose button (SweetDeck has its own composer) ---------- */
+a[data-testid="SideNav_NewTweet_Button"],
+a[aria-label="Post"][href="/compose/post"] {
   display: none !important;
 }
 

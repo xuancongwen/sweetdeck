@@ -82,9 +82,6 @@ export class ColumnManager {
     section.querySelector<HTMLElement>('[data-role="title"]')!.textContent = col.title;
     section.querySelector<HTMLElement>('[data-role="url"]')!.textContent = prettyUrl(col.url);
 
-    const navBtn = section.querySelector<HTMLButtonElement>('[data-action="nav"]')!;
-    navBtn.classList.toggle("is-active", col.navVisible);
-
     section.querySelector(".column__actions")!.addEventListener("click", (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-action]");
       if (btn) void this.handleAction(col.id, btn.dataset.action!);
@@ -118,7 +115,6 @@ export class ColumnManager {
   private async handleAction(id: string, action: string): Promise<void> {
     const idx = this.columns.findIndex((c) => c.id === id);
     if (idx < 0) return;
-    const col = this.columns[idx];
 
     switch (action) {
       case "home":
@@ -130,14 +126,6 @@ export class ColumnManager {
       case "reload":
         await api.columnAction(id, { type: "reload" });
         break;
-      case "nav": {
-        col.navVisible = !col.navVisible;
-        this.sectionFor(id)
-          ?.querySelector('[data-action="nav"]')
-          ?.classList.toggle("is-active", col.navVisible);
-        await api.columnAction(id, { type: "set_nav", visible: col.navVisible });
-        break;
-      }
       case "remove":
         await api.removeColumn(id);
         this.columns.splice(idx, 1);

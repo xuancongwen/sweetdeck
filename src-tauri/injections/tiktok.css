@@ -4,21 +4,10 @@
  * Columns default to the desktop user agent: TikTok's mobile web site is an
  * app wall, while the desktop site collapses to a single vertical video at
  * column width. Class names are hashed; `data-e2e` attributes, ARIA roles
- * and link targets are the stable handles. tiktok.js handles the left rail
- * (geometry), sponsored videos and app prompts that need text matching.
+ * and link targets are the stable handles. tiktok.js handles sponsored
+ * videos and app prompts that need text matching.
  * Verify with `window.__sweetdeck.inspect()` after TikTok ships UI changes.
  * ========================================================================== */
-
-/* ---- Navigation chrome ------------------------------------------------- */
-/* Desktop left rail / header, narrow-layout bottom tabs (all toggleable) */
-html:not(.sd-nav-visible) [role="navigation"],
-html:not(.sd-nav-visible) [data-e2e="nav-bar"],
-html:not(.sd-nav-visible) [data-e2e="top-nav"],
-html:not(.sd-nav-visible) [data-e2e="nav-sidebar"],
-html:not(.sd-nav-visible) [data-sd-hidden="left-rail"],
-html:not(.sd-nav-visible) header[role="banner"] {
-  display: none !important;
-}
 
 /* ---- Promos ------------------------------------------------------------ */
 /* App-store / download links, QR cards, the cookie banner web component */

@@ -14,7 +14,7 @@ client, embedded as a native WebKit view and stripped down to its timeline.
 │ ▐▌ X  Home ▐▌ Threads ▐▌ Facebook ▐  LinkedIn    Mastodon   Bluesky      │
 ├──────────────┬──────────────┬──────────────┬──────────────┬─────────────┤
 │ X  Home      │ Threads      │ Facebook     │ LinkedIn     │             │
-│ ⠿ ⌂ ← ↻ ☰ ✕  │ ⠿ ⌂ ← ↻ ☰ ✕  │ ⠿ ⌂ ← ↻ ☰ ✕  │ ⠿ ⌂ ← ↻ ☰ ✕  │             │
+│ ⠿ ⌂ ← ↻ ✕    │ ⠿ ⌂ ← ↻ ✕    │ ⠿ ⌂ ← ↻ ✕    │ ⠿ ⌂ ← ↻ ✕    │             │
 │ ╭──────────╮ │ ╭──────────╮ │ ╭──────────╮ │ ╭──────────╮ │             │
 │ │ native   │ │ │ native   │ │ │ native   │ │ │ native   │ │             │
 │ │ webview  │ │ │ webview  │ │ │ webview  │ │ │ webview  │ │             │
@@ -38,8 +38,8 @@ client, embedded as a native WebKit view and stripped down to its timeline.
   its own Post button. A local scheduler sends queued posts when due.
 * **DOM cleansing by user script.** Rust registers a document-start script per
   column (`src-tauri/injections/`) that injects CSS and runs mutation-driven
-  cleaners to remove sidebars, nav bars, ads and "get the app" prompts. The ☰
-  button in each column header toggles the site's own navigation back on.
+  cleaners to remove sidebars, feed modules, ads and "get the app" prompts.
+  The site's own navigation bars stay: they are how you move around a column.
 * **Built-in ad & tracker blocking.** EasyList + EasyPrivacy are bundled and
   compiled by WebKit itself into a content rule list (`WKContentRuleList` /
   `WebKitUserContentFilter`), enforced in the network layer of every column.
@@ -89,8 +89,7 @@ cd src-tauri && cargo check && cargo clippy
   platform's home page with its own login. Columns show the site's
   **mobile** web version by default; pick *Desktop site* per column if you
   need a feature the phone version lacks.
-* **Column header**: ⌂ home · ← back · ↻ reload · ☰ show/hide the site's own
-  nav · ✕ remove. To move a column, drag its header (the ⠿ grip marks it):
+* **Column header**: ⌂ home · ← back · ↻ reload · ✕ remove. To move a column, drag its header (the ⠿ grip marks it):
   the whole column lifts and follows the pointer, the others slide aside, and
   it drops into the dashed slot. Esc cancels.
 * **Scrolling the deck**: the bar under the top bar is a map of the columns

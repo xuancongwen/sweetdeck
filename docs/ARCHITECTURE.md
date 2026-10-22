@@ -144,7 +144,7 @@ blocks the caller until the main thread has built the webview, and calling it
 | `reorder_columns { ids }` | persist new order |
 | `set_column_bounds { bounds[] }` | hot path, once per frame |
 | `set_columns_visible { visible }` | modal support |
-| `column_action { id, action }` | reload / home / back / devtools / set_nav |
+| `column_action { id, action }` | reload / home / back / devtools |
 | `set_column_width { width }` | persist slider |
 | `snapshot_column { id }` | JPEG of the column (raw bytes) for the drag ghost; empty where unsupported |
 | `get_adblock` / `set_adblock { enabled }` | bundled content blocker status / global toggle (docs/ADBLOCK.md) |
@@ -161,7 +161,7 @@ blocker status (`{ enabled, state, rules, lists, message? }`).
   "columnWidth": 420,
   "columns": [
     { "id": "m2k9x1", "platform": "x", "url": "https://x.com/home",
-      "title": "X", "profile": "m2k9x1", "userAgent": "mobile", "navVisible": false }
+      "title": "X", "profile": "m2k9x1", "userAgent": "mobile" }
   ]
 }
 ```

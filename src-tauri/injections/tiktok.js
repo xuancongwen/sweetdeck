@@ -2,8 +2,6 @@
  * SweetDeck — TikTok runtime cleaner
  *
  * What CSS cannot express on the desktop site:
- *   • the left rail: the box that holds the nav links (`[data-e2e^="nav-"]`)
- *     and is tall and narrow — or any fixed/sticky box hugging the left edge,
  *   • sponsored videos: a feed item whose short label reads "Sponsored" /
  *     "Ad" / "Promoted",
  *   • "Open app" / "Get app" prompts: fixed boxes with a short CTA as their
@@ -16,40 +14,16 @@
   const PROMO_TEXT = /^(get (the )?app|open (in )?(the )?app|open tiktok|use (the )?app|download( now)?|install)$/i;
   const AD_TEXT = /^(sponsored|ad|promoted|paid partnership)$/i;
 
-  function isLeftRail(el) {
-    const r = el.getBoundingClientRect();
-    return r.x <= 4 && r.width > 0 && r.width <= 260 && r.height >= innerHeight * 0.6;
-  }
-
   SD.register((doc) => {
-    const navHidden = !doc.documentElement.classList.contains("sd-nav-visible");
-
-    // 1. The rail that holds the nav links, whatever element it is.
-    if (navHidden) {
-      const link = doc.querySelector('[data-e2e="nav-home"], [data-e2e="nav-foryou"], a[href="/foryou"]');
-      let box = link;
-      for (let i = 0; box && i < 8; i++) {
-        if (isLeftRail(box)) {
-          SD.hide(box, "left-rail");
-          break;
-        }
-        box = box.parentElement;
-      }
-    }
-
-    // 2. Fixed/sticky boxes: left rail fallback, promo bars
+    // 1. Fixed/sticky boxes: promo bars
     for (const el of doc.querySelectorAll("body *:not([data-sd-hidden])")) {
       const pos = getComputedStyle(el).position;
       if (pos !== "fixed" && pos !== "sticky") continue;
-      if (navHidden && isLeftRail(el)) {
-        SD.hide(el, "left-rail");
-        continue;
-      }
       const text = (el.innerText || "").trim();
       if (text.length < 40 && PROMO_TEXT.test(text)) SD.hide(el, "promo");
     }
 
-    // 3. Sponsored videos
+    // 2. Sponsored videos
     for (const item of doc.querySelectorAll(`${ITEM}:not([data-sd-checked])`)) {
       item.dataset.sdChecked = "1";
       if (item.querySelector('[data-e2e="ad-tag"], [data-e2e="sponsored-tag"], a[href*="/ads/"]')) {

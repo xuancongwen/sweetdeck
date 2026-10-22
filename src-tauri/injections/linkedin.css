@@ -9,19 +9,6 @@
  * linkedin.js hides promoted posts and modules that need text matching.
  * ========================================================================== */
 
-/* ---- Navigation chrome ------------------------------------------------- */
-/* Desktop global nav, mobile top bar + bottom tab bar (all toggleable) */
-html:not(.sd-nav-visible) #global-nav,
-html:not(.sd-nav-visible) .global-nav,
-html:not(.sd-nav-visible) header[role="banner"],
-html:not(.sd-nav-visible) [role="banner"],
-html:not(.sd-nav-visible) nav[aria-label="Primary"],
-html:not(.sd-nav-visible) nav[aria-label="Primary navigation"],
-html:not(.sd-nav-visible) [role="navigation"][aria-label*="Primary"],
-html:not(.sd-nav-visible) .scaffold-layout__sidebar {
-  display: none !important;
-}
-
 /* ---- Desktop rails (profile card, news, premium upsell) ---------------- */
 .scaffold-layout__aside,
 .scaffold-layout__sidebar,

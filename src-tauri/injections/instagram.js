@@ -3,7 +3,6 @@
  *
  * Instagram's web app shares Threads' stack, so class names are unusable and
  * this relies on structure and layout facts:
- *   • the desktop rail is a tall, narrow, fixed box hugging the left edge,
  *   • the stories tray is a horizontal list whose items draw their ring on a
  *     <canvas>,
  *   • sponsored posts are <article>s whose header carries the visible word
@@ -17,11 +16,6 @@
   const PROMO_TEXT = /^(get (the )?app|open (in )?(the )?app|open instagram|use (the )?app|switch to (the )?app|install( instagram)?|download)$/i;
   const MODULE_TEXT = /^(suggested for you|suggested posts|suggested reels|suggested accounts|reels|trending|threads for you|you might like|see more from)/i;
   const AD_MARKERS = 'a[href*="/ads/about"], a[href*="ads/about"], [aria-label="Sponsored"], a[aria-label^="Sponsored"]';
-
-  function isLeftRail(el) {
-    const r = el.getBoundingClientRect();
-    return r.x <= 4 && r.width > 0 && r.width <= 110 && r.height >= innerHeight * 0.6;
-  }
 
   function isSponsored(article) {
     if (article.querySelector(AD_MARKERS)) return true;
@@ -53,16 +47,10 @@
   }
 
   SD.register((doc) => {
-    const navHidden = !doc.documentElement.classList.contains("sd-nav-visible");
-
-    // 1. Fixed/sticky boxes: desktop left rail, promo bars
+    // 1. Fixed/sticky boxes: promo bars
     for (const el of doc.querySelectorAll("body *:not([data-sd-hidden])")) {
       const pos = getComputedStyle(el).position;
       if (pos !== "fixed" && pos !== "sticky") continue;
-      if (navHidden && isLeftRail(el)) {
-        SD.hide(el, "left-rail");
-        continue;
-      }
       const text = (el.innerText || "").trim();
       if (text.length < 40 && PROMO_TEXT.test(text)) SD.hide(el, "promo");
     }

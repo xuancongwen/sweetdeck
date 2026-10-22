@@ -4,13 +4,11 @@
  * Runs at document-start (before the site's own JS) in the main frame only.
  * `SD_CONFIG` is defined by Rust (src/injection.rs) right before this file:
  *   { platform: "x" | "threads" | "facebook" | "linkedin" | "instagram" | "tiktok",
- *     css: "<platform stylesheet>",
- *     navVisible: boolean }
+ *     css: "<platform stylesheet>" }
  *
  * Responsibilities:
  *   1. Inject the platform stylesheet into <head> and keep it there.
- *   2. Tag <html> with `sweetdeck sd-<platform>` (+ `sd-nav-visible`) so the
- *      CSS can be scoped and the site's own nav can be toggled at runtime.
+ *   2. Tag <html> with `sweetdeck sd-<platform>` so the CSS can be scoped.
  *   3. Run registered "cleaner" functions whenever the DOM mutates or the SPA
  *      router changes route — debounced to one pass per idle frame.
  *   4. Expose `window.__sweetdeck` for Rust (`Webview::eval`) and for the
@@ -26,7 +24,6 @@
 
   const CFG = SD_CONFIG;
   const STYLE_ID = "sweetdeck-style";
-  const NAV_CLASS = "sd-nav-visible";
   const cleaners = [];
   let scheduled = false;
 
@@ -83,7 +80,6 @@
       (document.head || root).appendChild(el);
     }
     root.classList.add("sweetdeck", "sd-" + CFG.platform);
-    root.classList.toggle(NAV_CLASS, !!CFG.navVisible);
     return true;
   }
 
@@ -212,13 +208,6 @@
       schedule();
     },
     rerun: schedule,
-    setNavVisible(visible) {
-      CFG.navVisible = !!visible;
-      html() && html().classList.toggle(NAV_CLASS, CFG.navVisible);
-    },
-    toggleNav() {
-      this.setNavVisible(!CFG.navVisible);
-    },
   });
 
   // Always-on cleaner: app-store overlays are universal across the platforms.
