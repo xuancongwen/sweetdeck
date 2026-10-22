@@ -5,7 +5,7 @@
 //! thread (`mod.rs` dispatches there), which is also where the GIO async
 //! callbacks are delivered.
 
-use std::{cell::Cell, path::PathBuf, ptr, rc::Rc, cell::RefCell};
+use std::{cell::Cell, cell::RefCell, path::Path, ptr, rc::Rc};
 
 use tauri::webview::PlatformWebview;
 use webkit2gtk::{
@@ -21,12 +21,17 @@ thread_local! {
     static FILTER: Cell<*mut ffi::WebKitUserContentFilter> = const { Cell::new(ptr::null_mut()) };
 }
 
-type Done = Rc<RefCell<Option<Box<dyn FnOnce(Result<(), String>)>>>>;
+/// A callback that runs exactly once, from whichever GIO completion fires.
+type Once<T> = Rc<RefCell<Option<Box<dyn FnOnce(T)>>>>;
 type Callback = Box<dyn FnOnce(Result<*mut ffi::WebKitUserContentFilter, glib::Error>)>;
 
-fn fire(done: &Done, result: Result<(), String>) {
-    if let Some(cb) = done.borrow_mut().take() {
-        cb(result);
+fn once<T: 'static>(f: impl FnOnce(T) + 'static) -> Once<T> {
+    Rc::new(RefCell::new(Some(Box::new(f))))
+}
+
+fn fire<T>(slot: &Once<T>, value: T) {
+    if let Some(cb) = slot.borrow_mut().take() {
+        cb(value);
     }
 }
 
@@ -70,7 +75,7 @@ unsafe extern "C" fn save_done(
     cb(if filter.is_null() { Err(from_glib_full(error)) } else { Ok(filter) });
 }
 
-fn store(storage_dir: &PathBuf) -> Result<*mut ffi::WebKitUserContentFilterStore, String> {
+fn store(storage_dir: &Path) -> Result<*mut ffi::WebKitUserContentFilterStore, String> {
     STORE.with(|slot| {
         if slot.get().is_null() {
             std::fs::create_dir_all(storage_dir).map_err(|e| e.to_string())?;
@@ -87,58 +92,27 @@ fn store(storage_dir: &PathBuf) -> Result<*mut ffi::WebKitUserContentFilterStore
     })
 }
 
-/// Loads the compiled filter from the on-disk store, or compiles and saves it
-/// when missing. `done` runs on the main thread once either succeeded or failed.
-pub fn compile(
-    storage_dir: PathBuf,
-    identifier: String,
-    json: String,
-    done: impl FnOnce(Result<(), String>) + 'static,
-) {
-    let done: Done = Rc::new(RefCell::new(Some(Box::new(done))));
-    let store = match store(&storage_dir) {
+/// Loads the compiled filter from the on-disk store. On a hit it is installed
+/// and `found` runs with `true`; otherwise with `false`. Main thread only.
+pub fn lookup(storage_dir: &Path, identifier: &str, found: impl FnOnce(bool) + 'static) {
+    let found = once(found);
+    let store = match store(storage_dir) {
         Ok(s) => s,
         Err(e) => {
-            fire(&done, Err(e));
+            log::warn!("adblock: {e}");
+            fire(&found, false);
             return;
         }
     };
-
-    let done_for_save = done.clone();
-    let on_save: Callback = Box::new(move |result| match result {
-        Ok(filter) => {
-            install(filter);
-            fire(&done_for_save, Ok(()));
-        }
-        Err(e) => fire(&done_for_save, Err(e.to_string())),
-    });
-
-    let done_for_load = done.clone();
-    let id_for_save = identifier.clone();
     let on_load: Callback = Box::new(move |result| match result {
         Ok(filter) => {
             install(filter);
-            fire(&done_for_load, Ok(()));
+            fire(&found, true);
         }
-        Err(_) => {
-            // Not cached (first launch or lists changed): compile from JSON.
-            let bytes = glib::Bytes::from_owned(json.into_bytes());
-            // SAFETY: WebKit copies the source synchronously; the callback box
-            // is reclaimed exactly once in `save_done`.
-            unsafe {
-                ffi::webkit_user_content_filter_store_save(
-                    store,
-                    id_for_save.to_glib_none().0,
-                    bytes.to_glib_none().0,
-                    ptr::null_mut(),
-                    Some(save_done),
-                    Box::into_raw(Box::new(on_save)) as glib::ffi::gpointer,
-                );
-            }
-        }
+        Err(_) => fire(&found, false),
     });
-
-    // SAFETY: as above.
+    // SAFETY: the store is a live GObject we hold a reference to; the
+    // callback box is reclaimed exactly once in `load_done`.
     unsafe {
         ffi::webkit_user_content_filter_store_load(
             store,
@@ -146,6 +120,44 @@ pub fn compile(
             ptr::null_mut(),
             Some(load_done),
             Box::into_raw(Box::new(on_load)) as glib::ffi::gpointer,
+        );
+    }
+}
+
+/// Compiles `json` into the on-disk store under `identifier` and installs the
+/// result. `done` runs on the main thread once it succeeded or failed.
+pub fn compile(
+    storage_dir: &Path,
+    identifier: &str,
+    json: String,
+    done: impl FnOnce(Result<(), String>) + 'static,
+) {
+    let done = once(done);
+    let store = match store(storage_dir) {
+        Ok(s) => s,
+        Err(e) => {
+            fire(&done, Err(e));
+            return;
+        }
+    };
+    let on_save: Callback = Box::new(move |result| match result {
+        Ok(filter) => {
+            install(filter);
+            fire(&done, Ok(()));
+        }
+        Err(e) => fire(&done, Err(e.to_string())),
+    });
+    let bytes = glib::Bytes::from_owned(json.into_bytes());
+    // SAFETY: WebKit copies the source synchronously; the callback box is
+    // reclaimed exactly once in `save_done`.
+    unsafe {
+        ffi::webkit_user_content_filter_store_save(
+            store,
+            identifier.to_glib_none().0,
+            bytes.to_glib_none().0,
+            ptr::null_mut(),
+            Some(save_done),
+            Box::into_raw(Box::new(on_save)) as glib::ffi::gpointer,
         );
     }
 }

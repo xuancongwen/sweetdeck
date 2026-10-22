@@ -12,11 +12,15 @@
 //!
 //! 1. `adblock/easylist.txt` + `adblock/easyprivacy.txt` are compiled into
 //!    the binary (`include_str!`). No list is ever fetched at runtime.
-//! 2. On first use they are converted to content-blocker JSON with Brave's
-//!    `adblock` crate on a worker thread (~0.1 s for ~110 k rules).
-//! 3. On the main thread WebKit compiles the JSON and caches the result under
-//!    an identifier derived from the list contents. Later launches only look
-//!    the compiled list up, which is instant.
+//! 2. WebKit caches compiled lists under an identifier derived from the list
+//!    contents, so every launch starts with a lookup of that identifier on
+//!    the main thread; a hit installs the cached list and that is all.
+//! 3. On a miss (first launch, or the bundled lists changed) the sources are
+//!    converted to content-blocker JSON with Brave's `adblock` crate on a
+//!    worker thread (over a second of CPU and ~140 MB at peak in a debug
+//!    build) and WebKit compiles the JSON on the main thread. The rule count
+//!    is written next to the store so later launches can report it without
+//!    converting again.
 //! 4. Every column (and poster) webview gets the list attached right after it
 //!    is created. The global toggle attaches/detaches the list on all live
 //!    webviews and reloads them; webviews are never recreated.
@@ -25,9 +29,13 @@
 //! kept in a thread-local on the main thread (see the `native` backends) and
 //! every operation that touches it is dispatched there.
 
-use std::sync::{
-    atomic::{AtomicBool, Ordering},
-    Mutex,
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
 };
 
 use serde::Serialize;
@@ -241,29 +249,87 @@ pub fn prepare<R: Runtime>(app: &AppHandle<R>, done: impl FnOnce() + Send + 'sta
         .app_local_data_dir()
         .map(|d| d.join("adblock"))
         .unwrap_or_else(|_| std::env::temp_dir().join("sweetdeck-adblock"));
+    // Hashes the bundled sources: a few milliseconds, no allocation.
+    let identifier = list_identifier();
 
-    let worker_app = app.clone();
-    let spawned = std::thread::Builder::new()
-        .name("adblock-convert".into())
-        .spawn(move || {
+    // WebKit keeps the compiled list across launches under `identifier`, so
+    // a normal launch is one lookup. The ABP → JSON conversion only runs when
+    // the lookup misses: the first launch, or the first after the bundled
+    // lists changed.
+    let main_app = app.clone();
+    let dispatched = app.run_on_main_thread(move || {
+        let app = main_app;
+        let (dir, id) = (storage_dir, identifier);
+        let (lookup_dir, lookup_id) = (dir.clone(), id.clone());
+        native::lookup(&lookup_dir, &lookup_id, move |found| {
+            if found {
+                match read_rule_count(&dir, &id) {
+                    Some(rules) => finish(&app, Ok(rules)),
+                    // Compiled by a build that kept no count: convert once
+                    // for the number; the list itself is already installed.
+                    None => convert_on_worker(app, dir, id, false),
+                }
+            } else {
+                convert_on_worker(app, dir, id, true);
+            }
+        });
+    });
+    if let Err(e) = dispatched {
+        finish(app, Err(format!("main thread unavailable: {e}")));
+    }
+}
+
+/// Converts the bundled lists on a worker thread, then, on the main thread,
+/// compiles the result into WebKit's store (`compile`) or only records the
+/// rule count, and settles the state either way.
+fn convert_on_worker<R: Runtime>(app: AppHandle<R>, dir: PathBuf, identifier: String, compile: bool) {
+    let spawned = std::thread::Builder::new().name("adblock-convert".into()).spawn({
+        let app = app.clone();
+        move || {
             let converted = convert();
-            let main_app = worker_app.clone();
-            let dispatched = worker_app.run_on_main_thread(move || match converted {
+            let main_app = app.clone();
+            let dispatched = app.run_on_main_thread(move || match converted {
                 Err(e) => finish(&main_app, Err(e)),
+                Ok((_, rules)) if !compile => {
+                    write_rule_count(&dir, &identifier, rules);
+                    finish(&main_app, Ok(rules));
+                }
                 Ok((json, rules)) => {
-                    let identifier = list_identifier();
                     log::info!("adblock: compiling {rules} rules as {identifier}");
-                    native::compile(storage_dir, identifier, json, move |result| {
-                        finish(&main_app, result.map(|()| rules))
+                    let (count_dir, count_id) = (dir.clone(), identifier.clone());
+                    native::compile(&dir, &identifier, json, move |result| {
+                        if result.is_ok() {
+                            write_rule_count(&count_dir, &count_id, rules);
+                        }
+                        finish(&main_app, result.map(|()| rules));
                     });
                 }
             });
             if let Err(e) = dispatched {
                 log::error!("adblock: main thread unavailable: {e}");
             }
-        });
+        }
+    });
     if let Err(e) = spawned {
-        finish(app, Err(format!("could not start converter thread: {e}")));
+        finish(&app, Err(format!("could not start converter thread: {e}")));
+    }
+}
+
+/// The compiled list's rule count, kept beside the store (on Linux the same
+/// directory WebKit writes the filter to; on macOS WebKit uses its own cache
+/// directory, so this is the only file there).
+fn rule_count_path(dir: &Path, identifier: &str) -> PathBuf {
+    dir.join(format!("{identifier}.rules"))
+}
+
+fn read_rule_count(dir: &Path, identifier: &str) -> Option<usize> {
+    fs::read_to_string(rule_count_path(dir, identifier)).ok()?.trim().parse().ok()
+}
+
+fn write_rule_count(dir: &Path, identifier: &str, rules: usize) {
+    let write = fs::create_dir_all(dir).and_then(|()| fs::write(rule_count_path(dir, identifier), rules.to_string()));
+    if let Err(e) = write {
+        log::warn!("adblock: could not record the rule count: {e}");
     }
 }
 
