@@ -68,8 +68,16 @@ pub fn run() {
 
             // 2. The shell: our own HTML, full-window, auto-resizing. It is the
             //    only webview with IPC capabilities (see capabilities/default.json).
+            //    `Object.prototype` is frozen here and only here. Tauri's
+            //    `app.security.freezePrototype` would inject the freeze into every
+            //    webview, and the sites in the columns assign to inherited
+            //    `Object.prototype` members (Facebook's mobile runtime sets
+            //    `URI.prototype.valueOf` and a module's `exports.constructor`);
+            //    under a frozen prototype those strict-mode writes throw, which
+            //    stalled Facebook sign-in.
             window.add_child(
                 WebviewBuilder::new(SHELL_WEBVIEW, WebviewUrl::App(Default::default()))
+                    .initialization_script("Object.freeze(Object.prototype);")
                     .auto_resize()
                     .zoom_hotkeys_enabled(false),
                 LogicalPosition::new(0.0, 0.0),

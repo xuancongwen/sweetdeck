@@ -23,7 +23,7 @@
         "frame-src": "'none'",
         "object-src": "'none'"
       },
-      "freezePrototype": true,
+      "freezePrototype": false,
       "capabilities": ["default"]
     }
   },
