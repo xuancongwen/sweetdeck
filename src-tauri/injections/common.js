@@ -26,6 +26,7 @@
   const STYLE_ID = "sweetdeck-style";
   const cleaners = [];
   let scheduled = false;
+  let hiddenDirty = false;
 
   const html = () => document.documentElement;
 
@@ -85,6 +86,12 @@
 
   function runCleaners() {
     scheduled = false;
+    // A column that is scrolled out of the deck (or parked) is unmapped and
+    // its document hidden; its feed keeps mutating. Clean it when it is back.
+    if (document.hidden) {
+      hiddenDirty = true;
+      return;
+    }
     ensureStyle(); // re-assert in case the site replaced <head>
     for (const fn of cleaners) {
       try {
@@ -121,6 +128,30 @@
       if (hide(el, reason)) n++;
     });
     return n;
+  }
+
+  /**
+   * Fixed/sticky elements that are not inside something already hidden.
+   * Walking every element with getComputedStyle is the expensive part of a
+   * cleaner run, and runs are mutation-driven, so a live feed would repeat
+   * it several times a second. The walk happens at most once per
+   * FIXED_SCAN_MS; between walks callers get the previous result (a box
+   * that appeared meanwhile is caught by the next walk).
+   */
+  const FIXED_SCAN_MS = 1000;
+  let fixedCache = { at: -Infinity, list: [] };
+  function fixedBoxes(doc) {
+    const now = performance.now();
+    if (now - fixedCache.at < FIXED_SCAN_MS) return fixedCache.list;
+    const list = [];
+    for (const el of (doc || document).querySelectorAll(
+      "body *:not([data-sd-hidden]):not([data-sd-hidden] *)"
+    )) {
+      const pos = getComputedStyle(el).position;
+      if (pos === "fixed" || pos === "sticky") list.push(el);
+    }
+    fixedCache = { at: now, list };
+    return list;
   }
 
   /** Walk up from `el` to the nearest ancestor that is position: fixed|sticky. */
@@ -178,6 +209,12 @@
     }
 
     new MutationObserver(schedule).observe(html(), { childList: true, subtree: true });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && hiddenDirty) {
+        hiddenDirty = false;
+        schedule();
+      }
+    });
     document.addEventListener("DOMContentLoaded", schedule, { once: true });
     window.addEventListener("load", schedule, { once: true });
 
@@ -199,6 +236,7 @@
     hide,
     hideAll,
     fixedAncestor,
+    fixedBoxes,
     hideAppStoreBanners,
     holdsCredentials,
     inspect,

@@ -49,6 +49,9 @@ mod native;
 #[cfg(target_os = "linux")]
 #[path = "linux.rs"]
 mod native;
+/// Platforms with a content-blocker binding in this code base.
+const SUPPORTED: bool = cfg!(any(target_os = "macos", target_os = "linux"));
+
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 #[path = "stub.rs"]
 mod native;
@@ -94,6 +97,9 @@ pub enum CompileState {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AdblockStatus {
+    /// false on Windows: WebView2 has no content-blocker API, so the toggle
+    /// is shown disabled instead of as a failure that invites retries.
+    pub supported: bool,
     pub enabled: bool,
     pub state: CompileState,
     /// Number of content-blocker rules in the compiled list (0 until ready).
@@ -145,6 +151,7 @@ impl AdblockState {
     pub fn status(&self) -> AdblockStatus {
         let inner = self.inner.lock().unwrap();
         AdblockStatus {
+            supported: SUPPORTED,
             enabled: self.enabled(),
             state: inner.state,
             rules: inner.rules,

@@ -57,9 +57,10 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and
 
 | Platform | Needs |
 | --- | --- |
-| Linux | `webkit2gtk-4.1`, `libsoup3`, `gtk3` (Arch: `webkit2gtk-4.1`; Debian/Ubuntu: `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev`) |
+| Linux | `webkit2gtk-4.1`, `libsoup3`, `gtk3` (Arch: `webkit2gtk-4.1`; Debian/Ubuntu: `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev`). Bundling an AppImage also needs `patchelf` (Arch: `patchelf`; Debian/Ubuntu: `patchelf`), which linuxdeploy's GStreamer plugin calls. |
 | macOS | Xcode command-line tools; macOS 12+ (per-column cookie jars need macOS 14+) |
-| Both | Rust stable ≥ 1.80, Node ≥ 20 |
+| Windows | Visual Studio Build Tools (C++ workload), the [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (present on Windows 10 1803+ / 11; the installer fetches it otherwise) |
+| All | Rust stable ≥ 1.80, Node ≥ 20 |
 
 On Wayland the app starts WebKit with `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
 Without it, compositors with explicit sync (Hyprland, NVIDIA's EGL) close the
@@ -78,15 +79,37 @@ npm run app:dev             # Vite dev server + tauri dev
 ```
 
 Production bundles (`AppImage`, `deb`, `rpm` on Linux; `.app`/`.dmg` on
-macOS):
+macOS; NSIS `-setup.exe` and `.msi` on Windows):
 
 ```bash
 npm run app:build
 ```
 
+They land in `src-tauri/target/release/bundle/` (or `$CARGO_TARGET_DIR`).
+Each platform's installers are built on that platform. On a `v*` tag the
+[Linux/Windows release workflow](.github/workflows/release.yml) and the
+[macOS one](.github/workflows/release-macos.yml) build them and attach
+them to the draft GitHub release for that tag.
+
 To ship to other Macs, the build has to be signed with a Developer ID,
 notarized and universal. `scripts/release-mac.sh` does all of it; see
 [docs/RELEASING.md](docs/RELEASING.md).
+
+### Distribution notes
+
+* **Linux**: the AppImage bundles WebKitGTK's media framework and runs on
+  any glibc distro with GTK 3; the `deb` / `rpm` depend on the distro's
+  `webkit2gtk-4.1`. On Wayland the app forces WebKit's shared-memory
+  renderer (see above).
+* **Windows**: columns get their own WebView2 user data folder each (same
+  per-column logins as on Linux/macOS). Ad & tracker blocking is **not
+  available**: WebView2 has no content-blocker API, so the toolbar toggle is
+  disabled and columns load unfiltered. The NSIS installer is per-user (no
+  admin prompt) and downloads the WebView2 runtime only if it is missing.
+* **Signing**: the Linux and Windows installers are unsigned; Windows
+  SmartScreen warns on first launch until a certificate is wired into
+  `bundle.windows.certificateThumbprint`. macOS builds are signed and
+  notarized by `scripts/release-mac.sh`.
 
 Rust-only checks:
 
