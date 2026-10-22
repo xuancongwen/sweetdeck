@@ -44,6 +44,10 @@ client, embedded as a native WebKit view and stripped down to its timeline.
   compiled by WebKit itself into a content rule list (`WKContentRuleList` /
   `WebKitUserContentFilter`), enforced in the network layer of every column.
   One top-bar button toggles it; see [docs/ADBLOCK.md](docs/ADBLOCK.md).
+* **Rules update without a release.** The stripping rules and filter lists
+  are also fetched as a signed bundle, verified against a key compiled into
+  the app, so a site redesign is fixed by a data push; see
+  [docs/RULES.md](docs/RULES.md).
 * **Sessions persist natively.** WebKit's cookie jar, localStorage and caches
   live in the app's data directory. Every column has its own cookie jar, so
   a second column of the same platform is a second account.
@@ -57,9 +61,10 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and
 
 | Platform | Needs |
 | --- | --- |
-| Linux | `webkit2gtk-4.1`, `libsoup3`, `gtk3` (Arch: `webkit2gtk-4.1`; Debian/Ubuntu: `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev`) |
+| Linux | `webkit2gtk-4.1`, `libsoup3`, `gtk3` (Arch: `webkit2gtk-4.1`; Debian/Ubuntu: `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev`). Bundling an AppImage also needs `patchelf` (Arch: `patchelf`; Debian/Ubuntu: `patchelf`), which linuxdeploy's GStreamer plugin calls. |
 | macOS | Xcode command-line tools; macOS 12+ (per-column cookie jars need macOS 14+) |
-| Both | Rust stable ≥ 1.80, Node ≥ 20 |
+| Windows | Visual Studio Build Tools (C++ workload), the [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (present on Windows 10 1803+ / 11; the installer fetches it otherwise) |
+| All | Rust stable ≥ 1.80, Node ≥ 20 |
 
 On Wayland the app starts WebKit with `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
 Without it, compositors with explicit sync (Hyprland, NVIDIA's EGL) close the
@@ -78,15 +83,43 @@ npm run app:dev             # Vite dev server + tauri dev
 ```
 
 Production bundles (`AppImage`, `deb`, `rpm` on Linux; `.app`/`.dmg` on
-macOS):
+macOS; NSIS `-setup.exe` and `.msi` on Windows):
 
 ```bash
 npm run app:build
 ```
 
+They land in `src-tauri/target/release/bundle/` (or `$CARGO_TARGET_DIR`).
+Each platform's installers are built on that platform. On a `v*` tag the
+[Linux/Windows release workflow](.github/workflows/release.yml) and the
+[macOS one](.github/workflows/release-macos.yml) build them and attach
+them to the draft GitHub release for that tag.
+
 To ship to other Macs, the build has to be signed with a Developer ID,
 notarized and universal. `scripts/release-mac.sh` does all of it; see
 [docs/RELEASING.md](docs/RELEASING.md).
+
+### Distribution notes
+
+* **Linux**: the AppImage bundles WebKitGTK's media framework and runs on
+  any glibc distro with GTK 3; the `deb` / `rpm` depend on the distro's
+  `webkit2gtk-4.1`. On Wayland the app forces WebKit's shared-memory
+  renderer (see above).
+* **Windows**: columns get their own WebView2 user data folder each (same
+  per-column logins as on Linux/macOS). Ad & tracker blocking is **not
+  available**: WebView2 has no content-blocker API, so the toolbar toggle is
+  disabled and columns load unfiltered. The NSIS installer is per-user (no
+  admin prompt) and downloads the WebView2 runtime only if it is missing.
+* **Updates**: release builds check the GitHub releases for a newer version
+  shortly after launch and every six hours, and offer to install it in place
+  (a banner under the top bar; on macOS also *SweetDeck → Check for
+  Updates…*). Updates are minisign-signed and verified before they are
+  applied; see [docs/RELEASING.md](docs/RELEASING.md). Debug builds do not
+  update themselves.
+* **Signing**: the Linux and Windows installers are unsigned; Windows
+  SmartScreen warns on first launch until a certificate is wired into
+  `bundle.windows.certificateThumbprint`. macOS builds are signed and
+  notarized by `scripts/release-mac.sh`.
 
 Rust-only checks:
 
@@ -191,25 +224,27 @@ embedded web views for apps holding the browser entitlement.
 │   ├── Info.plist             # usage strings merged into the app bundle
 │   ├── capabilities/default.json   # IPC grant for the shell webview ONLY
 │   ├── build.rs               # declares commands → generated allow-* perms
-│   ├── injections/            # per-platform CSS/JS, compiled in via include_str!
-│   ├── adblock/               # bundled EasyList + EasyPrivacy (include_str!)
+│   ├── injections/            # per-platform CSS/JS, compiled in + signed updates (docs/RULES.md)
+│   ├── adblock/               # bundled EasyList + EasyPrivacy, same
 │   └── src/
 │       ├── lib.rs             #   window + shell + column restore
 │       ├── platforms.rs       #   catalogue, UAs, host allow-lists, nav policy
 │       ├── columns.rs         #   deck state, persistence, webview lifecycle
 │       ├── commands.rs        #   IPC commands (all async)
 │       ├── posts.rs           #   crosspost queue, scheduler thread, poster flow
+│       ├── rules.rs           #   rule set in force; fetch + verify signed bundles
 │       ├── adblock/           #   content-blocker: list conversion + macOS/Linux backends
 │       └── injection.rs       #   assembles the document-start script
 ├── scripts/
 │   ├── wt.sh                  # git worktree manager
 │   ├── update-filters.sh      # refreshes src-tauri/adblock/*.txt
+│   ├── rules-pack.sh          # builds + signs a rule bundle (docs/RULES.md)
 │   ├── release-mac.sh         # signed, notarized, universal macOS dmg (docs/RELEASING.md)
 │   ├── setup-git.sh           # installs hooks (core.hooksPath)
 │   └── git-hooks/             # prepare-commit-msg, commit-msg, pre-commit
 ├── mcp/trackstar-server/      # MCP server for the Trackstar project tracker
 ├── .mcp.json                  # Claude Code project-scope MCP config
-└── docs/                      # ARCHITECTURE, INJECTIONS, ADBLOCK, CROSSPOST, WORKTREES, MCP, RELEASING
+└── docs/                      # ARCHITECTURE, INJECTIONS, ADBLOCK, CROSSPOST, WORKTREES, MCP, RELEASING, RULES
 ```
 
 ## Git workflow
@@ -227,6 +262,20 @@ embedded web views for apps holding the browser entitlement.
 client (Claude Code, Claude Desktop, …) so tasks can be queried, created,
 updated and closed as milestones land. See [docs/MCP.md](docs/MCP.md).
 
+## Website and rule updates
+
+The website at <https://casa.samwen.com/sweetdeck/> is `site/`, including the
+terms per network (`terms.html`). `scripts/publish-site.sh` copies it into
+`public/sweetdeck/` of the `casa-labs` checkout (`CASA_LABS_REPO`, default
+`../casa-labs`), commits and pushes; run it after changing any of those
+files, then deploy that site (`deploy/deploy.sh` there). It leaves
+`public/sweetdeck/rules/` and `public/sweetdeck/downloads/` alone.
+
+Site-stripping rules and filter lists reach installed copies the same way:
+`scripts/publish-rules.sh` builds and signs a bundle and publishes it to
+`public/sweetdeck/rules/`, served at <https://casa.samwen.com/sweetdeck/rules/>.
+See [docs/RULES.md](docs/RULES.md).
+
 ## Known limitations
 
 * Native child webviews always paint **above** the shell; HTML overlays cannot
@@ -243,6 +292,14 @@ updated and closed as milestones land. See [docs/MCP.md](docs/MCP.md).
   sites' upload wizards, the most redesign-prone recipes of the lot.
 * Threads, Instagram and TikTok selectors are heuristic (obfuscated class
   names) and need verification against a logged-in session.
+
+## Pro
+
+Everything is free except two actions: posting to several columns at once
+and scheduling a post. Those are **SweetDeck Pro**, unlocked with a license
+key bought through Polar. See
+[docs/LICENSING.md](docs/LICENSING.md) for the gate, the build-time
+configuration and how keys are checked.
 
 ## Accounts, terms and refunds
 

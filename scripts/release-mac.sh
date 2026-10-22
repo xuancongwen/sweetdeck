@@ -9,6 +9,10 @@
 # Credentials come from the environment or from .env.release in the repo root
 # (gitignored). See docs/RELEASING.md.
 #
+#   TAURI_SIGNING_PRIVATE_KEY           the updater's minisign private key (the key
+#                                       itself or a path to it) and
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password: `tauri build` signs the
+#                                       updater artifact (SweetDeck.app.tar.gz) with it.
 #   APPLE_SIGNING_IDENTITY  "Developer ID Application: Name (TEAMID)". Defaults
 #                           to the only Developer ID Application identity in the
 #                           keychain. On CI, APPLE_CERTIFICATE (base64 .p12) +
@@ -63,6 +67,10 @@ case "$arch" in
   x86_64|x64) triple=x86_64-apple-darwin; targets="x86_64-apple-darwin" ;;
   *) die "--arch must be universal, aarch64 or x86_64" ;;
 esac
+
+if [ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+  die "TAURI_SIGNING_PRIVATE_KEY is not set: the build signs the in-app updater artifact with it (docs/RELEASING.md, In-app updates)"
+fi
 
 # ---------------------------------------------------------------- version check
 ver_pkg=$(python3 -I -c 'import json;print(json.load(open("package.json"))["version"])')
@@ -175,6 +183,27 @@ if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
   fi
 fi
 
+# ---------------------------------------------------------------- updater artifact
+# `tauri build` wrote macos/SweetDeck.app.tar.gz (+ .sig), the archive the
+# in-app updater downloads, from the .app as it was then. When this script
+# notarized and stapled the app afterwards, re-pack and re-sign it so updates
+# install exactly what the dmg carries.
+updater_tar="$bundle/macos/SweetDeck.app.tar.gz"
+[ -f "$updater_tar" ] || die "no updater artifact at $updater_tar (bundle.createUpdaterArtifacts off?)"
+if [ "$notarize" = 1 ] && [ "$notarize_app_here" = 1 ]; then
+  say "re-packing the updater archive from the stapled app"
+  rm -f "$updater_tar" "$updater_tar.sig"
+  COPYFILE_DISABLE=1 tar -czf "$updater_tar" -C "$bundle/macos" SweetDeck.app
+  if [ -f "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+    # `signer sign` takes the key string from TAURI_SIGNING_PRIVATE_KEY; a path goes through _PATH.
+    env -u TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PATH="$TAURI_SIGNING_PRIVATE_KEY" \
+      npx tauri signer sign --app-version "$version" "$updater_tar" >/dev/null
+  else
+    npx tauri signer sign --app-version "$version" "$updater_tar" >/dev/null
+  fi
+  [ -s "$updater_tar.sig" ] || die "signing $updater_tar produced no .sig"
+fi
+
 # ---------------------------------------------------------------- verify
 say "verifying"
 echo "  archs: $(lipo -archs "$app/Contents/MacOS/sweetdeck")"
@@ -191,3 +220,4 @@ fi
 say "done"
 echo "  $app"
 echo "  $dmg"
+echo "  $updater_tar (+ .sig): attach both to the GitHub release for in-app updates"

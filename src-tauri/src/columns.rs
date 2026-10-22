@@ -18,7 +18,7 @@ use tauri::{
 use url::Url;
 
 use crate::{
-    adblock, injection, layer,
+    adblock, injection, layer, rules,
     platforms::{validate_home_url, NavPolicy, Platform, UserAgentKind},
 };
 
@@ -213,6 +213,8 @@ struct PageLoadPayload {
 ///
 /// * Linux: a dedicated WebKitGTK `WebContext` data directory. Tauri uses the
 ///   app-local-data dir for the `default` profile automatically.
+/// * Windows: the same `data_directory`, which becomes the WebView2 user data
+///   folder of a separate browser environment (cookies, cache, storage).
 /// * macOS: `WKWebsiteDataStore(forIdentifier:)` (macOS ≥ 14) keyed by a
 ///   stable 16-byte hash of the profile name.
 pub(crate) fn apply_profile<R: Runtime>(
@@ -224,7 +226,7 @@ pub(crate) fn apply_profile<R: Runtime>(
         return Ok(builder);
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
     {
         let dir = app
             .path()
@@ -241,7 +243,7 @@ pub(crate) fn apply_profile<R: Runtime>(
         Ok(builder.data_store_identifier(profile_identifier(profile)))
     }
 
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         let _ = app;
         Ok(builder)
@@ -269,14 +271,30 @@ pub fn spawn_column<R: Runtime>(
     window: &Window<R>,
     col: &ColumnConfig,
 ) -> Result<Webview<R>, DeckError> {
+    spawn_column_at(app, window, col, None)
+}
+
+/// `spawn_column` starting at `at` instead of the column's home page, for a
+/// recreated webview that should stay where the user was. Any URL the
+/// navigation policy let the old webview reach is on the platform's hosts.
+pub fn spawn_column_at<R: Runtime>(
+    app: &AppHandle<R>,
+    window: &Window<R>,
+    col: &ColumnConfig,
+    at: Option<Url>,
+) -> Result<Webview<R>, DeckError> {
     let home: Url = validate_home_url(col.platform, Some(&col.url))?;
     let policy = NavPolicy::for_platform(col.platform);
+    let start = at.filter(|u| policy.allows(u)).unwrap_or(home);
     let page_app = app.clone();
     let page_id = col.id.clone();
 
-    let mut builder = WebviewBuilder::new(col.webview_label(), WebviewUrl::External(home))
+    // The document-start script is fixed for the webview's lifetime, so it
+    // takes the rule set current now; `respawn_column` brings a newer one.
+    let rules = rules::current(app);
+    let mut builder = WebviewBuilder::new(col.webview_label(), WebviewUrl::External(start))
         .user_agent(col.user_agent.as_str())
-        .initialization_script(injection::build_init_script(col))
+        .initialization_script(injection::build_init_script(&rules, col))
         .zoom_hotkeys_enabled(true)
         .focused(false)
         // A file dropped on a column goes to the site's own UI (an image into
@@ -327,7 +345,27 @@ pub fn spawn_column<R: Runtime>(
     // Queued on the main thread right behind the creation, so the rule list
     // is in place before the page's sub-resources start loading.
     adblock::attach(app, &webview);
+    rules::record_webview(app, webview.label(), rules.version);
     Ok(webview)
+}
+
+/// Replaces a column's webview with a fresh one: for a user-agent switch,
+/// and for a reload when the column was built with rules older than the
+/// current set. The login survives (same profile); `at` keeps the page.
+pub fn respawn_column<R: Runtime>(
+    app: &AppHandle<R>,
+    col: &ColumnConfig,
+    at: Option<Url>,
+) -> Result<Webview<R>, DeckError> {
+    if let Some(old) = app.get_webview(&col.webview_label()) {
+        old.close()?;
+    }
+    let window = main_window(app)?;
+    let fresh = spawn_column_at(app, &window, col, at)?;
+    if app.state::<DeckState>().hidden() {
+        let _ = fresh.hide();
+    }
+    Ok(fresh)
 }
 
 /// Creates the webviews for every persisted column that does not have one

@@ -9,7 +9,7 @@ pressing its Post button.
 
 ```
 Compose dialog ──create_post──▶ posts.json (pending)
-                                     │  scheduler thread (every 15 s, or woken)
+                                     │  scheduler thread (sleeps until due, or woken)
                                      ▼
                      for each target: poster webview  ──▶  <intent URL>?text=…
                      (same profile ⇒ same cookies)          site composer opens, pre-filled

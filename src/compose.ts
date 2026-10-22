@@ -22,6 +22,15 @@ import {
   type TargetResult,
 } from "./api";
 
+/** How Compose learns the tier and hands over to the Pro dialog (src/license.ts). */
+export interface ProGate {
+  pro(): boolean;
+  /** Opens the Pro dialog on top of Compose with a one-line reason. */
+  upsell(reason: string): Promise<void>;
+}
+
+const PRO_HINT = "Posting to more than one column at once and scheduling are part of SweetDeck Pro.";
+
 interface TargetOption {
   key: string;
   target: PostTarget;
@@ -156,6 +165,8 @@ export class ComposeDialog {
   private readonly dropzone = document.getElementById("compose-dropzone") as HTMLElement;
   private readonly postBtn = document.getElementById("compose-now") as HTMLButtonElement;
   private readonly scheduleBtn = document.getElementById("compose-schedule") as HTMLButtonElement;
+  /** "★ … is SweetDeck Pro" line, shown on the free tier once the form asks for Pro. */
+  private readonly proHint: HTMLElement;
   private readonly platforms: Map<string, PlatformInfo>;
   private options: TargetOption[] = [];
   private media: Attached[] = [];
@@ -171,7 +182,11 @@ export class ComposeDialog {
   constructor(
     platforms: PlatformInfo[],
     private readonly columns: () => readonly ColumnConfig[],
+    /** SweetDeck Pro: whether crossposting / scheduling is unlocked, and the upsell. */
+    private readonly gate: ProGate,
   ) {
+    this.proHint = document.getElementById("compose-pro") as HTMLElement;
+    document.getElementById("compose-upgrade")!.addEventListener("click", () => void this.gate.upsell(PRO_HINT));
     this.platforms = new Map(platforms.map((p) => [p.id, p]));
     document.getElementById("compose-cancel")!.addEventListener("click", () => this.dialog.close());
     document.getElementById("compose-schedule")!.addEventListener("click", () => void this.submit(true));
@@ -493,14 +508,26 @@ export class ComposeDialog {
     return null;
   }
 
-  /** Post now / Schedule are enabled only while every requirement is met. */
+  /**
+   * Post now / Schedule are enabled only while every requirement is met. On
+   * the free tier the buttons stay live when the form asks for Pro (several
+   * targets, or a time): the hint says so and `submit` opens the upsell
+   * instead of posting, so the draft is never lost.
+   */
   private refreshButtons(): void {
     const why = this.blocker();
     this.postBtn.disabled = why !== null;
     this.postBtn.title = why ?? "";
     const whenOk = this.when.value !== "" && !Number.isNaN(new Date(this.when.value).getTime());
     this.scheduleBtn.disabled = why !== null || !whenOk;
-    this.scheduleBtn.title = why ?? (whenOk ? "" : "Pick a time under Schedule for");
+    const pro = this.gate.pro();
+    this.scheduleBtn.title = why ?? (whenOk ? (pro ? "" : "Scheduling is part of SweetDeck Pro") : "Pick a time under Schedule for");
+    this.proHint.hidden = pro || !(this.selected().length > 1 || this.when.value !== "");
+  }
+
+  /** Re-evaluates the Pro hint after the license changed. */
+  refreshGate(): void {
+    this.refreshButtons();
   }
 
   // ---- attachments --------------------------------------------------------
@@ -632,6 +659,16 @@ export class ComposeDialog {
       if (!this.when.value) return void this.when.focus();
       scheduledAt = new Date(this.when.value).getTime();
       if (Number.isNaN(scheduledAt) || scheduledAt < Date.now() - 60_000) return void alert("Pick a time in the future.");
+    }
+
+    // The Pro line: several columns at once, or a time. Rust refuses the
+    // same two cases; this keeps the draft open under the Pro dialog.
+    if (!this.gate.pro() && (targets.length > 1 || schedule)) {
+      return void this.gate.upsell(
+        targets.length > 1
+          ? "Posting to several columns at once is part of SweetDeck Pro. Untick all but one column to post for free."
+          : "Scheduling posts is part of SweetDeck Pro. Post now stays free.",
+      );
     }
 
     const buttons = this.form.querySelectorAll<HTMLButtonElement>("button");

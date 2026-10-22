@@ -1,13 +1,17 @@
 //! Fallback for platforms without a content-blocker API binding (Windows).
 //! Blocking is reported as failed and the webviews load unfiltered.
 
-use std::path::PathBuf;
+use std::path::Path;
 
 use tauri::webview::PlatformWebview;
 
+pub fn lookup(_storage_dir: &Path, _identifier: &str, found: impl FnOnce(bool) + 'static) {
+    found(false);
+}
+
 pub fn compile(
-    _storage_dir: PathBuf,
-    _identifier: String,
+    _storage_dir: &Path,
+    _identifier: &str,
     _json: String,
     done: impl FnOnce(Result<(), String>) + 'static,
 ) {

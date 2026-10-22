@@ -1,0 +1,29 @@
+# Attaches latest.json, the in-app updater's manifest, to a release once it is
+# published (drafts are invisible to the app, so publishing is the moment the
+# assets are complete). The manifest lists every signed updater artifact on
+# the release; see scripts/updater-manifest.sh and docs/RELEASING.md.
+# "Run workflow" rebuilds it for a tag, e.g. after re-uploading an asset.
+name: Updater manifest
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (e.g. v0.2.0)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and upload latest.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/updater-manifest.sh "${{ github.event.release.tag_name || inputs.tag }}"

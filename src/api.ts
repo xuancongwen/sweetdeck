@@ -42,6 +42,8 @@ export interface Deck {
 export type AdblockCompileState = "idle" | "compiling" | "ready" | "failed";
 
 export interface AdblockStatus {
+  /** false where the platform has no content-blocker API (Windows). */
+  supported: boolean;
   enabled: boolean;
   state: AdblockCompileState;
   /** Content-blocker rules in the compiled list; 0 until ready. */
@@ -49,6 +51,24 @@ export interface AdblockStatus {
   /** Names of the bundled lists, e.g. ["EasyList", "EasyPrivacy"]. */
   lists: string[];
   message?: string;
+}
+
+/** Where the site rules (injections + filter lists) in force came from. */
+export type RulesSource = "bundled" | "remote";
+
+export interface RulesStatus {
+  version: number;
+  bundledVersion: number;
+  source: RulesSource;
+  /** The bundle's generation stamp; "built in" for the compiled-in copy. */
+  generated: string;
+  /** Update URL; empty when updates are off. */
+  url: string;
+  /** Unix seconds of the last completed check, whatever its outcome. */
+  checkedAt: number | null;
+  error?: string;
+  /** Live columns built with an older rule set; they pick the current one up on reload. */
+  staleColumns: number;
 }
 
 export interface PlatformInfo {
@@ -187,6 +207,67 @@ export interface TargetCheck {
 
 export type PostUpdate = ScheduledPost | { id: string; deleted: true };
 
+// ---- Pro license -----------------------------------------------------------
+
+export type LicenseKind = "unlicensed" | "active" | "offline" | "lapsed" | "invalid" | "dev";
+
+/** Computed by Rust (`license.rs`); the shell only renders it. */
+export interface LicenseStatus {
+  pro: boolean;
+  state: LicenseKind;
+  /** Masked key, e.g. "****-E304DA". */
+  displayKey: string | null;
+  email: string | null;
+  /** epoch ms */
+  activatedAt: number | null;
+  /** epoch ms of the last successful check */
+  validatedAt: number | null;
+  /** RFC 3339; null = perpetual */
+  expiresAt: string | null;
+  /** Days left while `offline`. */
+  graceDaysLeft: number | null;
+  /** The last error, or empty. */
+  message: string;
+  checkoutUrl: string | null;
+  /** false → the build has no Polar organization id. */
+  configured: boolean;
+}
+
+// ---- in-app updates ---------------------------------------------------------
+
+export type UpdatePhase =
+  | "idle"
+  | "checking"
+  | "available"
+  | "downloading"
+  | "installing"
+  | "upToDate"
+  | "error"
+  | "disabled";
+
+/** Computed by Rust (`update.rs`); the shell only renders it. */
+export interface UpdateStatus {
+  phase: UpdatePhase;
+  currentVersion: string;
+  /** The newer release, while `available`, `downloading`, `installing` or after a failed install. */
+  version: string | null;
+  /** Release notes (GitHub release body). */
+  notes: string | null;
+  /** RFC 3339 */
+  date: string | null;
+  downloaded: number;
+  /** null until the server says how big the artifact is. */
+  total: number | null;
+  message: string;
+  /** epoch ms of the last completed check */
+  checkedAt: number | null;
+  /** The last check was started by the user, so "up to date" is worth showing. */
+  manual: boolean;
+  /** `version` was skipped by the user; the banner stays away for automatic checks. */
+  skipped: boolean;
+  releasesUrl: string;
+}
+
 export const api = {
   getDeck: () => invoke<Deck>("get_deck"),
   listPlatforms: () => invoke<PlatformInfo[]>("list_platforms"),
@@ -205,6 +286,12 @@ export const api = {
   setAdblock: (enabled: boolean) => invoke<AdblockStatus>("set_adblock", { enabled }),
   onAdblock: (handler: (s: AdblockStatus) => void): Promise<UnlistenFn> =>
     listen<AdblockStatus>("deck://adblock", (ev) => handler(ev.payload)),
+
+  getRules: () => invoke<RulesStatus>("get_rules"),
+  /** Checks the update URL now; resolves once the check is done. */
+  refreshRules: () => invoke<RulesStatus>("refresh_rules"),
+  onRules: (handler: (s: RulesStatus) => void): Promise<UnlistenFn> =>
+    listen<RulesStatus>("deck://rules", (ev) => handler(ev.payload)),
 
   onPageLoad: (handler: (e: PageLoadEvent) => void): Promise<UnlistenFn> =>
     listen<PageLoadEvent>("deck://page-load", (ev) => handler(ev.payload)),
@@ -236,4 +323,26 @@ export const api = {
     }),
   /** Deletes staged files no post refers to. */
   discardMedia: (media: MediaAttachment[]) => invoke<void>("discard_media", { media }),
+
+  getLicense: () => invoke<LicenseStatus>("get_license"),
+  /** Activates the key for this computer (a network round trip). */
+  activateLicense: (key: string) => invoke<LicenseStatus>("activate_license", { key }),
+  refreshLicense: () => invoke<LicenseStatus>("refresh_license"),
+  /** Releases this computer's activation and forgets the key. */
+  deactivateLicense: () => invoke<LicenseStatus>("deactivate_license"),
+  /** Opens the Polar checkout in the default browser. */
+  openCheckout: () => invoke<void>("open_checkout"),
+  onLicense: (handler: (s: LicenseStatus) => void): Promise<UnlistenFn> =>
+    listen<LicenseStatus>("deck://license", (ev) => handler(ev.payload)),
+
+  getUpdate: () => invoke<UpdateStatus>("get_update"),
+  /** A user-initiated check; the outcome arrives in the status (and on `onUpdate`). */
+  checkUpdate: () => invoke<UpdateStatus>("check_update"),
+  /** Downloads, verifies and installs the available update, then relaunches. */
+  installUpdate: () => invoke<UpdateStatus>("install_update"),
+  skipUpdate: (version: string) => invoke<UpdateStatus>("skip_update", { version }),
+  /** Opens the releases page in the default browser. */
+  openReleases: () => invoke<void>("open_releases"),
+  onUpdate: (handler: (s: UpdateStatus) => void): Promise<UnlistenFn> =>
+    listen<UpdateStatus>("deck://update", (ev) => handler(ev.payload)),
 };

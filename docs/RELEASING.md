@@ -76,6 +76,18 @@ things:
 # .env.release
 SIGNING_IDENTITY='Developer ID Application: Your Name (TEAMID)'
 NOTARY_PROFILE=sweetdeck
+
+# Pro licensing, compiled into the binary (docs/LICENSING.md)
+SWEETDECK_POLAR_ORG_ID=00000000-0000-0000-0000-000000000000
+SWEETDECK_CHECKOUT_URL=https://buy.polar.sh/polar_cl_…
+
+# Rule bundle signing (docs/RULES.md); defaults shown
+RULES_SIGNING_KEY=~/.tauri/sweetdeck-rules.key
+RULES_KEY_PASSWORD=
+
+# In-app updater signing key (see "In-app updates" below)
+TAURI_SIGNING_PRIVATE_KEY=/Users/you/.tauri/sweetdeck-updater.key
+TAURI_SIGNING_PRIVATE_KEY_PASSWORD=…
 ```
 
 A profile created for another app of the same team works as well; the
@@ -106,7 +118,10 @@ inside it) and staples both the dmg and the `.app`.
 4. Notarizes the `.dmg` (with a keychain profile this is the submission that
    covers the app too) and staples the `.dmg` and the `.app`, so Gatekeeper is
    satisfied before the user even mounts it and without a network round trip.
-5. Verifies: `codesign --verify --deep --strict`, `stapler validate`,
+5. Re-packs `macos/SweetDeck.app.tar.gz` from the stapled app and signs it
+   with the updater key (when this script did the notarizing; the Tauri CLI
+   already produced it from the stapled app otherwise).
+6. Verifies: `codesign --verify --deep --strict`, `stapler validate`,
    `spctl --assess` for the app and the dmg.
 
 Notarization usually takes one to five minutes. If Apple rejects the upload,
@@ -122,13 +137,19 @@ git tag v0.2.0 && git push && git push --tags
 ```
 
 Pushing a `v*` tag runs `.github/workflows/release-macos.yml`, which calls the
-same script on a macOS runner and attaches the dmg to a **draft** GitHub
-release. Publish the draft once you have opened the dmg on a clean Mac. Or
-build locally with the script and upload the dmg by hand:
+same script on a macOS runner and attaches the dmg plus the updater archive
+(`SweetDeck_<version>_universal.app.tar.gz` and its `.sig`) to a **draft**
+GitHub release. Publish the draft once you have opened the dmg on a clean
+Mac; publishing triggers the *Updater manifest* workflow, which writes
+`latest.json` and installed copies start offering the update. Or build
+locally with the script and upload by hand:
 
 ```bash
+bundle=src-tauri/target/universal-apple-darwin/release/bundle
 gh release create v0.2.0 --draft --title "SweetDeck v0.2.0" \
-  src-tauri/target/universal-apple-darwin/release/bundle/dmg/SweetDeck_0.2.0_universal.dmg
+  "$bundle/dmg/SweetDeck_0.2.0_universal.dmg" \
+  "$bundle/macos/SweetDeck.app.tar.gz#SweetDeck_0.2.0_universal.app.tar.gz" \
+  "$bundle/macos/SweetDeck.app.tar.gz.sig#SweetDeck_0.2.0_universal.app.tar.gz.sig"
 ```
 
 ### GitHub Actions secrets
@@ -141,6 +162,12 @@ Settings → Secrets and variables → Actions:
 | `APPLE_CERTIFICATE_PASSWORD` | the `.p12` export password |
 | `APPLE_SIGNING_IDENTITY` | `Developer ID Application: Your Name (TEAMID)` |
 | `APPLE_ID` / `APPLE_PASSWORD` / `APPLE_TEAM_ID` | as in `.env.release` |
+| `TAURI_SIGNING_PRIVATE_KEY` | the *contents* of `~/.tauri/sweetdeck-updater.key` (`cat ~/.tauri/sweetdeck-updater.key \| pbcopy`) |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | its password |
+
+Two repository **variables** (not secrets; they are public ids) feed the
+license check: `SWEETDECK_POLAR_ORG_ID` and `SWEETDECK_CHECKOUT_URL`, see
+[LICENSING.md](LICENSING.md). Without them the build cannot accept keys.
 
 The Tauri CLI imports the certificate into a temporary keychain for the
 duration of the build. The workflow has not run yet; the first tag push is
@@ -170,6 +197,81 @@ open SweetDeck_0.1.0_universal.dmg
 * **Identifier** `com.samwen.sweetdeck` names the app's data folders under
   `~/Library/Application Support/`; changing it orphans users' logins and
   deck layout.
-* **Updater**: not configured. Users download new versions by hand; adding
-  `tauri-plugin-updater` later needs a signing key pair and the
-  `createUpdaterArtifacts` bundle option.
+* **Updater**: see [In-app updates](#in-app-updates) below. `tauri build`
+  refuses to run without `TAURI_SIGNING_PRIVATE_KEY` now that
+  `bundle.createUpdaterArtifacts` is on; `tauri dev` is unaffected.
+
+## In-app updates
+
+SweetDeck updates itself the way Sparkle apps do: `tauri-plugin-updater`
+fetches a manifest, compares versions, downloads the matching artifact,
+verifies its **minisign** signature against the public key compiled into the
+app and swaps the bundle in place (`src-tauri/src/update.rs`; the shell's
+banner and version button are `src/update.ts`). Release builds check about
+20 s after launch and every six hours; macOS also has *SweetDeck → Check for
+Updates…*. Debug builds never check or install unless `SWEETDECK_UPDATER=1`
+is set, because an update would overwrite `target/debug`.
+
+### The key pair
+
+One minisign key pair signs every updater artifact. The public half is in
+`src-tauri/tauri.conf.json` (`plugins.updater.pubkey`); the private half is
+`~/.tauri/sweetdeck-updater.key`, password-protected, referenced from
+`.env.release`. **Back the private key and its password up** (a password
+manager, not the repo): installed copies only accept artifacts signed with
+this key, so losing it means every user downloads the next version by hand.
+Rotating it is a manual-download release too.
+
+It was made with `npx tauri signer generate -w ~/.tauri/sweetdeck-updater.key`;
+the same command makes a new pair if it ever has to be replaced (then update
+`pubkey`).
+
+### What a release needs
+
+1. **Signed artifacts.** With `bundle.createUpdaterArtifacts: true` and
+   `TAURI_SIGNING_PRIVATE_KEY` (+ `_PASSWORD`) set, `tauri build` writes a
+   `.sig` next to each updater artifact: `macos/SweetDeck.app.tar.gz` on
+   macOS; on Linux the AppImage, deb and rpm themselves; on Windows the NSIS
+   `-setup.exe` and the `.msi`. `scripts/release-mac.sh` and both release
+   workflows take care of this (CI reads the key from the two secrets above).
+2. **The artifacts and their `.sig` files on the GitHub release**, next to
+   the dmg and installers. The workflows upload them; by hand, see the
+   `gh release create` example above.
+3. **`latest.json` on the release.** `scripts/updater-manifest.sh <tag>`
+   reads the release's assets, pairs each `.sig` with its artifact, maps file
+   names to the updater's platform keys (`darwin-aarch64`, `darwin-x86_64`,
+   `linux-x86_64-appimage`, `linux-x86_64-deb`, `linux-x86_64-rpm`,
+   `windows-x86_64-nsis`, `windows-x86_64-msi`, plus the bare fallbacks the
+   plugin tries second) and uploads the manifest. The *Updater manifest*
+   workflow runs it when a release is **published**, which is also the moment
+   the app can see it: the endpoint is
+   `releases/latest/download/latest.json`, which resolves to the newest
+   published, non-prerelease release.
+
+A universal macOS archive serves both `darwin-*` keys. The manifest's
+`version` must match the version the artifacts were signed for
+(`requireSignedVersion` is on; `tauri build` embeds it, and the script passes
+`--app-version` when it re-signs), so a tampered manifest cannot point an
+inflated version number at an older build.
+
+### Checking it works
+
+* `scripts/updater-manifest.sh v0.2.0 --dry-run` prints the manifest it
+  would upload; every platform you shipped should be listed.
+* Install the *previous* release, launch it, wait ~20 s (or use *Check for
+  Updates…*): the banner offers the new version; *Install and relaunch*
+  should bring the new version up within a minute. `RUST_LOG=sweetdeck_lib=info,tauri_plugin_updater=debug`
+  prints the endpoint, the target it looked for and the outcome.
+* Publishing a release with assets missing (say macOS still building) ships
+  a manifest without that platform; re-run the workflow by hand, or
+  `scripts/updater-manifest.sh <tag>`, once the assets are complete.
+
+## Linux and Windows
+
+Neither needs the signing dance (the updater key is still required, see
+above). `npm run app:build` on a Linux box yields
+the AppImage, deb and rpm (the AppImage step needs `patchelf`); on Windows,
+with the Visual Studio Build Tools installed, the NSIS `-setup.exe` and the
+`.msi`. The [Linux/Windows release workflow](../.github/workflows/release.yml)
+builds both on the same `v*` tag and attaches them to the draft release next
+to the macOS dmg. They are unsigned; see the README's distribution notes.

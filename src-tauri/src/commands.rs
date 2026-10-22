@@ -8,7 +8,8 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Runtime, State};
 
 use crate::{
-    layer,
+    columns, layer,
+    license::{self, LicenseStatus},
     adblock::{self, AdblockState, AdblockStatus},
     columns::{
         column_webview, column_webviews, main_window, new_column_id, save_deck, spawn_column,
@@ -17,7 +18,9 @@ use crate::{
     media::{self, MediaAttachment},
     platforms::{Platform, PlatformInfo, UserAgentKind},
     posts::{self, NewPost, PostStore, PostTarget, ScheduledPost, TargetCheck},
+    rules::{self, RulesStatus},
     snapshot,
+    update::{self, UpdateStatus},
 };
 
 type CmdResult<T> = Result<T, String>;
@@ -255,7 +258,20 @@ pub async fn column_action<R: Runtime>(
 ) -> CmdResult<()> {
     let webview = column_webview(&app, &id).map_err(err)?;
     match action {
-        ColumnAction::Reload => webview.reload().map_err(err),
+        ColumnAction::Reload => {
+            // A column built with an older rule set is recreated on reload so
+            // the current injections and filter list apply; the page is kept.
+            if rules::webview_stale(&app, webview.label()) {
+                let col = {
+                    let deck = state.deck.lock().map_err(err)?;
+                    deck.columns.iter().find(|c| c.id == id).cloned().ok_or("unknown column")?
+                };
+                let at = webview.url().ok();
+                columns::respawn_column(&app, &col, at).map_err(err)?;
+                return Ok(());
+            }
+            webview.reload().map_err(err)
+        }
         ColumnAction::Back => webview.eval("history.back()").map_err(err),
         ColumnAction::Devtools => {
             // Always compiled in: Cargo.toml enables tauri's `devtools` feature so
@@ -274,12 +290,7 @@ pub async fn column_action<R: Runtime>(
                 col.user_agent = kind;
                 (col.clone(), deck.clone())
             };
-            webview.close().map_err(err)?;
-            let window = main_window(&app).map_err(err)?;
-            let fresh = spawn_column(&app, &window, &col).map_err(err)?;
-            if state.hidden() {
-                let _ = fresh.hide();
-            }
+            columns::respawn_column(&app, &col, None).map_err(err)?;
             save_deck(&app, &deck).map_err(err)
         }
         ColumnAction::Home => {
@@ -309,6 +320,22 @@ pub async fn set_column_width<R: Runtime>(
         deck.clone()
     };
     save_deck(&app, &deck).map_err(err)
+}
+
+// -------------------------------------------------------------------- rules
+
+#[tauri::command]
+pub async fn get_rules<R: Runtime>(app: AppHandle<R>) -> CmdResult<RulesStatus> {
+    Ok(rules::status(&app))
+}
+
+/// Checks the update URL now instead of waiting for the daily check. Blocks
+/// on the network, so it runs on a blocking thread.
+#[tauri::command]
+pub async fn refresh_rules<R: Runtime>(app: AppHandle<R>) -> CmdResult<RulesStatus> {
+    tauri::async_runtime::spawn_blocking(move || rules::run_check(&app))
+        .await
+        .map_err(err)
 }
 
 // ------------------------------------------------------------------ adblock
@@ -347,6 +374,12 @@ pub async fn list_posts(store: State<'_, PostStore>) -> CmdResult<Vec<ScheduledP
 
 #[tauri::command]
 pub async fn create_post<R: Runtime>(app: AppHandle<R>, req: NewPost) -> CmdResult<ScheduledPost> {
+    // Pro gates two things: more than one column at once, and a time.
+    // Posting to a single column right now is free.
+    let distinct = req.targets.iter().map(PostTarget::key).collect::<std::collections::HashSet<_>>().len();
+    if distinct > 1 || req.scheduled_at.is_some() {
+        license::require_pro(&app)?;
+    }
     posts::create(&app, req)
 }
 
@@ -435,4 +468,70 @@ pub async fn discard_media<R: Runtime>(
         media::remove(&app, m);
     }
     Ok(())
+}
+
+// ------------------------------------------------------------------ license
+
+#[tauri::command]
+pub async fn get_license<R: Runtime>(app: AppHandle<R>) -> CmdResult<LicenseStatus> {
+    Ok(license::status(&app))
+}
+
+/// Enters a key. Network round trips happen off the async runtime's workers.
+#[tauri::command]
+pub async fn activate_license<R: Runtime>(app: AppHandle<R>, key: String) -> CmdResult<LicenseStatus> {
+    tauri::async_runtime::spawn_blocking(move || license::activate(&app, &key))
+        .await
+        .map_err(err)?
+}
+
+#[tauri::command]
+pub async fn refresh_license<R: Runtime>(app: AppHandle<R>) -> CmdResult<LicenseStatus> {
+    tauri::async_runtime::spawn_blocking(move || license::refresh(&app))
+        .await
+        .map_err(err)
+}
+
+#[tauri::command]
+pub async fn deactivate_license<R: Runtime>(app: AppHandle<R>) -> CmdResult<LicenseStatus> {
+    tauri::async_runtime::spawn_blocking(move || license::deactivate(&app))
+        .await
+        .map_err(err)?
+}
+
+/// Opens the Polar checkout in the default browser.
+#[tauri::command]
+pub async fn open_checkout() -> CmdResult<()> {
+    let url = license::checkout_url().ok_or("This build has no checkout link configured.")?;
+    open::that_detached(url).map_err(err)
+}
+
+// ------------------------------------------------------------------ updates
+
+#[tauri::command]
+pub async fn get_update<R: Runtime>(app: AppHandle<R>) -> CmdResult<UpdateStatus> {
+    Ok(update::status(&app))
+}
+
+/// A user-initiated check (version button); outcomes land in the status.
+#[tauri::command]
+pub async fn check_update<R: Runtime>(app: AppHandle<R>) -> CmdResult<UpdateStatus> {
+    Ok(update::check(&app, true).await)
+}
+
+/// Downloads, verifies and installs the available update, then relaunches.
+#[tauri::command]
+pub async fn install_update<R: Runtime>(app: AppHandle<R>) -> CmdResult<UpdateStatus> {
+    Ok(update::install(&app).await)
+}
+
+#[tauri::command]
+pub async fn skip_update<R: Runtime>(app: AppHandle<R>, version: String) -> CmdResult<UpdateStatus> {
+    update::skip(&app, version).map_err(err)
+}
+
+/// Opens the releases page in the default browser (manual download).
+#[tauri::command]
+pub async fn open_releases() -> CmdResult<()> {
+    open::that(update::RELEASES_URL).map_err(err)
 }

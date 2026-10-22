@@ -22,6 +22,8 @@
     "allow-snapshot-column",
     "allow-get-adblock",
     "allow-set-adblock",
+    "allow-get-rules",
+    "allow-refresh-rules",
     "allow-list-posts",
     "allow-create-post",
     "allow-cancel-post",
@@ -32,6 +34,16 @@
     "allow-set-show-poster",
     "allow-stage-media",
     "allow-copy-media",
-    "allow-discard-media"
+    "allow-discard-media",
+    "allow-get-license",
+    "allow-activate-license",
+    "allow-refresh-license",
+    "allow-deactivate-license",
+    "allow-open-checkout",
+    "allow-get-update",
+    "allow-check-update",
+    "allow-install-update",
+    "allow-skip-update",
+    "allow-open-releases"
   ]
 }

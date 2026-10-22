@@ -24,8 +24,9 @@
 //! only presses Post once the previews are showing. See `media.rs` for the
 //! storage and the per-platform rules checked before queueing.
 //!
-//! Scheduling: `posts.json` holds every post; a background thread wakes every
-//! 15 s (or immediately on `PostStore::wake`) and runs whatever is due.
+//! Scheduling: `posts.json` holds every post; a background thread sleeps
+//! until the earliest queued post is due (or until `PostStore::wake` nudges
+//! it) and runs whatever is due. With nothing queued it does not wake at all.
 //! Overdue posts (e.g. the app was closed at the scheduled time) are sent at
 //! the next launch and flagged as late in their result message.
 
@@ -55,10 +56,14 @@ use crate::{
     injection,
     media::{self, MediaAttachment},
     platforms::{poster_url, NavPolicy, Platform, UserAgentKind},
+    rules,
 };
 
 const POSTS_FILE: &str = "posts.json";
-const SCHEDULER_TICK: Duration = Duration::from_secs(15);
+/// Longest the scheduler sleeps while a post is queued. The wait is on a
+/// monotonic clock that does not advance while the machine sleeps, so a post
+/// due during a long sleep still goes out within a minute of waking.
+const SCHEDULER_MAX_WAIT: Duration = Duration::from_secs(60);
 const POST_TIMEOUT: Duration = Duration::from_secs(75);
 /// Extra patience per megabyte of attachments: transfer into the page plus
 /// the site's own upload, which for video is the slow part.
@@ -544,7 +549,12 @@ pub fn start_scheduler<R: Runtime>(app: AppHandle<R>) {
     std::thread::Builder::new()
         .name("sweetdeck-scheduler".into())
         .spawn(move || loop {
-            if let Err(RecvTimeoutError::Disconnected) = rx.recv_timeout(SCHEDULER_TICK) {
+            let woken = match time_until_due(&app) {
+                Some(wait) => rx.recv_timeout(wait.min(SCHEDULER_MAX_WAIT)),
+                // Nothing queued: sleep until a post is created or retried.
+                None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
+            };
+            if let Err(RecvTimeoutError::Disconnected) = woken {
                 break;
             }
             while let Some(id) = claim_due(&app) {
@@ -554,15 +564,34 @@ pub fn start_scheduler<R: Runtime>(app: AppHandle<R>) {
         .expect("failed to start the scheduler thread");
 }
 
+/// How long until the earliest queued post is due (zero when overdue);
+/// `None` with nothing queued.
+fn time_until_due<R: Runtime>(app: &AppHandle<R>) -> Option<Duration> {
+    let store = app.state::<PostStore>();
+    let posts = store.posts.lock().ok()?;
+    let next = posts
+        .iter()
+        .filter(|p| p.status == PostStatus::Pending)
+        .map(|p| p.scheduled_at)
+        .min()?;
+    Some(Duration::from_millis(next.saturating_sub(now_ms()).max(0) as u64))
+}
+
 /// Marks the earliest due pending post as `posting` and returns its id.
 fn claim_due<R: Runtime>(app: &AppHandle<R>) -> Option<String> {
     let now = now_ms();
+    let is_due = |p: &ScheduledPost| p.status == PostStatus::Pending && p.scheduled_at <= now;
+    // Peek first: `mutate` rewrites posts.json, which is pointless when
+    // nothing is due (and used to happen on every tick).
+    if !app.state::<PostStore>().posts.lock().ok()?.iter().any(is_due) {
+        return None;
+    }
     let claimed: Option<String> = mutate(
         app,
         |posts| {
             let due = posts
                 .iter_mut()
-                .filter(|p| p.status == PostStatus::Pending && p.scheduled_at <= now)
+                .filter(|p| is_due(p))
                 .min_by_key(|p| p.scheduled_at);
             Ok(due.map(|p| {
                 p.status = PostStatus::Posting;
@@ -770,7 +799,14 @@ fn post_to_target<R: Runtime>(
     let user_agent = target.platform.poster_user_agent().unwrap_or(target.user_agent);
     let mut builder = WebviewBuilder::new(&label, WebviewUrl::External(url))
         .user_agent(user_agent.as_str())
-        .initialization_script(injection::build_poster_script(target.platform, text, media, &label, check))
+        .initialization_script(injection::build_poster_script(
+            &rules::current(app),
+            target.platform,
+            text,
+            media,
+            &label,
+            check,
+        ))
         .focused(false)
         // Stay on the platform; never bounce the user's browser from a poster.
         .on_navigation(move |u| policy.allows(u));
