@@ -20,6 +20,7 @@ use crate::{
     posts::{self, NewPost, PostStore, PostTarget, ScheduledPost, TargetCheck},
     rules::{self, RulesStatus},
     snapshot,
+    update::{self, UpdateStatus},
 };
 
 type CmdResult<T> = Result<T, String>;
@@ -503,4 +504,34 @@ pub async fn deactivate_license<R: Runtime>(app: AppHandle<R>) -> CmdResult<Lice
 pub async fn open_checkout() -> CmdResult<()> {
     let url = license::checkout_url().ok_or("This build has no checkout link configured.")?;
     open::that_detached(url).map_err(err)
+}
+
+// ------------------------------------------------------------------ updates
+
+#[tauri::command]
+pub async fn get_update<R: Runtime>(app: AppHandle<R>) -> CmdResult<UpdateStatus> {
+    Ok(update::status(&app))
+}
+
+/// A user-initiated check (version button); outcomes land in the status.
+#[tauri::command]
+pub async fn check_update<R: Runtime>(app: AppHandle<R>) -> CmdResult<UpdateStatus> {
+    Ok(update::check(&app, true).await)
+}
+
+/// Downloads, verifies and installs the available update, then relaunches.
+#[tauri::command]
+pub async fn install_update<R: Runtime>(app: AppHandle<R>) -> CmdResult<UpdateStatus> {
+    Ok(update::install(&app).await)
+}
+
+#[tauri::command]
+pub async fn skip_update<R: Runtime>(app: AppHandle<R>, version: String) -> CmdResult<UpdateStatus> {
+    update::skip(&app, version).map_err(err)
+}
+
+/// Opens the releases page in the default browser (manual download).
+#[tauri::command]
+pub async fn open_releases() -> CmdResult<()> {
+    open::that(update::RELEASES_URL).map_err(err)
 }

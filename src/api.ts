@@ -233,6 +233,41 @@ export interface LicenseStatus {
   configured: boolean;
 }
 
+// ---- in-app updates ---------------------------------------------------------
+
+export type UpdatePhase =
+  | "idle"
+  | "checking"
+  | "available"
+  | "downloading"
+  | "installing"
+  | "upToDate"
+  | "error"
+  | "disabled";
+
+/** Computed by Rust (`update.rs`); the shell only renders it. */
+export interface UpdateStatus {
+  phase: UpdatePhase;
+  currentVersion: string;
+  /** The newer release, while `available`, `downloading`, `installing` or after a failed install. */
+  version: string | null;
+  /** Release notes (GitHub release body). */
+  notes: string | null;
+  /** RFC 3339 */
+  date: string | null;
+  downloaded: number;
+  /** null until the server says how big the artifact is. */
+  total: number | null;
+  message: string;
+  /** epoch ms of the last completed check */
+  checkedAt: number | null;
+  /** The last check was started by the user, so "up to date" is worth showing. */
+  manual: boolean;
+  /** `version` was skipped by the user; the banner stays away for automatic checks. */
+  skipped: boolean;
+  releasesUrl: string;
+}
+
 export const api = {
   getDeck: () => invoke<Deck>("get_deck"),
   listPlatforms: () => invoke<PlatformInfo[]>("list_platforms"),
@@ -299,4 +334,15 @@ export const api = {
   openCheckout: () => invoke<void>("open_checkout"),
   onLicense: (handler: (s: LicenseStatus) => void): Promise<UnlistenFn> =>
     listen<LicenseStatus>("deck://license", (ev) => handler(ev.payload)),
+
+  getUpdate: () => invoke<UpdateStatus>("get_update"),
+  /** A user-initiated check; the outcome arrives in the status (and on `onUpdate`). */
+  checkUpdate: () => invoke<UpdateStatus>("check_update"),
+  /** Downloads, verifies and installs the available update, then relaunches. */
+  installUpdate: () => invoke<UpdateStatus>("install_update"),
+  skipUpdate: (version: string) => invoke<UpdateStatus>("skip_update", { version }),
+  /** Opens the releases page in the default browser. */
+  openReleases: () => invoke<void>("open_releases"),
+  onUpdate: (handler: (s: UpdateStatus) => void): Promise<UnlistenFn> =>
+    listen<UpdateStatus>("deck://update", (ev) => handler(ev.payload)),
 };

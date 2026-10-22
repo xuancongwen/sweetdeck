@@ -20,6 +20,7 @@ mod platforms;
 mod posts;
 mod rules;
 mod snapshot;
+mod update;
 
 use tauri::{
     webview::WebviewBuilder, window::WindowBuilder, LogicalPosition, LogicalSize, Manager,
@@ -39,11 +40,15 @@ pub fn run() {
         // System notifications when a post has been through its targets
         // (src/posts.rs); used from Rust only, so no capability is granted.
         .plugin(tauri_plugin_notification::init())
+        // In-app updates (src/update.rs). Used from Rust only; the shell
+        // reaches it through our own commands, not the plugin's JS API.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(DeckState::default())
         .manage(adblock::AdblockState::default())
         .manage(posts::PostStore::default())
         .manage(rules::RulesState::default())
         .manage(license::LicenseState::default())
+        .manage(update::UpdateState::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_deck,
             commands::list_platforms,
@@ -74,6 +79,11 @@ pub fn run() {
             commands::refresh_license,
             commands::deactivate_license,
             commands::open_checkout,
+            commands::get_update,
+            commands::check_update,
+            commands::install_update,
+            commands::skip_update,
+            commands::open_releases,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -151,8 +161,15 @@ pub fn run() {
             //    child webviews of this same window.
             posts::start_scheduler(handle.clone());
 
-            // 5. Signed rule updates: a check after launch, then daily.
+            // 6. Signed rule updates: a check after launch, then daily.
             rules::start(handle.clone());
+
+            // 7. App updates: a check shortly after launch and every few hours;
+            //    the shell shows the banner. macOS also gets the menu item.
+            update::load(&handle);
+            update::start(handle.clone());
+            #[cfg(target_os = "macos")]
+            update::install_menu(app)?;
 
             Ok(())
         })

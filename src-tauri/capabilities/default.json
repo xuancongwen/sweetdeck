@@ -39,6 +39,11 @@
     "allow-activate-license",
     "allow-refresh-license",
     "allow-deactivate-license",
-    "allow-open-checkout"
+    "allow-open-checkout",
+    "allow-get-update",
+    "allow-check-update",
+    "allow-install-update",
+    "allow-skip-update",
+    "allow-open-releases"
   ]
 }

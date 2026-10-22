@@ -17,6 +17,7 @@
       <div class="topbar__brand">
         <span class="topbar__logo" aria-hidden="true">▤</span>
         <span class="topbar__name">SweetDeck</span>
+        <button class="topbar__version" id="app-version" title="Check for updates" hidden></button>
       </div>
 
       <div class="topbar__center">
@@ -37,6 +38,28 @@
         <button class="btn btn--primary" id="add-column">＋ Add column</button>
       </div>
     </header>
+
+    <!-- Update banner (src/update.ts): shown when a newer release is available,
+         while it downloads, and after a manual check. Not a modal, so the
+         columns stay visible; the deck shrinks under it. -->
+    <div class="updatebar" id="updatebar" role="status" hidden>
+      <span class="updatebar__icon" aria-hidden="true">⬆</span>
+      <div class="updatebar__body">
+        <span class="updatebar__text" id="updatebar-text"></span>
+        <progress class="updatebar__progress" id="updatebar-progress" max="1" hidden></progress>
+        <details class="updatebar__notes" id="updatebar-notes" hidden>
+          <summary>What's new</summary>
+          <div class="updatebar__notes-body" id="updatebar-notes-body"></div>
+        </details>
+      </div>
+      <div class="updatebar__actions">
+        <button type="button" class="btn" id="updatebar-skip" hidden>Skip this version</button>
+        <button type="button" class="btn" id="updatebar-later" hidden>Later</button>
+        <button type="button" class="btn" id="updatebar-download" hidden>Download manually</button>
+        <button type="button" class="btn btn--primary" id="updatebar-install" hidden>Install and relaunch</button>
+        <button type="button" class="btn btn--icon" id="updatebar-close" title="Close" hidden>✕</button>
+      </div>
+    </div>
 
     <!-- Deck navigation: a strip of column tabs (click to show, drag to
          reorder) over a plain scrollbar whose thumb grows and shrinks with

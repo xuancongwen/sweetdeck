@@ -110,6 +110,12 @@ notarized and universal. `scripts/release-mac.sh` does all of it; see
   available**: WebView2 has no content-blocker API, so the toolbar toggle is
   disabled and columns load unfiltered. The NSIS installer is per-user (no
   admin prompt) and downloads the WebView2 runtime only if it is missing.
+* **Updates**: release builds check the GitHub releases for a newer version
+  shortly after launch and every six hours, and offer to install it in place
+  (a banner under the top bar; on macOS also *SweetDeck → Check for
+  Updates…*). Updates are minisign-signed and verified before they are
+  applied; see [docs/RELEASING.md](docs/RELEASING.md). Debug builds do not
+  update themselves.
 * **Signing**: the Linux and Windows installers are unsigned; Windows
   SmartScreen warns on first launch until a certificate is wired into
   `bundle.windows.certificateThumbprint`. macOS builds are signed and

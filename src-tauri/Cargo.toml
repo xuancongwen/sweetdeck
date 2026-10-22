@@ -37,6 +37,7 @@ gethostname = "1.1.0"
 minisign-verify = "0.2"
 sha2 = "0.10"
 semver = "1"
+tauri-plugin-updater = "2"
 
 # Content-blocker plumbing (src/adblock/). Versions track the ones wry pulls in
 # so the raw WKWebView / WebKitWebView handles Tauri hands out line up.

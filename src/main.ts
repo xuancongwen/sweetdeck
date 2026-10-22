@@ -15,6 +15,7 @@ import { ComposeDialog, PostsDialog } from "./compose";
 import { LayoutEngine } from "./layout";
 import { DeckNav } from "./decknav";
 import { LicenseDialog } from "./license";
+import { UpdateBanner } from "./update";
 
 async function boot(): Promise<void> {
   const deckEl = document.getElementById("deck") as HTMLElement;
@@ -80,6 +81,12 @@ async function boot(): Promise<void> {
   // it and Compose is routed through it below.
   const license = new LicenseDialog();
   await license.load();
+
+  // ---- updates -------------------------------------------------------------
+  // Rust checks on launch and every few hours; the banner under the top bar
+  // and the version button render whatever it reports.
+  const updates = new UpdateBanner();
+  await updates.load();
 
   // ---- crossposting --------------------------------------------------------
   const compose = new ComposeDialog(platforms, () => columns.list, {

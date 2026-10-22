@@ -41,6 +41,7 @@
       "nsis",
       "msi"
     ],
+    "createUpdaterArtifacts": true,
     "category": "SocialNetworking",
     "shortDescription": "Multi-column social deck",
     "longDescription": "Side-by-side timelines for X, Threads, Facebook, LinkedIn, Instagram and TikTok, embedded as native webviews with the sites' clutter stripped away.",
@@ -82,6 +83,16 @@
     "rules": {
       "url": "https://xuancongwen.github.io/sweetdeck/rules/",
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA0MkYwNjk0QkVFQ0NBQ0YKUldUUHl1eStsQVl2QkV3S0tXeEE5Rk1peUlQb1pzc1pKNUl4Rk10U3NkaHI0QStOSWlUWk9OdzIK"
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY4Mzg1QkM3QUJFNTg4ODIKUldTQ2lPV3J4MXM0K0d3a3ZRem1XaG9NS0czWHBoU1ZTWE50aUV5SlJ6TkpUeGVmdjdtSUZ1Z2IK",
+      "endpoints": [
+        "https://github.com/xuancongwen/sweetdeck/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

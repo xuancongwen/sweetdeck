@@ -40,6 +40,11 @@ fn main() {
             "refresh_license",
             "deactivate_license",
             "open_checkout",
+            "get_update",
+            "check_update",
+            "install_update",
+            "skip_update",
+            "open_releases",
         ])),
     )
     .expect("failed to run tauri-build");

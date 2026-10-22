@@ -4,7 +4,12 @@
 # `src-tauri/tauri.conf.json`), or run it by hand from the Actions tab.
 #
 # These installers are unsigned; Windows SmartScreen warns on first launch
-# until signing is set up (see README, Distribution notes).
+# until signing is set up (see README, Distribution notes). Their updater
+# artifacts (the installers themselves, plus .sig files) are signed with the
+# in-app updater's key: secrets TAURI_SIGNING_PRIVATE_KEY and
+# TAURI_SIGNING_PRIVATE_KEY_PASSWORD. latest.json is not written here: the
+# Updater manifest workflow builds it from all assets once the release is
+# published.
 name: Release (Linux, Windows)
 
 on:
@@ -48,9 +53,12 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           releaseName: SweetDeck ${{ github.ref_name }}
           releaseDraft: true
           prerelease: false
+          includeUpdaterJson: false
           args: ${{ matrix.args }}
