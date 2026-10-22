@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Merged into the generated Info.plist by the Tauri bundler
+  (bundle.macOS.infoPlist in tauri.macos.conf.json).
+
+  The column webviews run the sites' full web clients, which may call
+  getUserMedia (X Spaces, Facebook / LinkedIn video calls, Instagram and
+  TikTok live) or the Geolocation API. macOS terminates an app that reaches
+  for the camera or microphone without a usage description, so these strings
+  are required even though SweetDeck itself never asks for them.
+-->
+<plist version="1.0">
+<dict>
+  <key>NSCameraUsageDescription</key>
+  <string>A site in one of your columns wants to use the camera.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>A site in one of your columns wants to use the microphone.</string>
+  <key>NSLocationUsageDescription</key>
+  <string>A site in one of your columns wants to know your location.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>A site in one of your columns wants to know your location.</string>
+  <key>NSSupportsAutomaticTermination</key>
+  <false/>
+  <key>NSSupportsSuddenTermination</key>
+  <false/>
+</dict>
+</plist>
