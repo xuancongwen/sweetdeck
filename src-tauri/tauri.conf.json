@@ -32,7 +32,7 @@
     "targets": ["appimage", "deb", "rpm", "dmg", "app"],
     "category": "SocialNetworking",
     "shortDescription": "Multi-column social deck",
-    "longDescription": "Side-by-side timelines for X, Threads, Bluesky and Mastodon, embedded as native webviews with the sites' clutter stripped away.",
+    "longDescription": "Side-by-side timelines for X, Threads, Facebook and LinkedIn, embedded as native webviews with the sites' clutter stripped away.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

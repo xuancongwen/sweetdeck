@@ -66,19 +66,6 @@
         return t ? norm(t.textContent) : null;
       },
     },
-    bluesky: {
-      loggedOut: () =>
-        !document.querySelector('[data-testid="composerPublishBtn"]') &&
-        (!!document.querySelector('[data-testid="signInButton"], [data-testid="loginForm"], [data-testid="createAccountButton"], a[href="/login"]') ||
-          !!byText("button, a, div[role=\"button\"]", /^(sign in|create account|log in)$/i)),
-      composer: () => document.querySelector('[data-testid="composerTextInput"]'),
-      submit: () => document.querySelector('[data-testid="composerPublishBtn"]'),
-      done: () => !document.querySelector('[data-testid="composerPublishBtn"]'),
-      error: () => {
-        const t = byText('[data-testid="composerErrorBanner"], [role="alert"]', /./);
-        return t ? norm(t.textContent) : null;
-      },
-    },
     linkedin: {
       loggedOut: () =>
         /^\/(login|uas\/login|checkpoint|authwall|signup)/.test(location.pathname) ||
@@ -95,21 +82,6 @@
       error: () => {
         const t = byText('[role="alert"], .artdeco-toast-item__message, .artdeco-inline-feedback--error', /./);
         return t ? norm(t.textContent) : null;
-      },
-    },
-    mastodon: {
-      loggedOut: () => location.pathname.startsWith("/auth/"),
-      composer: () => document.querySelector(".compose-form textarea"),
-      submit: () =>
-        byText(".compose-form button", /^(post|publish|toot)!?$/i) ||
-        document.querySelector(".compose-form button[type=submit], .compose-form__submit button, .compose-form__publish-button-wrapper button"),
-      done: () => {
-        const t = document.querySelector(".compose-form textarea");
-        return !t || norm(t.value) === "";
-      },
-      error: () => {
-        const t = document.querySelector(".notification-bar-message, .notification-list__item--error, .notification-bar");
-        return t && norm(t.textContent) ? norm(t.textContent) : null;
       },
     },
   };

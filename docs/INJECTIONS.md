@@ -79,22 +79,6 @@ link targets are stable, so the JS leans on geometry:
 > These are the rules most likely to need tuning; verify them with
 > `inspect()` in a logged-in column and adjust `threads.css` accordingly.
 
-## Bluesky (bsky.app) — `bluesky.css`, `bluesky.js`
-
-React Native Web with generous test ids. At column widths it renders the
-mobile layout, so only mobile chrome needs hiding: `[data-testid="bottomBar"]`,
-`leftNav`, `rightNav`, `viewHeaderDrawerBtn` (toggleable); sign-in/up buttons;
-the *New post* FAB; *Suggested follows / Discover feeds* modules. No ads.
-
-## Mastodon — `mastodon.css`, `mastodon.js`
-
-Stable BEM classes. Toggleable chrome: `.ui__header`, `.tabs-bar__wrapper`,
-`.navigation-panel`, `.compose-panel`, `.columns-area__panels__pane--*`.
-Always hidden: desktop side panes, `.sign-in-banner`, `.getting-started__trends`,
-`.explore__links`, `.dismissable-banner`, `.announcements`; the main column is
-widened to 100%. The JS only hides "download the app" banners. Keep the
-account's *advanced web interface* **off** — SweetDeck is the multi-column UI.
-
 ## Facebook (facebook.com) — `facebook.css`, `facebook.js`
 
 Columns use the iPhone UA, so `www.facebook.com` serves the mobile web app

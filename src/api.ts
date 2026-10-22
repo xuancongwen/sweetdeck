@@ -8,7 +8,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-export type Platform = "x" | "threads" | "bluesky" | "mastodon" | "facebook" | "linkedin";
+export type Platform = "x" | "threads" | "facebook" | "linkedin";
 export type UserAgentKind = "desktop" | "mobile";
 
 export interface ColumnConfig {
@@ -51,8 +51,6 @@ export interface PlatformInfo {
   name: string;
   defaultUrl: string;
   hosts: string[];
-  /** true when the user must supply an instance URL (Mastodon). */
-  needsInstance: boolean;
   accent: string;
   charLimit: number;
   /** false → no share-intent URL; the platform is column-only (Facebook). */
@@ -98,8 +96,6 @@ export interface PageLoadEvent {
 export interface PostTarget {
   platform: Platform;
   profile: string;
-  /** Mastodon instance host; omitted for other platforms. */
-  host?: string | null;
   userAgent: UserAgentKind;
 }
 

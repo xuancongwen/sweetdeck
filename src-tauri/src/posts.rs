@@ -2,12 +2,12 @@
 //!
 //! How a post goes out:
 //!
-//! 1. For each target (platform + profile [+ Mastodon host]) a *poster*
+//! 1. For each target (platform + profile) a *poster*
 //!    webview is created, parked off-screen, with the **same profile** as the
 //!    matching column — so it shares the column's logged-in session.
 //! 2. It navigates to the platform's *share intent* URL
 //!    (`x.com/intent/post?text=…`, `threads.com/intent/post?text=…`,
-//!    `bsky.app/intent/compose?text=…`, `<instance>/share?text=…`), which opens
+//!    `linkedin.com/feed/?shareActive=true&text=…`), which opens
 //!    the site's own composer pre-filled. No DOM typing is simulated.
 //! 3. `injections/poster.js` (document-start script) waits for the composer,
 //!    verifies the text landed, clicks the site's Post button and records a
@@ -57,21 +57,13 @@ pub const POST_UPDATE_EVENT: &str = "deck://post-update";
 pub struct PostTarget {
     pub platform: Platform,
     pub profile: String,
-    /// Mastodon instance host; `None` for the other platforms.
-    #[serde(default)]
-    pub host: Option<String>,
     #[serde(default)]
     pub user_agent: UserAgentKind,
 }
 
 impl PostTarget {
     pub fn key(&self) -> String {
-        format!(
-            "{:?}|{}|{}",
-            self.platform,
-            self.profile,
-            self.host.as_deref().unwrap_or("")
-        )
+        format!("{:?}|{}", self.platform, self.profile)
     }
 }
 
@@ -160,8 +152,21 @@ fn posts_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, DeckError> {
 pub fn load_posts<R: Runtime>(app: &AppHandle<R>) -> Vec<ScheduledPost> {
     let Ok(path) = posts_path(app) else { return Vec::new() };
     let Ok(raw) = fs::read_to_string(&path) else { return Vec::new() };
-    match serde_json::from_str::<Vec<ScheduledPost>>(&raw) {
-        Ok(mut posts) => {
+    // One entry at a time: a post aimed at a platform SweetDeck no longer
+    // knows (Bluesky, Mastodon) is dropped with a log line instead of making
+    // the whole history unreadable.
+    match serde_json::from_str::<Vec<serde_json::Value>>(&raw) {
+        Ok(raw) => {
+            let mut posts: Vec<ScheduledPost> = raw
+                .into_iter()
+                .filter_map(|v| match serde_json::from_value::<ScheduledPost>(v) {
+                    Ok(p) => Some(p),
+                    Err(e) => {
+                        log::warn!("dropping unreadable post from posts.json: {e}");
+                        None
+                    }
+                })
+                .collect();
             // A crash mid-post leaves `posting` states behind; make them retryable.
             for p in posts.iter_mut().filter(|p| p.status == PostStatus::Posting) {
                 p.status = PostStatus::Pending;
@@ -224,9 +229,6 @@ pub fn create<R: Runtime>(app: &AppHandle<R>, req: NewPost) -> Result<ScheduledP
     for t in req.targets {
         if !seen.insert(t.key()) {
             continue;
-        }
-        if t.platform == Platform::Mastodon && t.host.as_deref().unwrap_or("").is_empty() {
-            return Err("Mastodon target has no instance host".into());
         }
         let limit = t.platform.char_limit();
         if len > limit {
@@ -474,8 +476,8 @@ struct PosterStatus {
 }
 
 fn post_to_target<R: Runtime>(app: &AppHandle<R>, text: &str, target: &PostTarget) -> Result<String, String> {
-    let url = intent_url(target.platform, target.host.as_deref(), text)?;
-    let policy = NavPolicy::for_column(target.platform, &url);
+    let url = intent_url(target.platform, text)?;
+    let policy = NavPolicy::for_platform(target.platform);
     let label = format!("post-{}", new_column_id());
 
     let mut builder = WebviewBuilder::new(&label, WebviewUrl::External(url))

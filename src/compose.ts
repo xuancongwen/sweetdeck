@@ -3,8 +3,8 @@
  * scheduled) and the Posts dialog (queue + history, live-updated by Rust).
  *
  * Targets are derived from the columns on the deck: every distinct
- * platform · profile (· Mastodon host) is a logged-in session the poster
- * webview can reuse. No column → no target.
+ * platform · profile is a logged-in session the poster webview can reuse.
+ * No column → no target.
  */
 import {
   api,
@@ -29,28 +29,19 @@ function targetsFromColumns(columns: readonly ColumnConfig[], platforms: Map<str
   for (const col of columns) {
     const info = platforms.get(col.platform);
     if (!info || !info.crosspost) continue;
-    const host = info.needsInstance ? safeHost(col.url) : null;
-    const target: PostTarget = { platform: col.platform, profile: col.profile, host, userAgent: col.userAgent };
-    const key = `${col.platform}|${col.profile}|${host ?? ""}`;
+    const target: PostTarget = { platform: col.platform, profile: col.profile, userAgent: col.userAgent };
+    const key = `${col.platform}|${col.profile}`;
     if (out.has(key)) continue;
     out.set(key, {
       key,
       target,
       name: info.name,
-      meta: [host ?? info.hosts[0], col.profile !== "default" ? col.profile : null].filter(Boolean).join(" · "),
+      meta: [info.hosts[0], col.profile !== "default" ? col.profile : null].filter(Boolean).join(" · "),
       accent: info.accent,
       limit: info.charLimit,
     });
   }
   return [...out.values()];
-}
-
-function safeHost(url: string): string | null {
-  try {
-    return new URL(url).host;
-  } catch {
-    return null;
-  }
 }
 
 async function withColumnsHidden<T>(dialog: HTMLDialogElement, run: () => T): Promise<T> {
@@ -254,8 +245,7 @@ export class PostsDialog {
         const li = document.createElement("li");
         li.className = "post__target";
         li.dataset.state = r.state;
-        const name = r.target.platform === "mastodon" ? (r.target.host ?? "mastodon") : r.target.platform;
-        li.textContent = `${name}${r.target.profile !== "default" ? ` · ${r.target.profile}` : ""} — ${r.state}${r.message ? `: ${r.message}` : ""}`;
+        li.textContent = `${r.target.platform}${r.target.profile !== "default" ? ` · ${r.target.profile}` : ""} — ${r.state}${r.message ? `: ${r.message}` : ""}`;
         return li;
       }),
     );

@@ -16,8 +16,6 @@ import type { LayoutEngine } from "./layout";
 const PLATFORM_LABEL: Record<Platform, string> = {
   x: "X",
   threads: "Threads",
-  bluesky: "Bluesky",
-  mastodon: "Mastodon",
   facebook: "Facebook",
   linkedin: "LinkedIn",
 };
