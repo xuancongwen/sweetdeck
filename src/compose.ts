@@ -119,6 +119,8 @@ export class ComposeDialog {
   private media: Attached[] = [];
   /** Files being copied in right now; Post waits for them. */
   private staging = 0;
+  /** Nesting of dragenter over dragleave; zero once a drag has left the window. */
+  private dragDepth = 0;
 
   constructor(
     platforms: PlatformInfo[],
@@ -157,20 +159,30 @@ export class ComposeDialog {
     // covers drags that carry no path, such as images from Photos or a
     // browser. Outside composing a drop is swallowed, never navigated to.
     const dragging = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
-    for (const type of ["dragenter", "dragover"] as const) {
-      document.addEventListener(type, (e) => {
-        e.preventDefault();
-        if (!this.dialog.open || !dragging(e)) return;
-        if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
-        this.setDropping(true);
-      });
-    }
-    document.addEventListener("dragleave", (e) => {
-      // Leaving a child fires dragleave too; only the window edge counts.
-      if (e.relatedTarget === null) this.setDropping(false);
+    const over = (e: DragEvent) => {
+      e.preventDefault();
+      if (!this.dialog.open || !dragging(e)) return;
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      this.setDropping(true);
+    };
+    // Crossing from one element to the next fires dragenter on the new one
+    // and then dragleave on the old, and WebKit leaves relatedTarget null on
+    // both, so a leave alone cannot tell a child boundary from the window
+    // edge. Counting does: enter precedes leave, so the depth stays above
+    // zero for as long as the pointer is anywhere over the page and only
+    // reaches zero once it has left the window (or the drop landed).
+    document.addEventListener("dragenter", (e) => {
+      this.dragDepth++;
+      over(e);
+    });
+    document.addEventListener("dragover", over);
+    document.addEventListener("dragleave", () => {
+      this.dragDepth = Math.max(0, this.dragDepth - 1);
+      if (this.dragDepth === 0) this.setDropping(false);
     });
     document.addEventListener("drop", (e) => {
       e.preventDefault();
+      this.dragDepth = 0;
       this.setDropping(false);
       if (!this.dialog.open) return;
       void this.addFiles([...(e.dataTransfer?.files ?? [])]);
@@ -182,6 +194,7 @@ export class ComposeDialog {
 
   async open(): Promise<void> {
     this.options = targetsFromColumns(this.columns(), this.platforms);
+    this.dragDepth = 0;
     this.setDropping(false);
     this.renderTargets();
     this.when.value = "";
