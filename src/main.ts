@@ -81,8 +81,17 @@ async function boot(): Promise<void> {
 
   const widthInput = document.getElementById("column-width") as HTMLInputElement;
   widthInput.value = String(deck.columnWidth);
+  let committedWidth = deck.columnWidth;
   widthInput.addEventListener("input", () => applyColumnWidth(Number(widthInput.value), layout, false));
-  widthInput.addEventListener("change", () => applyColumnWidth(Number(widthInput.value), layout, true));
+  // `change` fires once the drag ends: persist the width and reload every
+  // column so the sites re-run their responsive layout at the final size.
+  widthInput.addEventListener("change", () => {
+    const width = Number(widthInput.value);
+    applyColumnWidth(width, layout, true);
+    if (width === committedWidth) return;
+    committedWidth = width;
+    void columns.reloadAll();
+  });
 
   const columnStep = () => Number(widthInput.value) + 8;
   const scrollBy = (dir: -1 | 1) => deckEl.scrollBy({ left: dir * columnStep(), behavior: "smooth" });
