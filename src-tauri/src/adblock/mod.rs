@@ -178,7 +178,7 @@ fn list_identifier() -> String {
 ///
 /// Only *network* rules are converted. The lists' generic cosmetic rules
 /// (`##.ad-banner` and friends) would be injected into every page as one
-/// enormous selector list for little gain: the four platforms serve their
+/// enormous selector list for little gain: the supported platforms serve their
 /// promoted posts first-party, and those are handled by the per-site
 /// injections in `src-tauri/injections/`. Leaving them out also keeps the
 /// rule count well under WebKit's limit.

@@ -56,8 +56,10 @@ export class AddColumnDialog {
   }
 
   private select(id: Platform): void {
-    if (!this.platforms.some((p) => p.id === id)) return;
+    const info = this.platforms.find((p) => p.id === id);
+    if (!info) return;
     this.selected = id;
+    this.uaSelect.value = info.defaultUserAgent;
     for (const radio of this.list.querySelectorAll<HTMLInputElement>('input[name="platform"]')) {
       radio.checked = radio.value === id;
       radio.toggleAttribute("checked", radio.value === id); // survives form.reset()

@@ -95,7 +95,7 @@ pub async fn add_column<R: Runtime>(
         platform: req.platform,
         url: spec.default_url.to_string(),
         title: spec.name.to_string(),
-        user_agent: req.user_agent.unwrap_or_default(),
+        user_agent: req.user_agent.unwrap_or(req.platform.spec().user_agent),
         nav_visible: false,
     };
 

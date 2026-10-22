@@ -264,6 +264,13 @@ pub fn create<R: Runtime>(app: &AppHandle<R>, req: NewPost) -> Result<ScheduledP
         if !seen.insert(t.key()) {
             continue;
         }
+        if !t.platform.supports_crosspost() {
+            return Err(format!(
+                "{} columns cannot be posted to: {}",
+                t.platform.spec().name,
+                poster_url(t.platform, "").err().unwrap_or_default()
+            ));
+        }
         let limit = t.platform.char_limit();
         if len > limit {
             return Err(format!(
@@ -522,7 +529,8 @@ struct PosterStatus {
     state: String,
     #[serde(default)]
     message: String,
-    /// The composer is open with the text in it — media can go in now.
+    /// The page is ready for the media: the composer is open with the text
+    /// in it, or (media-first sites) the uploader's file input is there.
     #[serde(default)]
     composer: bool,
     /// Changes whenever the page (re)loads; media pushed before that is gone.
@@ -540,8 +548,10 @@ fn post_to_target<R: Runtime>(
     let policy = NavPolicy::for_platform(target.platform);
     let label = format!("post-{}", new_column_id());
 
+    // Media-first sites only have an uploader on their desktop site.
+    let user_agent = target.platform.poster_user_agent().unwrap_or(target.user_agent);
     let mut builder = WebviewBuilder::new(&label, WebviewUrl::External(url))
-        .user_agent(target.user_agent.as_str())
+        .user_agent(user_agent.as_str())
         .initialization_script(injection::build_poster_script(target.platform, text, media, &label))
         .focused(false)
         // Stay on the platform; never bounce the user's browser from a poster.

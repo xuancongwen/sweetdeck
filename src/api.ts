@@ -8,7 +8,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-export type Platform = "x" | "threads" | "facebook" | "linkedin";
+export type Platform = "x" | "threads" | "facebook" | "linkedin" | "instagram" | "tiktok";
 export type UserAgentKind = "desktop" | "mobile";
 
 export interface ColumnConfig {
@@ -59,6 +59,8 @@ export interface PlatformInfo {
   /** false → the poster has no recipe for this platform yet; it is column-only. */
   crosspost: boolean;
   media: MediaLimits;
+  /** What the "Add column" dialog preselects. */
+  defaultUserAgent: UserAgentKind;
 }
 
 /** What a platform's composer accepts as attachments (see `media::check`). */
@@ -72,6 +74,8 @@ export interface MediaLimits {
   videoBytes: number;
   /** false → a GIF or video must be the only attachment. */
   mixed: boolean;
+  /** true → the site has no text-only posts (Instagram, TikTok). */
+  required: boolean;
 }
 
 export type MediaKind = "image" | "gif" | "video";

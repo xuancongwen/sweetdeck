@@ -115,11 +115,54 @@ bottom tabs, feed); both layouts are covered.
 | Modules | JS: headings matching *Add to your feed / People you may know / Try Premium / LinkedIn News / Recommended for you …* | hidden with their unit/section |
 | Feed full width | `.scaffold-layout*`, `main` | grid collapsed to one column |
 
+## Instagram (instagram.com) — `instagram.css`, `instagram.js`
+
+Columns use the iPhone UA, so `www.instagram.com` serves the mobile web app
+(top bar, bottom tabs, stories tray, feed). It shares Threads' stack —
+obfuscated, rotating class names — so the rules use ARIA roles, element
+types and the same geometry/text heuristics as Threads. Crossposting to it
+is media-first (see CROSSPOST.md): the poster runs on the desktop site.
+
+| Target | Selector | Note |
+| --- | --- | --- |
+| Mobile top bar / bottom tabs, desktop left rail | `[role="navigation"]`, `nav[aria-label]`, `[aria-label="Primary navigation"]`, `[role="banner"]`, wordmark link `header > a[href="/"]`; JS: fixed box with `x ≤ 4px`, width ≤ 110px, height ≥ 60% of the viewport | toggleable |
+| Desktop right rail | `[role="complementary"]`, `aside[aria-label]` | |
+| Stories tray | `[aria-label="Stories"]`; JS: a `ul` with ≥ 3 `li` items drawing a `canvas` ring, wider than it is tall → its `[role="presentation"]`/`section` ancestor | story rings are canvases; nothing else in the feed is |
+| Reels tray | `[aria-label="Reels"]`, `[aria-label="Reels tray"]` | |
+| Sponsored posts | JS: `article` containing `a[href*="/ads/about"]` / `[aria-label="Sponsored"]`, or a short node whose *visible* text is `Sponsored` / `Paid partnership` within 120px of the post's top | compared with `innerText` and limited to the header so a caption mentioning the word is kept |
+| Modules | JS: headings matching *Suggested for you / Suggested posts / Suggested reels / Suggested accounts / Reels / You might like / See more from …* | hidden with their `article`, else the nearest ancestor that holds no posts and is under 70% of the viewport (never the feed itself) |
+| App prompts | app-store / OneLink links (`common.js`), `a[href*="/accounts/get_app"]`, `[aria-label="Get app"]`, `[aria-label="Open app"]`, `[aria-label="Use the app"]`, QR card; JS: fixed boxes whose text is *Open Instagram / Use the app / Switch to the app / Install …* | |
+| Feed full width | `[role="main"]`, `main > section` | `max-width:none` |
+
+> Written against the mobile web app without a logged-in session to verify
+> every module; expect to tune the heading list and the stories heuristic
+> with `inspect()`.
+
+## TikTok (tiktok.com) — `tiktok.css`, `tiktok.js`
+
+Columns default to the **desktop** UA (`PlatformSpec::user_agent`): the
+mobile web site is an app wall, while the desktop site collapses to one
+vertical video at column width. Class names are hashed; `data-e2e`
+attributes, ARIA roles and link targets are the stable handles.
+
+| Target | Selector | Note |
+| --- | --- | --- |
+| Left rail / header / narrow-layout tabs | `[role="navigation"]`, `[data-e2e="nav-bar"]`, `[data-e2e="top-nav"]`, `[data-e2e="nav-sidebar"]`, `header[role="banner"]`; JS: the ancestor of `[data-e2e="nav-home"]` that is ≤ 260px wide and ≥ 60% of the viewport tall, or any fixed box hugging the left edge with that shape | toggleable |
+| Sponsored videos | JS: feed item (`[data-e2e="recommend-list-item-container"]`, `[data-e2e="feed-video"]`, `article`) containing `[data-e2e="ad-tag"]`, an `/ads/` link, or a short node whose visible text is `Sponsored` / `Ad` / `Promoted` / `Paid partnership` | |
+| App prompts | app-store / OneLink links (`common.js`), `a[href*="/download"]`, `[data-e2e="get-app"]`, `[data-e2e="bottom-banner"]`, QR card; JS: fixed boxes whose text is *Open TikTok / Get app / Download …* | |
+| Cookie banner | `tiktok-cookie-banner` (a web component; hiding the host hides its shadow tree) | |
+| Feed full width | feed item containers, `main` | `max-width:none` |
+
+> Written without a logged-in session; the login modal holds a password
+> field, which `hide()` refuses by design. Expect to tune the `data-e2e`
+> names with `inspect()`.
+
 ## Poster script (`poster.js`)
 
 Crossposting uses a separate document-start script loaded *instead of* the
 cleaners into a hidden poster webview. It contains one recipe per platform
-(`loggedOut`, `composer`, `submit`, `done`, `error`) and publishes its state
+(`loggedOut`, `composer`, `submit`, `done`, `error`; media-first recipes add
+`mediaFirst`, `fileInput`, `afterAttach`) and publishes its state
 in `window.__sdPoster.status` for Rust to poll. See
 [CROSSPOST.md](CROSSPOST.md).
 

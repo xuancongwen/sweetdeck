@@ -27,6 +27,8 @@ interface TargetOption {
   meta: string;
   accent: string;
   limit: number;
+  /** The site has no text-only posts: offered unticked until media is attached. */
+  mediaOnly: boolean;
 }
 
 function targetsFromColumns(columns: readonly ColumnConfig[], platforms: Map<string, PlatformInfo>): TargetOption[] {
@@ -49,6 +51,7 @@ function targetsFromColumns(columns: readonly ColumnConfig[], platforms: Map<str
       meta: n > 1 ? `${info.hosts[0]} · column ${n}` : info.hosts[0],
       accent: info.accent,
       limit: info.charLimit,
+      mediaOnly: info.media.required,
     });
   }
   return [...out.values()];
@@ -74,7 +77,9 @@ interface Attached {
  * the live hint so the problem shows before Post is pressed.
  */
 export function mediaProblem(name: string, limits: MediaLimits, media: readonly MediaAttachment[]): string | null {
-  if (media.length === 0) return null;
+  if (media.length === 0) {
+    return limits.required ? `${name} posts need ${limits.imageBytes ? "a photo or video" : "a video"}` : null;
+  }
   if (limits.maxItems === 0) return `${name} posts cannot carry media`;
   if (media.length > limits.maxItems) return `${name} allows ${limits.maxItems} attachments`;
   for (const m of media) {
@@ -114,6 +119,8 @@ export class ComposeDialog {
   private readonly fileInput = document.getElementById("compose-file") as HTMLInputElement;
   private readonly attachBtn = document.getElementById("compose-attach") as HTMLButtonElement;
   private readonly dropzone = document.getElementById("compose-dropzone") as HTMLElement;
+  private readonly postBtn = document.getElementById("compose-now") as HTMLButtonElement;
+  private readonly scheduleBtn = document.getElementById("compose-schedule") as HTMLButtonElement;
   private readonly platforms: Map<string, PlatformInfo>;
   private options: TargetOption[] = [];
   private media: Attached[] = [];
@@ -135,8 +142,9 @@ export class ComposeDialog {
     });
     this.text.addEventListener("input", () => this.updateCounter());
     this.targetsEl.addEventListener("change", () => this.updateCounter());
+    this.when.addEventListener("input", () => this.refreshButtons());
     this.text.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") void this.submit(false);
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !this.postBtn.disabled) void this.submit(false);
     });
 
     // ---- attachments ------------------------------------------------------
@@ -221,10 +229,12 @@ export class ComposeDialog {
         label.className = "target";
         label.dataset.key = o.key;
         label.style.setProperty("--accent", o.accent);
+        // Media-first sites cannot take a text post, so they start unticked
+        // (and flagged as a problem if ticked) until something is attached.
         label.innerHTML = `
-          <input type="checkbox" name="target" value="${i}" checked />
+          <input type="checkbox" name="target" value="${i}" ${o.mediaOnly && this.media.length === 0 ? "" : "checked"} />
           <span class="target__name">${o.name}</span>
-          <span class="target__meta">${o.meta} · ${o.limit}</span>`;
+          <span class="target__meta">${o.meta} · ${o.limit}${o.mediaOnly ? " · media only" : ""}</span>`;
         return label;
       }),
     );
@@ -277,6 +287,35 @@ export class ComposeDialog {
         ? "Images, GIFs or video — or drop files here."
         : `${n} attachment${n === 1 ? "" : "s"} · ${fmtBytes(this.media.reduce((s, a) => s + a.media.size, 0))}`;
     this.mediaHint.classList.toggle("attachments__hint--over", mediaIssues.length > 0);
+    this.refreshButtons();
+  }
+
+  /**
+   * Why the post cannot go out right now, or null if it can: nothing to
+   * post, a file still being copied in, no target ticked, or a ticked
+   * target the post does not satisfy (too long, media it cannot take, or a
+   * media-only site with nothing attached). `submit` re-checks the same
+   * things; this only keeps the buttons honest as the form changes.
+   */
+  private blocker(): string | null {
+    if (this.staging > 0) return "Still copying an attachment";
+    if (!this.text.value.trim() && this.media.length === 0) return "Write something or attach media";
+    const targets = this.selected();
+    if (targets.length === 0) return "Pick at least one target";
+    const problems = this.problems();
+    const blocked = targets.filter((o) => problems.has(o.key));
+    if (blocked.length) return blocked.map((o) => `${o.name}: ${problems.get(o.key)}`).join("\n");
+    return null;
+  }
+
+  /** Post now / Schedule are enabled only while every requirement is met. */
+  private refreshButtons(): void {
+    const why = this.blocker();
+    this.postBtn.disabled = why !== null;
+    this.postBtn.title = why ?? "";
+    const whenOk = this.when.value !== "" && !Number.isNaN(new Date(this.when.value).getTime());
+    this.scheduleBtn.disabled = why !== null || !whenOk;
+    this.scheduleBtn.title = why ?? (whenOk ? "" : "Pick a time under Schedule for");
   }
 
   // ---- attachments --------------------------------------------------------
@@ -290,6 +329,7 @@ export class ComposeDialog {
     const errors: string[] = [];
     this.staging += files.length;
     this.attachBtn.disabled = true;
+    this.refreshButtons();
     try {
       for (const file of files) {
         if (!MEDIA_MIME_TYPES.includes(file.type)) {
@@ -418,6 +458,7 @@ export class ComposeDialog {
       alert(`Could not queue the post:\n${String(err)}`);
     } finally {
       buttons.forEach((b) => (b.disabled = false));
+      this.refreshButtons();
     }
   }
 }

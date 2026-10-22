@@ -1,0 +1,70 @@
+/* ==========================================================================
+ * SweetDeck — Instagram (instagram.com, mobile web)
+ *
+ * Columns use the iPhone user agent, so www.instagram.com serves its mobile
+ * web app: a top bar (wordmark, notifications, messages), a bottom tab bar,
+ * a stories tray and the feed. Like Threads (same Meta stack) it ships
+ * obfuscated, rotating class names; only ARIA roles, `aria-label`s, element
+ * types (`article`, `canvas` story rings) and link targets are stable, and
+ * instagram.js adds text and geometry heuristics for the rest. Verify with
+ * `window.__sweetdeck.inspect()` after Meta ships UI changes.
+ * ========================================================================== */
+
+/* ---- Navigation chrome ------------------------------------------------- */
+/* Mobile top bar + bottom tabs, desktop left rail (all toggleable) */
+html:not(.sd-nav-visible) [role="navigation"],
+html:not(.sd-nav-visible) nav[aria-label],
+html:not(.sd-nav-visible) [aria-label="Primary navigation"],
+html:not(.sd-nav-visible) [role="banner"],
+/* Mobile header: the wordmark link and the icon row beside it */
+html:not(.sd-nav-visible) header > a[href="/"],
+html:not(.sd-nav-visible) a[href="/"] > svg[aria-label="Instagram"] {
+  display: none !important;
+}
+
+/* ---- Desktop right rail (profile switcher + suggestions) --------------- */
+[role="complementary"],
+aside[aria-label] {
+  display: none !important;
+}
+
+/* ---- Stories / Reels trays --------------------------------------------- */
+[aria-label="Stories"],
+[aria-label="Stories tray"],
+[aria-label="Reels"],
+[aria-label="Reels tray"],
+/* A story ring is a <canvas>; instagram.js hides the tray that holds them. */
+[data-sd-hidden="stories"] {
+  display: none !important;
+}
+
+/* ---- Promos ------------------------------------------------------------ */
+/* App-store links, "Open Instagram" / "Use the app" bars, the QR-code card */
+a[href*="apps.apple.com"],
+a[href*="play.google.com"],
+a[href*="onelink.me"],
+a[href*="/accounts/get_app"],
+a[href*="instagram.com/app/"],
+[aria-label="Get app"],
+[aria-label="Get the app"],
+[aria-label="Open app"],
+[aria-label="Use the app"],
+[aria-label="QR code"] {
+  display: none !important;
+}
+
+/* ---- Feed takes the full column ---------------------------------------- */
+[role="main"],
+[role="main"] > div,
+[role="main"] > div > div,
+main > section,
+main > section > div {
+  max-width: none !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+
+/* ---- Cosmetics --------------------------------------------------------- */
+html.sweetdeck::-webkit-scrollbar {
+  width: 0 !important;
+}

@@ -27,6 +27,8 @@ const PLATFORM_LABEL: Record<Platform, string> = {
   threads: "Threads",
   facebook: "Facebook",
   linkedin: "LinkedIn",
+  instagram: "Instagram",
+  tiktok: "TikTok",
 };
 
 export class ColumnManager {

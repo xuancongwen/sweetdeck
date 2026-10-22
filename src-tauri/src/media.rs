@@ -179,11 +179,15 @@ pub fn sweep<R: Runtime>(app: &AppHandle<R>, keep: &HashSet<String>) {
 
 /// Whether `platform`'s composer will take this set of attachments.
 pub fn check(platform: Platform, media: &[MediaAttachment]) -> Result<(), String> {
-    if media.is_empty() {
-        return Ok(());
-    }
     let name = platform.spec().name;
     let limits = platform.media_limits();
+    if media.is_empty() {
+        if limits.required {
+            let what = if limits.image_bytes == 0 { "a video" } else { "a photo or video" };
+            return Err(format!("{name} posts need {what} — text alone cannot be posted there"));
+        }
+        return Ok(());
+    }
     if limits.max_items == 0 {
         return Err(format!("{name} posts cannot carry media"));
     }
@@ -278,6 +282,17 @@ mod tests {
         assert!(check(Platform::Linkedin, &[att(MediaKind::Gif, 1024)]).is_err());
         assert!(check(Platform::Facebook, &[att(MediaKind::Image, 1024), att(MediaKind::Video, 1024)]).is_ok());
         assert!(check(Platform::Facebook, &[att(MediaKind::Gif, 1024)]).is_err());
+        assert!(check(Platform::Instagram, &[att(MediaKind::Image, 1024), att(MediaKind::Video, 1024)]).is_ok());
+        assert!(check(Platform::Instagram, &[att(MediaKind::Gif, 1024)]).is_err());
+    }
+
+    #[test]
+    fn media_first_sites_refuse_text_only_posts() {
+        assert!(check(Platform::Instagram, &[]).is_err());
+        assert!(check(Platform::Tiktok, &[]).is_err());
+        assert!(check(Platform::X, &[]).is_ok());
+        assert!(check(Platform::Tiktok, &[att(MediaKind::Video, 1024)]).is_ok());
+        assert!(check(Platform::Tiktok, &[att(MediaKind::Image, 1024)]).is_err());
     }
 
     #[test]

@@ -1,8 +1,8 @@
 # SweetDeck
 
 A lightweight, open-source, multi-column social deck for Linux and macOS — the
-classic TweetDeck layout for **X**, **Threads**, **Facebook** and
-**LinkedIn**.
+classic TweetDeck layout for **X**, **Threads**, **Facebook**,
+**LinkedIn**, **Instagram** and **TikTok**.
 
 No developer APIs, no OAuth, no server. Each column is the platform's own web
 client, embedded as a native WebKit view and stripped down to its timeline.
@@ -28,7 +28,8 @@ client, embedded as a native WebKit view and stripped down to its timeline.
 * **One window, many webviews.** Tauri v2's multi-webview API
   (`Window::add_child`) hosts a *shell* webview (our HTML chrome) plus one
   native child webview per column, each pointed straight at `x.com`,
-  `threads.com`, `facebook.com` or `linkedin.com`.
+  `threads.com`, `facebook.com`, `linkedin.com`, `instagram.com` or
+  `tiktok.com`.
 * **No frame-busting to bypass.** A child webview is a top-level browsing
   context, not an `<iframe>`, so `X-Frame-Options` and CSP `frame-ancestors`
   never apply. Nothing is proxied, no headers are rewritten.
@@ -209,15 +210,18 @@ updated and closed as milestones land. See [docs/MCP.md](docs/MCP.md).
 
 * Native child webviews always paint **above** the shell; HTML overlays cannot
   cover them. The app hides the columns while its own dialog is open.
-* Selectors for X/Threads/Facebook/LinkedIn break when the sites ship redesigns. Each
+* Selectors for X/Threads/Facebook/LinkedIn/Instagram/TikTok break when the sites ship redesigns. Each
   column exposes `window.__sweetdeck.inspect()` in its devtools to re-tune
   them quickly; see docs/INJECTIONS.md.
 * WebKitGTK stores cookies in a plain-text file under the app data dir (Tauri's
   default). Treat `~/.local/share/com.samwen.sweetdeck/` like a browser profile.
-* Crossposting is text-only and relies on each site's composer; a redesign
-  can break a poster recipe (see docs/CROSSPOST.md for debugging).
-* Threads selectors are heuristic (obfuscated class names) and need
-  verification against a logged-in session.
+* Crossposting relies on each site's composer; a redesign can break a poster
+  recipe (see docs/CROSSPOST.md for debugging).
+* Instagram and TikTok have no text-only posts: they are offered as targets
+  only once a photo or video is attached, and their posters drive the desktop
+  sites' upload wizards, the most redesign-prone recipes of the lot.
+* Threads, Instagram and TikTok selectors are heuristic (obfuscated class
+  names) and need verification against a logged-in session.
 
 ## License
 

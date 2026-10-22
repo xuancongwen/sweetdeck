@@ -27,6 +27,8 @@ Compose dialog ──create_post──▶ posts.json (pending)
 | Threads | `https://www.threads.com/intent/post?text=…` | dialog button labelled *Post* |
 | LinkedIn | `https://www.linkedin.com/feed/?shareActive=true&text=…` | `.share-actions__primary-action` or the share-box button labelled *Post* |
 | Facebook | `https://www.facebook.com/` (no text intent exists; `sharer.php?u=` only shares a link) | the poster taps *What's on your mind?*, types the text with `insertText`, then clicks the button labelled *Post* |
+| Instagram | `https://www.instagram.com/` (desktop site; media-first) | *Create* → the dialog's file input takes the files → *Next*, *Next* → caption typed into *Write a caption…* → *Share* |
+| TikTok | `https://www.tiktok.com/upload` (desktop site; media-first, redirects to TikTok Studio) | the uploader's file input takes the video → caption (Draft.js, pre-filled with the file name) replaced → *Post*, once the upload has finished and the button enables |
 
 Why intent URLs wherever they exist: the platforms maintain these entry
 points for "share" buttons across the web, and they put the text into the
@@ -50,8 +52,19 @@ and it becomes available for posting. Platforms whose `PlatformInfo.crosspost`
 is `false` (none today; the flag is for a platform without a poster recipe)
 never appear as targets.
 
+**Media-first sites.** Instagram and TikTok have no text-only posts
+(`MediaLimits::required`). They are listed as targets, tagged *media only*,
+but start unticked until something is attached; a text-only post to them is
+refused by `media::check` before it is queued. Their posters run with the
+**desktop** user agent whatever the column uses (`Platform::poster_user_agent`),
+because only the desktop sites have an uploader — the mobile pages hand off
+to the app. The cookie jar is per profile, so the column's login carries
+over. TikTok takes one video per post (photo carousels exist in the app;
+`image_bytes` is 0 until the web uploader's photo mode is verified).
+
 Character limits are enforced before queueing (X 280, Threads 500,
-Facebook 63 206, LinkedIn 3 000 — adjust `Platform::char_limit` for X Premium).
+Facebook 63 206, LinkedIn 3 000, Instagram 2 200, TikTok 4 000 — adjust
+`Platform::char_limit` for X Premium).
 
 ## Scheduling
 
@@ -77,6 +90,8 @@ composer takes: JPEG, PNG, WebP, GIF, MP4 and MOV, up to 512 MB per file.
 | Threads | 20, mixed | 8 MB | 8 MB | 1 GB |
 | LinkedIn | 20 images, or 1 video alone | 8 MB | — | 512 MB (SweetDeck's cap) |
 | Facebook | 10, mixed | 30 MB | — | 1 GB |
+| Instagram | 20, mixed; **required** | 8 MB | — | 1 GB |
+| TikTok | 1 video; **required** | — | — | 4 GB (512 MB SweetDeck cap) |
 
 The limits live in `Platform::media_limits`; the Compose dialog shows which
 selected target a given set of files is too much for, and `create_post`
@@ -99,7 +114,10 @@ How the files get into a composer that never sees a file dialog:
    `[data-testid="fileInput"]`; Threads / LinkedIn: the file input inside the
    dialog or share box). Without an input it dispatches a synthetic drop on
    the editor. LinkedIn's image editor step is dismissed with its *Next*
-   button.
+   button. On media-first sites (Instagram, TikTok) this happens *before*
+   the caption step exists: the files go into the uploader's input first,
+   `afterAttach` steps through the wizard (*OK*, *Next*…) until the caption
+   editor appears, and the text is typed last.
 4. Post is pressed only once the composer shows a preview per attachment
    (`blob:` / `data:` images or videos inside the composer; X's
    `[data-testid="attachments"]`). If they do not all appear the target fails

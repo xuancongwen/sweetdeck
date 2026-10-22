@@ -49,6 +49,13 @@
  *   fileInput(c) the composer's <input type="file">, or null to drop instead
  *   attached(c)  how many attachment previews the composer shows
  *   afterAttach(c) dismiss an editor step the site opens after picking files
+ * Media-first sites (`mediaFirst: true` — Instagram, TikTok) have no text
+ * composer until a file is picked: the loop runs the other way round. It
+ * brings the uploader up (`open()` until `fileInput()` exists), reports
+ * `composer: true` so Rust streams the files, hands them to the input, then
+ * calls `afterAttach()` every tick to step through the site's wizard until
+ * `composer()` (the caption editor) appears, types the text and presses
+ * `submit()`. Rust never queues a post without media for these sites.
  * Prefer the intent URL whenever a site offers one: the site then places
  * the text through its own state management, which is far more robust than
  * driving a Draft.js / Lexical / TipTap editor. Only adapters without that
@@ -103,12 +110,16 @@
   // auto-capitalise the first word.
   const hasText = (el) => {
     if (!el) return false;
+    // A media-only post: whatever the site put in the caption box (TikTok
+    // pre-fills the file name) is left alone.
+    if (!fullText && site.fill) return true;
     const v = editorText(el);
     if (!site.fill) return v.includes(expected);
     return v.startsWith(fullText) && v.length <= fullText.length + 2;
   };
-  const byText = (selector, re) =>
-    Array.from(document.querySelectorAll(selector)).find((el) => re.test(norm(el.textContent)));
+  const findIn = (root, selector, re) =>
+    Array.from(root.querySelectorAll(selector)).find((el) => re.test(norm(el.textContent)));
+  const byText = (selector, re) => findIn(document, selector, re);
   const enabled = (el) =>
     el && !el.disabled && el.getAttribute("aria-disabled") !== "true" && el.offsetParent !== null;
   const visible = (el) => !!el && el.offsetParent !== null;
@@ -293,6 +304,99 @@
         if (enabled(next)) next.click();
       },
     },
+    instagram: {
+      // Media-first, on the desktop site (the poster runs as desktop Safari):
+      // "Create" in the left rail opens the "Create new post" dialog with a
+      // hidden file input; picking files leads through crop → edit → caption
+      // steps, each left with "Next"; "Share" posts. Class names rotate, so
+      // everything is found by role, aria-label and button text.
+      mediaFirst: true,
+      loggedOut: () =>
+        /^\/accounts\/(login|emailsignup)/.test(location.pathname) || !!document.querySelector('input[name="password"]'),
+      open: () => {
+        // The Create entry may first show a small menu (Post / Live video).
+        const menuPost = document.querySelector('svg[aria-label="Post"]');
+        if (menuPost && visible(menuPost)) return click(menuPost);
+        const create = document.querySelector('svg[aria-label="New post"], svg[aria-label="Create"]');
+        if (create && visible(create)) click(create);
+      },
+      fileInput: () =>
+        document.querySelector(
+          '[role="dialog"] input[type="file"], form[method="POST"] input[type="file"], form[method="post"] input[type="file"]',
+        ),
+      afterAttach: () => {
+        if (Date.now() - igStepAt < 1_500) return;
+        // Notices ("Video posts are now shared as reels") have an OK button.
+        const ok = byText('[role="dialog"] button, [role="dialog"] [role="button"]', /^ok$/i);
+        if (enabled(ok)) {
+          igStepAt = Date.now();
+          return ok.click();
+        }
+        if (SITES.instagram.composer()) return;
+        const next = byText('[role="dialog"] button, [role="dialog"] [role="button"]', /^next$/i);
+        if (enabled(next)) {
+          igStepAt = Date.now();
+          next.click();
+        }
+      },
+      composer: () =>
+        document.querySelector(
+          '[role="dialog"] [contenteditable="true"][aria-label^="Write a caption"], [role="dialog"] textarea[aria-label^="Write a caption"]',
+        ) || document.querySelector('[role="dialog"] [role="textbox"][contenteditable="true"]'),
+      fill: typeInto,
+      submit: () => byText('[role="dialog"] button, [role="dialog"] [role="button"]', /^share$/i),
+      // The caption step is only reachable once the wizard accepted every
+      // file; the carousel previews one at a time, so counting blobs would
+      // under-report a multi-image post.
+      attached: (c) => (c ? MEDIA.length : previewsIn(document)),
+      done: () =>
+        !!byText('[role="dialog"] h2, [role="dialog"] h3, [role="dialog"] span, [role="dialog"] div', /^(your )?(post|reel) (has been |was )?shared\.?$/i) ||
+        !document.querySelector('[role="dialog"]'),
+      error: () => {
+        const t = byText('[role="dialog"] span, [role="dialog"] div, [role="alert"]', /(something went wrong|try again|couldn.t|could not|not supported|unsupported)/i);
+        return t && norm(t.textContent).length < 300 ? norm(t.textContent) : null;
+      },
+    },
+    tiktok: {
+      // Media-first, on the desktop site: tiktok.com/upload redirects to
+      // TikTok Studio's uploader, whose file input is on the page from the
+      // start (older builds host it in a same-origin iframe — `root()` looks
+      // there too). The caption (Draft.js) is pre-filled with the file name
+      // and the Post button stays disabled until the upload has finished.
+      mediaFirst: true,
+      loggedOut: () => /^\/login/.test(location.pathname) || !!document.querySelector('input[type="password"]'),
+      fileInput: () => ttRoot().querySelector('input[type="file"]'),
+      afterAttach: () => {
+        const ok = findIn(ttRoot(), '[role="dialog"] button', /^(ok|got it)$/i);
+        if (enabled(ok)) ok.click();
+      },
+      composer: () =>
+        ttRoot().querySelector(
+          '.public-DraftEditor-content[contenteditable="true"], [data-e2e="caption-input"] [contenteditable="true"], [contenteditable="true"][data-text="true"]',
+        ) || ttRoot().querySelector('[contenteditable="true"]'),
+      fill: typeInto,
+      submit: () =>
+        ttRoot().querySelector('[data-e2e="post_video_button"], button[data-e2e="post-button"]') ||
+        findIn(ttRoot(), "button", /^post$/i),
+      // Post only enables once the video is uploaded and processed.
+      attached: () => (enabled(SITES.tiktok.submit()) ? MEDIA.length : previewsIn(ttRoot())),
+      done: () =>
+        !!findIn(ttRoot(), "h1, h2, h3, h4, p, span, div", /^(your )?(video|post)s? (has been|is being|was|are being|were) (uploaded|posted|published)/i) ||
+        /^\/tiktokstudio\/(content|manage)/.test(location.pathname),
+      error: () => {
+        const t = findIn(ttRoot(), '[role="alert"], [class*="error"], [class*="toast"]', /(something went wrong|try again|failed|unsupported|too large|not allowed|violat)/i);
+        return t && norm(t.textContent).length < 300 ? norm(t.textContent) : null;
+      },
+    },
+  };
+  let igStepAt = 0;
+  const ttRoot = () => {
+    const frame = document.querySelector('iframe[src*="upload"], iframe[data-tt*="Upload"]');
+    try {
+      return frame && frame.contentDocument && frame.contentDocument.body ? frame.contentDocument : document;
+    } catch (_) {
+      return document; // cross-origin frame: nothing to drive there
+    }
   };
 
   const site = SITES[CFG.platform];
@@ -345,7 +449,43 @@
 
       if (status.state === "waiting") {
         const now = Date.now();
+        if (site.mediaFirst && !status.mediaAttached) {
+          // Files first: the caption editor only exists after the upload.
+          if (!MEDIA.length) return set("error", "this site needs a photo or video — nothing is attached");
+          const input = site.fileInput();
+          if (!input) {
+            if (site.open && now - openedAt > OPEN_EVERY && document.readyState !== "loading") {
+              openedAt = now;
+              site.open();
+            }
+            if (now - status.since > COMPOSER_TIMEOUT) {
+              return set("error", "uploader not found — not logged in on this profile, or selectors changed");
+            }
+            return;
+          }
+          if (!status.composer) {
+            status.composer = true; // Rust streams the files now
+            composerAt = now;
+          }
+          if (status.mediaReceived < MEDIA.length) {
+            if (now - composerAt > RECEIVE_TIMEOUT) return set("error", "the attachments never reached the uploader");
+            return;
+          }
+          const err = attach(site, null);
+          if (err) return set("error", err);
+          status.mediaAttached = true;
+          attachedAt = now;
+          return;
+        }
         const c = site.composer();
+        if (site.mediaFirst && !c) {
+          // Step through the site's wizard until the caption editor shows.
+          if (site.afterAttach) site.afterAttach(null);
+          if (now - attachedAt > UPLOAD_TIMEOUT) {
+            return set("error", "the caption step never appeared — the site rejected the files, or selectors changed");
+          }
+          return;
+        }
         if (c && hasText(c)) {
           if (!status.composer) {
             status.composer = true;

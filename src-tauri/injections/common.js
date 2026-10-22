@@ -3,7 +3,7 @@
  *
  * Runs at document-start (before the site's own JS) in the main frame only.
  * `SD_CONFIG` is defined by Rust (src/injection.rs) right before this file:
- *   { platform: "x" | "threads" | "facebook" | "linkedin",
+ *   { platform: "x" | "threads" | "facebook" | "linkedin" | "instagram" | "tiktok",
  *     css: "<platform stylesheet>",
  *     navVisible: boolean }
  *

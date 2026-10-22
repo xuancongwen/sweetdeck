@@ -16,6 +16,8 @@ pub enum Platform {
     Threads,
     Facebook,
     Linkedin,
+    Instagram,
+    Tiktok,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -72,16 +74,22 @@ pub struct PlatformSpec {
     /// a `google.com` link in a post still opens in the browser.
     pub passthrough_prefixes: &'static [&'static str],
     pub accent: &'static str,
+    /// User agent new columns of this platform start with. Mobile for the
+    /// sites whose phone version is lighter and single-column; desktop where
+    /// the phone version is an app wall (TikTok).
+    pub user_agent: UserAgentKind,
     pub css: &'static str,
     pub js: &'static str,
 }
 
 impl Platform {
-    pub const ALL: [Platform; 4] = [
+    pub const ALL: [Platform; 6] = [
         Platform::X,
         Platform::Threads,
         Platform::Facebook,
         Platform::Linkedin,
+        Platform::Instagram,
+        Platform::Tiktok,
     ];
 
     /// Characters the platform's composer accepts (default tiers; X Premium
@@ -92,6 +100,9 @@ impl Platform {
             Platform::Threads => 500,
             Platform::Facebook => 63_206,
             Platform::Linkedin => 3_000,
+            // Caption lengths.
+            Platform::Instagram => 2_200,
+            Platform::Tiktok => 4_000,
         }
     }
 
@@ -107,6 +118,7 @@ impl Platform {
                 gif_bytes: 15 * MB,
                 video_bytes: 512 * MB,
                 mixed: false,
+                required: false,
             },
             // Up to 20 photos and videos in one carousel.
             Platform::Threads => MediaLimits {
@@ -115,6 +127,7 @@ impl Platform {
                 gif_bytes: 8 * MB,
                 video_bytes: 1024 * MB,
                 mixed: true,
+                required: false,
             },
             // Multi-image posts take up to 20 photos; a video is posted alone.
             // Animated GIF uploads are not offered by LinkedIn's composer.
@@ -124,6 +137,7 @@ impl Platform {
                 gif_bytes: 0,
                 video_bytes: 5 * 1024 * MB,
                 mixed: false,
+                required: false,
             },
             // Photos and videos may share a post. Animated GIFs are only
             // offered through the GIF picker, not as uploads.
@@ -133,16 +147,57 @@ impl Platform {
                 gif_bytes: 0,
                 video_bytes: 1024 * MB,
                 mixed: true,
+                required: false,
+            },
+            // A feed post is a carousel of up to 20 photos and videos; there
+            // is no GIF upload and no text-only post.
+            Platform::Instagram => MediaLimits {
+                max_items: 20,
+                image_bytes: 8 * MB,
+                gif_bytes: 0,
+                video_bytes: 1024 * MB,
+                mixed: true,
+                required: true,
+            },
+            // The web uploader (TikTok Studio) takes one video per post.
+            // Photo carousels exist in the app; raise `image_bytes` here once
+            // the web uploader's photo mode is verified with the poster.
+            Platform::Tiktok => MediaLimits {
+                max_items: 1,
+                image_bytes: 0,
+                gif_bytes: 0,
+                video_bytes: 4 * 1024 * MB,
+                mixed: false,
+                required: true,
             },
         }
     }
 
     /// Whether `injections/poster.js` has a recipe for the platform's own
-    /// composer. Every platform does today; the flag stays so a new column
-    /// platform can ship before its poster recipe (see `poster_url`).
+    /// composer. Every platform has one today; the flag stays so a new
+    /// column platform can ship before its recipe (see `poster_url`).
+    /// Media-first sites (Instagram, TikTok) are targets too, but only for a
+    /// post that carries media (`MediaLimits::required`).
     pub fn supports_crosspost(self) -> bool {
         match self {
-            Platform::X | Platform::Threads | Platform::Facebook | Platform::Linkedin => true,
+            Platform::X
+            | Platform::Threads
+            | Platform::Facebook
+            | Platform::Linkedin
+            | Platform::Instagram
+            | Platform::Tiktok => true,
+        }
+    }
+
+    /// User agent the *poster* webview uses for the platform, when it must
+    /// differ from the column's. Instagram's and TikTok's upload wizards only
+    /// exist on their desktop sites (the mobile web pages hand off to the
+    /// app), so their posters run as desktop Safari whatever the column is.
+    /// The cookie jar is per profile, not per UA, so the login carries over.
+    pub fn poster_user_agent(self) -> Option<UserAgentKind> {
+        match self {
+            Platform::Instagram | Platform::Tiktok => Some(UserAgentKind::Desktop),
+            _ => None,
         }
     }
 
@@ -158,6 +213,7 @@ impl Platform {
                 passthrough_hosts: &["t.co", "twimg.com", "accounts.google.com"],
                 passthrough_prefixes: &[],
                 accent: "#e7e9ea",
+                user_agent: UserAgentKind::Mobile,
                 css: include_str!("../injections/x.css"),
                 js: include_str!("../injections/x.js"),
             },
@@ -171,6 +227,7 @@ impl Platform {
                 passthrough_hosts: &["instagram.com", "facebook.com", "accountscenter.instagram.com"],
                 passthrough_prefixes: RECAPTCHA_FRAMES,
                 accent: "#f3f5f7",
+                user_agent: UserAgentKind::Mobile,
                 css: include_str!("../injections/threads.css"),
                 js: include_str!("../injections/threads.js"),
             },
@@ -189,6 +246,7 @@ impl Platform {
                 passthrough_hosts: &["fbcdn.net", "fbsbx.com", "fb.me", "meta.com"],
                 passthrough_prefixes: RECAPTCHA_FRAMES,
                 accent: "#0866ff",
+                user_agent: UserAgentKind::Mobile,
                 css: include_str!("../injections/facebook.css"),
                 js: include_str!("../injections/facebook.js"),
             },
@@ -210,8 +268,64 @@ impl Platform {
                 ],
                 passthrough_prefixes: &[],
                 accent: "#0a66c2",
+                user_agent: UserAgentKind::Mobile,
                 css: include_str!("../injections/linkedin.css"),
                 js: include_str!("../injections/linkedin.js"),
+            },
+            Platform::Instagram => PlatformSpec {
+                id: self,
+                name: "Instagram",
+                // With the (default) iPhone UA, www.instagram.com serves the
+                // mobile web app: top bar, bottom tabs, stories tray, feed.
+                default_url: "https://www.instagram.com/",
+                hosts: &["instagram.com"],
+                // facebook.com / meta.com: "Log in with Facebook", Accounts
+                // Center and Meta's security checkpoints. cdninstagram.com /
+                // fbcdn.net: media CDNs. fbsbx.com: Meta's sandboxed-content
+                // domain, embedded in iframes like on Facebook — if it were
+                // blocked, page loads would bounce a frame to the browser.
+                passthrough_hosts: &[
+                    "facebook.com",
+                    "meta.com",
+                    "cdninstagram.com",
+                    "fbcdn.net",
+                    "fbsbx.com",
+                    "instagr.am",
+                ],
+                passthrough_prefixes: RECAPTCHA_FRAMES,
+                accent: "#e1306c",
+                user_agent: UserAgentKind::Mobile,
+                css: include_str!("../injections/instagram.css"),
+                js: include_str!("../injections/instagram.js"),
+            },
+            Platform::Tiktok => PlatformSpec {
+                id: self,
+                name: "TikTok",
+                // The mobile web site is an app wall (limited feed, "Open
+                // app" on every scroll); the desktop site collapses to a
+                // single vertical video at column width, so columns default
+                // to the desktop UA and the For You feed.
+                default_url: "https://www.tiktok.com/foryou",
+                hosts: &["tiktok.com"],
+                // Media and static CDNs plus login iframes. TikTok's captcha
+                // and the Studio uploader live on tiktok.com itself.
+                passthrough_hosts: &[
+                    "tiktokcdn.com",
+                    "tiktokcdn-us.com",
+                    "tiktokcdn-eu.com",
+                    "tiktokv.com",
+                    "tiktokw.us",
+                    "ttwstatic.com",
+                    "byteoversea.com",
+                    "ibyteimg.com",
+                    "musical.ly",
+                    "accounts.google.com",
+                ],
+                passthrough_prefixes: RECAPTCHA_FRAMES,
+                accent: "#fe2c55",
+                user_agent: UserAgentKind::Desktop,
+                css: include_str!("../injections/tiktok.css"),
+                js: include_str!("../injections/tiktok.js"),
             },
         }
     }
@@ -232,6 +346,10 @@ pub struct MediaLimits {
     pub video_bytes: u64,
     /// `false` → a GIF or video must be the post's only attachment.
     pub mixed: bool,
+    /// `true` → a post must carry media; the site has no text-only posts
+    /// (Instagram, TikTok). The Compose dialog offers such targets only once
+    /// something is attached, and `media::check` refuses them otherwise.
+    pub required: bool,
 }
 
 /// Serializable view of a platform for the shell's "Add column" dialog.
@@ -247,6 +365,8 @@ pub struct PlatformInfo {
     /// `false` → the Compose dialog never offers this platform as a target.
     pub crosspost: bool,
     pub media: MediaLimits,
+    /// What the "Add column" dialog preselects.
+    pub default_user_agent: UserAgentKind,
 }
 
 impl From<PlatformSpec> for PlatformInfo {
@@ -260,6 +380,7 @@ impl From<PlatformSpec> for PlatformInfo {
             char_limit: s.id.char_limit(),
             crosspost: s.id.supports_crosspost(),
             media: s.id.media_limits(),
+            default_user_agent: s.user_agent,
         }
     }
 }
@@ -333,6 +454,9 @@ pub fn validate_home_url(platform: Platform, raw: Option<&str>) -> Result<Url, S
 /// get the text pre-filled through the URL; Facebook has none for text
 /// posts (`sharer.php` only takes a link), so its poster opens the home
 /// feed and `poster.js` opens the composer and types the text itself.
+/// Instagram and TikTok are media-first: their posters open the desktop
+/// site's upload entry point, hand the files to it, step through the wizard
+/// and type the caption last.
 pub fn poster_url(platform: Platform, text: &str) -> Result<Url, String> {
     let (base, prefill) = match platform {
         Platform::X => ("https://x.com/intent/post", true),
@@ -340,6 +464,10 @@ pub fn poster_url(platform: Platform, text: &str) -> Result<Url, String> {
         // `shareActive=true` opens the feed's share box; `text` pre-fills it.
         Platform::Linkedin => ("https://www.linkedin.com/feed/?shareActive=true", true),
         Platform::Facebook => ("https://www.facebook.com/", false),
+        // The home page's "Create" entry opens the "Create new post" dialog.
+        Platform::Instagram => ("https://www.instagram.com/", false),
+        // Redirects to TikTok Studio's uploader on the same host.
+        Platform::Tiktok => ("https://www.tiktok.com/upload", false),
     };
     let mut url = Url::parse(base).map_err(|e| e.to_string())?;
     if prefill {
@@ -373,6 +501,34 @@ mod tests {
         assert!(!allows(Platform::Facebook, "https://www.google.com/search?q=sweetdeck"));
         assert!(!allows(Platform::X, "https://www.google.com/recaptcha/api2/anchor"));
         assert!(allows(Platform::Facebook, "https://m.facebook.com/checkpoint/"));
+    }
+
+    #[test]
+    fn media_first_sites_post_from_the_desktop_site() {
+        for p in [Platform::Instagram, Platform::Tiktok] {
+            assert!(p.supports_crosspost());
+            assert!(p.media_limits().required);
+            assert_eq!(p.poster_user_agent(), Some(UserAgentKind::Desktop));
+        }
+        assert_eq!(poster_url(Platform::Instagram, "hi").unwrap().as_str(), "https://www.instagram.com/");
+        assert_eq!(poster_url(Platform::Tiktok, "hi").unwrap().as_str(), "https://www.tiktok.com/upload");
+        assert!(Platform::X.poster_user_agent().is_none());
+        assert!(!Platform::X.media_limits().required);
+        assert_eq!(Platform::Tiktok.spec().user_agent, UserAgentKind::Desktop);
+        assert!(allows(Platform::Tiktok, "https://www.tiktok.com/tiktokstudio/upload"));
+        assert!(allows(Platform::Tiktok, "https://v16-webapp.tiktokcdn-us.com/x.mp4"));
+        assert!(!allows(Platform::Tiktok, "https://www.instagram.com/"));
+    }
+
+    #[test]
+    fn instagram_keeps_meta_logins_inside() {
+        assert!(allows(Platform::Instagram, "https://www.instagram.com/explore/"));
+        assert!(allows(Platform::Instagram, "https://accountscenter.instagram.com/"));
+        assert!(allows(Platform::Instagram, "https://www.facebook.com/login.php?next=instagram"));
+        assert!(allows(Platform::Instagram, "https://www.google.com/recaptcha/api2/anchor?k=abc"));
+        assert!(!allows(Platform::Instagram, "https://www.threads.com/"));
+        assert!(!allows(Platform::Instagram, "https://example.com/"));
+        assert!(validate_home_url(Platform::Instagram, Some("https://www.threads.com/")).is_err());
     }
 
     #[test]
