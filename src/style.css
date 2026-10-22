@@ -37,7 +37,7 @@ html, body {
 
 body {
   display: grid;
-  grid-template-rows: auto auto 1fr; /* top bar, deck scrollbar, deck */
+  grid-template-rows: auto auto 1fr; /* top bar, deck nav (tabs + scrollbar), deck */
 }
 
 /* ---------------------------------------------------------------- top bar */
@@ -108,16 +108,93 @@ body {
 }
 .btn:disabled { opacity: 0.5; cursor: default; }
 
-/* --------------------------------------------------------- deck scrollbar */
+/* ---------------------------------------------------------------- deck nav */
 
-/* A minimap of the column strip: one tinted segment per column, and a thumb
-   (an accent frame) over the part that is on screen. Deliberately loud — the
-   point is that it cannot be missed. Geometry is set by src/scrollbar.ts. */
-.deckbar {
-  height: 28px;
-  padding: 4px 12px;
+/* Two rows under the top bar: the column tabs and, beneath them, a plain
+   scrollbar for the deck. Both are driven by src/decknav.ts. */
+.decknav {
   background: var(--bg-elev);
   border-bottom: 1px solid var(--border);
+}
+
+/* Column tabs: one per column, in deck order. They share the row and shrink
+   (with an ellipsis) rather than overflow, so every column stays reachable. */
+.tabs {
+  position: relative; /* offsetParent for the drag maths */
+  display: flex;
+  gap: 4px;
+  padding: 6px 12px 0;
+  overflow: hidden;
+}
+.tabs[hidden] { display: none; }
+
+.tab {
+  flex: 1 1 0;
+  min-width: 44px;
+  max-width: 200px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--accent) 45%, var(--text-muted));
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+  cursor: pointer;
+  touch-action: none;
+  overflow: hidden;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.tab:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 28%, var(--bg-elev-2));
+}
+.tab:focus-visible { outline: none; border-color: var(--accent); }
+/* The columns currently on screen. */
+.tab.is-visible {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg-elev-2));
+}
+.tab__badge {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  color: #fff;
+  background: var(--accent);
+}
+.tab__title {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Dragging a tab: it follows the pointer, the others slide aside (FLIP). */
+.tabs.is-reordering .tab { transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.tabs.is-reordering,
+.tabs.is-reordering .tab { cursor: grabbing; }
+.tab.no-transition { transition: none !important; }
+.tab.is-dragging {
+  position: relative;
+  z-index: 1;
+  transition: none;
+  color: var(--text);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 35%, var(--bg-elev-2));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+/* The scrollbar: a track with a thumb sized to the visible fraction of the
+   deck. Geometry is set by src/decknav.ts. */
+.deckbar {
+  height: 18px;
+  padding: 4px 12px 6px;
   outline: none;
 }
 .deckbar:focus-visible .deckbar__track { box-shadow: 0 0 0 1px var(--accent); }
@@ -125,34 +202,9 @@ body {
 .deckbar__track {
   position: relative;
   height: 100%;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--bg);
   overflow: hidden;
-}
-
-.deckbar__segments { position: absolute; inset: 0; }
-.deckbar__segment {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 6px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: color-mix(in srgb, var(--accent) 55%, var(--text));
-  background: color-mix(in srgb, var(--accent) 18%, var(--bg-elev-2));
-  cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
-}
-.deckbar__segment:hover {
-  color: var(--text);
-  background: color-mix(in srgb, var(--accent) 38%, var(--bg-elev-2));
 }
 
 .deckbar__thumb {
@@ -160,24 +212,21 @@ body {
   top: 0;
   left: 0;
   height: 100%;
-  border-radius: 8px;
-  border: 2px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 70%, var(--bg-elev-2));
   cursor: grab;
   will-change: transform;
 }
-.deckbar__thumb:hover { background: color-mix(in srgb, var(--accent) 32%, transparent); }
-.deckbar.is-scrubbing .deckbar__thumb,
-.deckbar.is-scrubbing .deckbar__thumb:hover {
-  background: color-mix(in srgb, var(--accent) 45%, transparent);
+.deckbar__thumb:hover { background: var(--accent); }
+body.is-scrubbing .deckbar__thumb,
+body.is-scrubbing .deckbar__thumb:hover {
+  background: color-mix(in srgb, var(--accent) 80%, #fff);
   cursor: grabbing;
 }
-body:has(.deckbar.is-scrubbing) { cursor: grabbing; }
-/* Everything fits: the frame spans the whole map and there is nothing to drag. */
+body.is-scrubbing { cursor: grabbing; }
+/* Everything fits: the thumb spans the whole track and there is nothing to drag. */
 .deckbar:not(.is-overflowing) .deckbar__thumb {
-  opacity: 0.35;
-  box-shadow: none;
+  opacity: 0.25;
   cursor: default;
   pointer-events: none;
 }
@@ -204,7 +253,7 @@ body:has(.deckbar.is-scrubbing) { cursor: grabbing; }
 /* The deck's own scrollbar is hidden: macOS draws it as an overlay that only
    appears while scrolling (which wheel gestures over the native webviews
    never trigger), and it sits at the bottom edge where nobody looks. The
-   `.deckbar` under the top bar is the one visible scroll control. Hiding the
+   `.decknav` under the top bar is the one visible scroll control. Hiding the
    WebKit scrollbar parts is what makes the track take no layout space; the
    element stays a scroll container (`overflow-x: scroll`) for scrollLeft /
    scrollBy / scrollIntoView. */
@@ -284,7 +333,8 @@ body.is-reordering * { cursor: grabbing !important; }
 /* No snapping while a column is being moved: WebKit re-snaps to follow the
    snapped column when it changes place in the DOM, which scrolled the deck a
    whole column mid-drag. */
-body.is-reordering .deck { scroll-snap-type: none; }
+body.is-reordering .deck,
+body.is-scrubbing .deck { scroll-snap-type: none; }
 
 /* Columns slide aside as the pointer crosses them. */
 body.is-reordering .column {

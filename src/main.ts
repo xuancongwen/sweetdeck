@@ -5,6 +5,7 @@
  *   1. ask Rust for the persisted deck + platform catalogue,
  *   2. render column chrome,
  *   3. start the layout engine so native webviews snap onto their slots,
+ *      and the tab strip + scrollbar that navigate the deck,
  *   4. subscribe to page-load events for progress + URL display.
  */
 import { api, type AdblockStatus } from "./api";
@@ -12,7 +13,7 @@ import { AddColumnDialog } from "./dialog";
 import { ColumnManager } from "./columns";
 import { ComposeDialog, PostsDialog } from "./compose";
 import { LayoutEngine } from "./layout";
-import { DeckScrollbar } from "./scrollbar";
+import { DeckNav } from "./decknav";
 
 async function boot(): Promise<void> {
   const deckEl = document.getElementById("deck") as HTMLElement;
@@ -85,7 +86,7 @@ async function boot(): Promise<void> {
 
   const columnStep = () => Number(widthInput.value) + 8;
   const scrollBy = (dir: -1 | 1) => deckEl.scrollBy({ left: dir * columnStep(), behavior: "smooth" });
-  new DeckScrollbar(deckEl, document.getElementById("deckbar")!, columnStep);
+  new DeckNav(deckEl, document.getElementById("decknav")!, columnStep, (order) => columns.reorder(order));
 
   // Wheel events over native webviews never reach the shell, but a vertical
   // wheel over the column headers / top bar translates to horizontal scrolling.

@@ -7,13 +7,17 @@
  * same units but relative to the window's content view, and on macOS the
  * shell document sits below the title bar inside a full-size content view, so
  * the viewport size goes along and Rust adds the inset. Updates are coalesced
- * to one IPC call per animation frame.
+ * to one IPC call per animation frame, and only columns whose bounds changed
+ * since the last call are sent: while the deck scrolls, the columns parked
+ * off screen stay hidden without a round-trip each frame.
  */
 import { api, type ColumnBounds, type ShellViewport } from "./api";
 
 export class LayoutEngine {
   private pending = false;
-  private lastKey = "";
+  /** Last bounds sent per column id, serialised; emptied by `invalidate()`. */
+  private sent = new Map<string, string>();
+  private lastViewport = "";
 
   constructor(private readonly deckEl: HTMLElement) {
     const ro = new ResizeObserver(() => this.schedule());
@@ -63,17 +67,30 @@ export class LayoutEngine {
     }
 
     const viewport: ShellViewport = { height: window.innerHeight };
+    const viewportKey = JSON.stringify(viewport);
+    const viewportChanged = viewportKey !== this.lastViewport;
+    this.lastViewport = viewportKey;
 
+    // Only what moved (everything, when the inset may have changed). Columns
+    // that disappeared need no message: Rust drops their webviews itself.
+    const changed = bounds.filter((b) => {
+      const key = JSON.stringify(b);
+      if (!viewportChanged && this.sent.get(b.id) === key) return false;
+      this.sent.set(b.id, key);
+      return true;
+    });
+    for (const id of this.sent.keys()) {
+      if (!bounds.some((b) => b.id === id)) this.sent.delete(id);
+    }
     // Skip the IPC round-trip when nothing moved (common during idle frames).
-    const key = JSON.stringify([viewport, bounds]);
-    if (key === this.lastKey) return;
-    this.lastKey = key;
+    if (changed.length === 0) return;
 
-    void api.setColumnBounds(bounds, viewport).catch((err) => console.error("[layout]", err));
+    void api.setColumnBounds(changed, viewport).catch((err) => console.error("[layout]", err));
   }
 
   /** Invalidate the cache so the next flush always reaches Rust (e.g. after show/hide). */
   invalidate(): void {
-    this.lastKey = "";
+    this.sent.clear();
+    this.lastViewport = "";
   }
 }
