@@ -108,6 +108,11 @@ export class ColumnManager {
     this.sectionFor(col.id)?.scrollIntoView({ behavior: "smooth", inline: "end", block: "nearest" });
   }
 
+  /** Reload every column's webview (e.g. after the column width settles). */
+  async reloadAll(): Promise<void> {
+    await Promise.allSettled(this.columns.map((c) => api.columnAction(c.id, { type: "reload" })));
+  }
+
   private async handleAction(id: string, action: string): Promise<void> {
     const idx = this.columns.findIndex((c) => c.id === id);
     if (idx < 0) return;
