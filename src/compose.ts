@@ -8,7 +8,12 @@
  */
 import {
   api,
+  MAX_MEDIA_BYTES,
+  MEDIA_MIME_TYPES,
   type ColumnConfig,
+  type MediaAttachment,
+  type MediaKind,
+  type MediaLimits,
   type PlatformInfo,
   type PostTarget,
   type PostUpdate,
@@ -55,6 +60,45 @@ async function withColumnsHidden<T>(dialog: HTMLDialogElement, run: () => T): Pr
   return run();
 }
 
+// -------------------------------------------------------------------- media
+
+/** A staged attachment plus the object URL used for its thumbnail. */
+interface Attached {
+  media: MediaAttachment;
+  preview: string | null;
+}
+
+/**
+ * Why `media` will not go through `limits`, or null if it will. Mirrors
+ * `media::check` in Rust, which is what actually decides; this only drives
+ * the live hint so the problem shows before Post is pressed.
+ */
+export function mediaProblem(name: string, limits: MediaLimits, media: readonly MediaAttachment[]): string | null {
+  if (media.length === 0) return null;
+  if (limits.maxItems === 0) return `${name} posts cannot carry media`;
+  if (media.length > limits.maxItems) return `${name} allows ${limits.maxItems} attachments`;
+  for (const m of media) {
+    const cap = m.kind === "image" ? limits.imageBytes : m.kind === "gif" ? limits.gifBytes : limits.videoBytes;
+    if (cap === 0) return `${name} does not accept ${kindLabel(m.kind)} uploads`;
+    if (m.size > cap) return `${name} allows ${kindLabel(m.kind)}s up to ${fmtBytes(cap)}`;
+  }
+  if (!limits.mixed && media.length > 1 && media.some((m) => m.kind !== "image")) {
+    return `on ${name} a GIF or video has to be the only attachment`;
+  }
+  return null;
+}
+
+function kindLabel(kind: MediaKind): string {
+  return kind === "gif" ? "GIF" : kind;
+}
+
+export function fmtBytes(n: number): string {
+  const MB = 1024 * 1024;
+  if (n >= 1024 * MB) return `${(n / (1024 * MB)).toFixed(1)} GB`;
+  if (n >= MB) return `${Math.round(n / MB)} MB`;
+  return `${Math.ceil(n / 1024)} KB`;
+}
+
 // ------------------------------------------------------------------ compose
 
 export class ComposeDialog {
@@ -64,8 +108,16 @@ export class ComposeDialog {
   private readonly counter = document.getElementById("compose-counter") as HTMLElement;
   private readonly targetsEl = document.getElementById("compose-targets") as HTMLElement;
   private readonly when = document.getElementById("compose-when") as HTMLInputElement;
+  private readonly attachmentsEl = document.getElementById("compose-attachments") as HTMLElement;
+  private readonly mediaList = document.getElementById("compose-media") as HTMLElement;
+  private readonly mediaHint = document.getElementById("compose-media-hint") as HTMLElement;
+  private readonly fileInput = document.getElementById("compose-file") as HTMLInputElement;
+  private readonly attachBtn = document.getElementById("compose-attach") as HTMLButtonElement;
   private readonly platforms: Map<string, PlatformInfo>;
   private options: TargetOption[] = [];
+  private media: Attached[] = [];
+  /** Files being copied in right now; Post waits for them. */
+  private staging = 0;
 
   constructor(
     platforms: PlatformInfo[],
@@ -83,6 +135,39 @@ export class ComposeDialog {
     this.text.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") void this.submit(false);
     });
+
+    // ---- attachments ------------------------------------------------------
+    this.fileInput.accept = MEDIA_MIME_TYPES.join(",");
+    this.attachBtn.addEventListener("click", () => this.fileInput.click());
+    this.fileInput.addEventListener("change", () => {
+      const files = [...(this.fileInput.files ?? [])];
+      this.fileInput.value = "";
+      void this.addFiles(files);
+    });
+    this.mediaList.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-remove]");
+      if (btn) void this.remove(btn.dataset.remove!);
+    });
+    // Tauri's native drag-drop handler delivers drops as paths and swallows the
+    // HTML5 drop; the HTML5 handlers below cover a build where it is off.
+    void api.onDrop(({ paths }) => {
+      if (this.dialog.open) void this.addPaths(paths);
+    });
+    for (const type of ["dragenter", "dragover"] as const) {
+      this.dialog.addEventListener(type, (e) => {
+        e.preventDefault();
+        this.attachmentsEl.classList.add("is-dropping");
+      });
+    }
+    this.dialog.addEventListener("dragleave", () => this.attachmentsEl.classList.remove("is-dropping"));
+    this.dialog.addEventListener("drop", (e) => {
+      e.preventDefault();
+      this.attachmentsEl.classList.remove("is-dropping");
+      void this.addFiles([...(e.dataTransfer?.files ?? [])]);
+    });
+    // Closing the dialog any way (Cancel, Esc, a successful post) tidies up:
+    // after a post the list is already empty, so nothing in use is touched.
+    this.dialog.addEventListener("close", () => void this.clearMedia(true));
   }
 
   async open(): Promise<void> {
@@ -90,6 +175,7 @@ export class ComposeDialog {
     this.renderTargets();
     this.when.value = "";
     this.when.min = toLocalInput(Date.now() + 60_000);
+    this.renderMedia();
     this.updateCounter();
     await withColumnsHidden(this.dialog, () => this.dialog.showModal());
     this.text.focus();
@@ -126,26 +212,182 @@ export class ComposeDialog {
     );
   }
 
+  private attachments(): MediaAttachment[] {
+    return this.media.map((a) => a.media);
+  }
+
+  /** Per selected target: why the post would be refused, if it would. */
+  private problems(): Map<string, string> {
+    const len = [...this.text.value.trim()].length;
+    const media = this.attachments();
+    const out = new Map<string, string>();
+    for (const o of this.options) {
+      const info = this.platforms.get(o.target.platform);
+      const why = len > o.limit ? "too long" : info ? mediaProblem(o.name, info.media, media) : null;
+      if (why) out.set(o.key, why);
+    }
+    return out;
+  }
+
   private updateCounter(): void {
     const len = [...this.text.value.trim()].length;
     const chosen = this.selected();
-    const over = chosen.filter((o) => len > o.limit);
+    const problems = this.problems();
     for (const label of this.targetsEl.querySelectorAll<HTMLElement>(".target")) {
-      const opt = this.options.find((o) => o.key === label.dataset.key);
-      label.classList.toggle("is-over", !!opt && len > opt.limit);
+      label.classList.toggle("is-over", problems.has(label.dataset.key!));
+      label.title = problems.get(label.dataset.key!) ?? "";
     }
+    const over = chosen.filter((o) => len > o.limit);
     const tightest = chosen.length ? Math.min(...chosen.map((o) => o.limit)) : null;
     this.counter.textContent =
       tightest === null ? `${len} characters` : `${len} / ${tightest}${over.length ? ` — too long for ${over.map((o) => o.name).join(", ")}` : ""}`;
     this.counter.classList.toggle("counter--over", over.length > 0);
+
+    const mediaIssues = chosen
+      .filter((o) => problems.has(o.key) && !(len > o.limit))
+      .map((o) => problems.get(o.key)!);
+    const n = this.media.length;
+    this.mediaHint.textContent = mediaIssues.length
+      ? mediaIssues[0]
+      : n === 0
+        ? "Images, GIFs or video — or drop files here."
+        : `${n} attachment${n === 1 ? "" : "s"} · ${fmtBytes(this.media.reduce((s, a) => s + a.media.size, 0))}`;
+    this.mediaHint.classList.toggle("attachments__hint--over", mediaIssues.length > 0);
   }
+
+  // ---- attachments --------------------------------------------------------
+
+  private async addFiles(files: File[]): Promise<void> {
+    const errors: string[] = [];
+    this.staging += files.length;
+    this.attachBtn.disabled = true;
+    try {
+      for (const file of files) {
+        if (!MEDIA_MIME_TYPES.includes(file.type)) {
+          errors.push(`${file.name}: use JPEG, PNG, WebP, GIF, MP4 or MOV`);
+          continue;
+        }
+        if (file.size > MAX_MEDIA_BYTES) {
+          errors.push(`${file.name}: files can be up to ${fmtBytes(MAX_MEDIA_BYTES)}`);
+          continue;
+        }
+        try {
+          const media = await api.stageMedia(file);
+          this.media.push({ media, preview: URL.createObjectURL(file) });
+          this.renderMedia();
+        } catch (err) {
+          errors.push(`${file.name}: ${String(err)}`);
+        }
+      }
+    } finally {
+      this.staging -= files.length;
+      this.attachBtn.disabled = false;
+      this.renderMedia();
+      this.updateCounter();
+    }
+    if (errors.length) alert(`Could not attach:\n${errors.join("\n")}`);
+  }
+
+  private async addPaths(paths: string[]): Promise<void> {
+    if (paths.length === 0) return;
+    this.staging += paths.length;
+    this.attachBtn.disabled = true;
+    const errors: string[] = [];
+    try {
+      for (const r of await api.stageMediaPaths(paths)) {
+        if ("Ok" in r) this.media.push({ media: r.Ok, preview: null });
+        else errors.push(r.Err);
+      }
+    } catch (err) {
+      errors.push(String(err));
+    } finally {
+      this.staging -= paths.length;
+      this.attachBtn.disabled = false;
+      this.renderMedia();
+      this.updateCounter();
+    }
+    if (errors.length) alert(`Could not attach:\n${errors.join("\n")}`);
+  }
+
+  private async remove(id: string): Promise<void> {
+    const idx = this.media.findIndex((a) => a.media.id === id);
+    if (idx < 0) return;
+    const [gone] = this.media.splice(idx, 1);
+    if (gone.preview) URL.revokeObjectURL(gone.preview);
+    this.renderMedia();
+    this.updateCounter();
+    await api.discardMedia([gone.media]).catch((err) => console.warn("discarding media failed", err));
+  }
+
+  /** Forgets every attachment; `discard` also deletes the staged copies. */
+  private async clearMedia(discard: boolean): Promise<void> {
+    const gone = this.media;
+    this.media = [];
+    for (const a of gone) if (a.preview) URL.revokeObjectURL(a.preview);
+    this.renderMedia();
+    if (discard && gone.length) {
+      await api.discardMedia(gone.map((a) => a.media)).catch((err) => console.warn("discarding media failed", err));
+    }
+  }
+
+  private renderMedia(): void {
+    this.mediaList.replaceChildren(
+      ...this.media.map(({ media, preview }) => {
+        const li = document.createElement("li");
+        li.className = "attachment";
+        li.title = `${media.name} · ${fmtBytes(media.size)}`;
+        let thumb: HTMLElement;
+        if (preview && media.kind === "video") {
+          const v = document.createElement("video");
+          v.className = "attachment__thumb";
+          v.src = preview;
+          v.muted = true;
+          v.preload = "metadata";
+          thumb = v;
+        } else if (preview) {
+          const img = document.createElement("img");
+          img.className = "attachment__thumb";
+          img.src = preview;
+          img.alt = "";
+          thumb = img;
+        } else {
+          thumb = document.createElement("div");
+          thumb.className = "attachment__thumb attachment__thumb--empty";
+          thumb.textContent = media.kind === "video" ? "🎬" : "🖼";
+        }
+        const kind = document.createElement("span");
+        kind.className = "attachment__kind";
+        kind.textContent = kindLabel(media.kind);
+        const name = document.createElement("span");
+        name.className = "attachment__name";
+        name.textContent = media.name;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "btn btn--icon attachment__remove";
+        remove.dataset.remove = media.id;
+        remove.title = "Remove";
+        remove.textContent = "✕";
+        li.append(thumb, kind, name, remove);
+        return li;
+      }),
+    );
+    this.attachmentsEl.classList.toggle("is-busy", this.staging > 0);
+  }
+
+  // ---- submit -------------------------------------------------------------
 
   private async submit(schedule: boolean): Promise<void> {
     const text = this.text.value.trim();
     const targets = this.selected();
-    if (!text) return void this.text.focus();
+    const media = this.attachments();
+    if (this.staging > 0) return void alert("Still copying an attachment — one moment.");
+    if (!text && media.length === 0) return void this.text.focus();
     if (targets.length === 0) return void alert("Pick at least one target.");
-    if (targets.some((o) => [...text].length > o.limit)) return void alert("The text is too long for one of the selected targets.");
+    const problems = this.problems();
+    const blocked = targets.filter((o) => problems.has(o.key));
+    if (blocked.length) {
+      return void alert(blocked.map((o) => `${o.name}: ${problems.get(o.key)}`).join("\n"));
+    }
 
     let scheduledAt: number | null = null;
     if (schedule) {
@@ -157,8 +399,12 @@ export class ComposeDialog {
     const buttons = this.form.querySelectorAll<HTMLButtonElement>("button");
     buttons.forEach((b) => (b.disabled = true));
     try {
-      await api.createPost({ text, targets: targets.map((o) => o.target), scheduledAt });
+      await api.createPost({ text, targets: targets.map((o) => o.target), scheduledAt, media });
       this.text.value = "";
+      // The post owns the files now; just forget them (the close handler
+      // would otherwise offer them for discarding — Rust keeps in-use files
+      // anyway, this merely saves the round trip).
+      await this.clearMedia(false);
       this.dialog.close();
     } catch (err) {
       alert(`Could not queue the post:\n${String(err)}`);
@@ -243,6 +489,14 @@ export class PostsDialog {
     time.textContent = (p.status === "pending" ? "scheduled for " : "") + when.toLocaleString();
 
     el.querySelector<HTMLElement>('[data-role="text"]')!.textContent = p.text;
+
+    el.querySelector<HTMLElement>('[data-role="media"]')!.replaceChildren(
+      ...(p.media ?? []).map((m) => {
+        const li = document.createElement("li");
+        li.textContent = `📎 ${m.name} · ${kindLabel(m.kind)} · ${fmtBytes(m.size)}`;
+        return li;
+      }),
+    );
 
     const targets = el.querySelector<HTMLElement>('[data-role="targets"]')!;
     targets.replaceChildren(

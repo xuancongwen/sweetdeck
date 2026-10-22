@@ -4,14 +4,29 @@
  * Loaded (instead of the column cleaners) into a hidden "poster" webview
  * that was navigated to the platform's poster URL — the share-intent URL
  * with the text pre-filled where the site has one, its home feed otherwise.
- * `SD_CONFIG = { mode: "poster", platform, text }`.
+ * `SD_CONFIG = { mode: "poster", platform, text, media }`.
  *
  * State machine, polled by Rust through `window.__sdPoster.status`:
- *   waiting  → composer not found yet (or still loading / being filled)
+ *   waiting  → composer not found yet (or still loading / being filled),
+ *              or media still on its way in
  *   posting  → composer had the text; Post clicked; waiting for it to go
  *              away or for an error toast
  *   posted   → success
  *   error    → `message` says why (not logged in, text missing, timeout…)
+ *
+ * Extra status fields Rust reads:
+ *   composer → true once the composer is open with the text in it; Rust
+ *              then streams the attachments in (see below)
+ *   boot     → id of this page load; media pushed into an earlier load is
+ *              gone, so Rust pushes again when it changes
+ *
+ * Media: the poster URL carries no files, so Rust streams each attachment as
+ * base64 chunks via `__sdPoster.receive(i, chunk)` and `__sdPoster.finish(i)`
+ * (plain `Webview::eval`; the page has no IPC and the sites' CSP would block a
+ * custom scheme). The chunks become a `File`, the files go into the composer's
+ * own hidden <input type="file"> through a DataTransfer (a synthetic drop on
+ * the editor is the fallback), and Post is pressed only once the composer
+ * shows every preview. Nothing is posted with attachments missing.
  *
  * One adapter per site, in SITES. Required hooks:
  *   loggedOut()  the page is a login wall
@@ -24,6 +39,10 @@
  *                called every few seconds while composer() is null
  *   fill(el, t)  put the text into the editor; retried a few times until
  *                composer() contains it
+ * Optional hooks for media (generic defaults are used when absent):
+ *   fileInput(c) the composer's <input type="file">, or null to drop instead
+ *   attached(c)  how many attachment previews the composer shows
+ *   afterAttach(c) dismiss an editor step the site opens after picking files
  * Prefer the intent URL whenever a site offers one: the site then places
  * the text through its own state management, which is far more robust than
  * driving a Draft.js / Lexical / TipTap editor. Only adapters without that
@@ -31,8 +50,35 @@
  * ========================================================================== */
 (() => {
   const CFG = SD_CONFIG;
-  const status = { state: "waiting", message: "", since: Date.now() };
-  window.__sdPoster = { status, config: { platform: CFG.platform } };
+  const MEDIA = Array.isArray(CFG.media) ? CFG.media : [];
+  const status = {
+    state: "waiting",
+    message: "",
+    since: Date.now(),
+    composer: false,
+    boot: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+    mediaReceived: 0,
+    mediaAttached: false,
+  };
+
+  /* ---- media intake ------------------------------------------------------ */
+  const parts = MEDIA.map(() => []);
+  const files = [];
+  const receive = (index, b64) => {
+    if (!parts[index]) return;
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    parts[index].push(bytes);
+  };
+  const finish = (index) => {
+    const m = MEDIA[index];
+    if (!m || !parts[index]) return;
+    files[index] = new File(parts[index], m.name, { type: m.type });
+    parts[index] = [];
+    status.mediaReceived = files.filter(Boolean).length;
+  };
+  window.__sdPoster = { status, receive, finish, config: { platform: CFG.platform, media: MEDIA.length } };
 
   const set = (state, message) => {
     status.state = state;
@@ -94,6 +140,44 @@
     }
   };
 
+  /* ---- media helpers ----------------------------------------------------- */
+  // The part of the page the composer lives in; previews and the file input
+  // are looked for there first so an avatar or a feed image is not mistaken
+  // for an attachment.
+  const scopeOf = (composer) =>
+    (composer && composer.closest('[role="dialog"], form, .share-box, .share-creation-state')) || document;
+  const fileInputIn = (composer) =>
+    scopeOf(composer).querySelector('input[type="file"]') ||
+    document.querySelector('input[type="file"][accept*="image"], input[type="file"][accept*="video"]');
+  // Composers preview picked files client-side, from blob:/data: URLs — the
+  // one signal that is the same on every site.
+  const previewsIn = (root) =>
+    root.querySelectorAll('img[src^="blob:"], img[src^="data:"], video[src^="blob:"], video source[src^="blob:"]').length;
+
+  const attach = (site, composer) => {
+    const dt = new DataTransfer();
+    for (const f of files) dt.items.add(f);
+    const input = (site.fileInput || fileInputIn)(composer);
+    if (input) {
+      try {
+        input.files = dt.files;
+      } catch (e) {
+        return "could not hand the files to the composer: " + (e && e.message ? e.message : String(e));
+      }
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      return null;
+    }
+    // No file input in reach: drop the files on the editor instead.
+    if (!composer) return "composer has no file input and no drop target";
+    for (const type of ["dragenter", "dragover", "drop"]) {
+      const ev = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, "dataTransfer", { value: dt });
+      composer.dispatchEvent(ev);
+    }
+    return null;
+  };
+
   /* ---- per-site recipes -------------------------------------------------- */
   const SITES = {
     x: {
@@ -107,6 +191,14 @@
         const t = document.querySelector('[data-testid="toast"]');
         const txt = t && norm(t.textContent);
         return txt && /wrong|error|try again|limit|unable|failed/i.test(txt) ? txt : null;
+      },
+      // Verified on x.com/intent/post: assigning the DataTransfer to this
+      // input and firing `change` makes the attachments box appear with a
+      // blob preview and enables Post.
+      fileInput: (c) => document.querySelector('input[data-testid="fileInput"]') || fileInputIn(c),
+      attached: (c) => {
+        const box = document.querySelector('[data-testid="attachments"]');
+        return box ? Math.max(previewsIn(box), box.querySelectorAll("img, video").length) : previewsIn(scopeOf(c));
       },
     },
     threads: {
@@ -173,6 +265,12 @@
         const t = byText('[role="alert"], .artdeco-toast-item__message, .artdeco-inline-feedback--error', /./);
         return t ? norm(t.textContent) : null;
       },
+      // Picking images opens LinkedIn's editor step over the share box; its
+      // Next / Done button returns to the composer with the previews in place.
+      afterAttach: () => {
+        const next = byText('[role="dialog"] button, .artdeco-modal button', /^(next|done)$/i);
+        if (enabled(next)) next.click();
+      },
     },
   };
 
@@ -188,10 +286,16 @@
   const OPEN_EVERY = 3_000; // between attempts to bring the composer up
   const FILL_EVERY = 2_500; // between attempts to type the text
   const MAX_FILLS = 3;
+  const mediaBytes = MEDIA.reduce((n, m) => n + (m.size || 0), 0);
+  const perMb = Math.ceil(mediaBytes / (1024 * 1024));
+  const RECEIVE_TIMEOUT = 60_000 + perMb * 1_000; // Rust must have streamed everything in
+  const UPLOAD_TIMEOUT = 60_000 + perMb * 2_000; // the site must show the previews / finish uploading
   let clickedAt = 0;
   let openedAt = 0;
   let filledAt = 0;
   let fills = 0;
+  let composerAt = 0;
+  let attachedAt = 0;
 
   const tick = () => {
     try {
@@ -203,6 +307,31 @@
         const now = Date.now();
         const c = site.composer();
         if (c && hasText(c)) {
+          if (!status.composer) {
+            status.composer = true;
+            composerAt = now;
+          }
+          if (MEDIA.length) {
+            if (!status.mediaAttached) {
+              if (status.mediaReceived < MEDIA.length) {
+                if (now - composerAt > RECEIVE_TIMEOUT) return set("error", "the attachments never reached the composer");
+                return;
+              }
+              const err = attach(site, c);
+              if (err) return set("error", err);
+              status.mediaAttached = true;
+              attachedAt = now;
+              return;
+            }
+            if (site.afterAttach) site.afterAttach(c);
+            const n = (site.attached || ((el) => previewsIn(scopeOf(el))))(c);
+            if (n < MEDIA.length) {
+              if (now - attachedAt > UPLOAD_TIMEOUT) {
+                return set("error", "the composer shows " + n + " of " + MEDIA.length + " attachments — not posted");
+              }
+              return;
+            }
+          }
           const btn = site.submit();
           if (enabled(btn)) {
             btn.click();
@@ -220,13 +349,15 @@
             filledAt = now;
             site.fill(c, CFG.text);
           }
-        } else if (c && now - status.since > 8_000 && norm(c.value ?? c.textContent) === "") {
+        } else if (c && expected && now - status.since > 8_000 && norm(c.value ?? c.textContent) === "") {
           return set("error", "composer opened but the text did not pre-fill");
         } else if (!c && site.open && now - openedAt > OPEN_EVERY && document.readyState !== "loading") {
           openedAt = now;
           site.open();
         }
-        if (now - status.since > COMPOSER_TIMEOUT) {
+        // With media the button stays disabled while the site uploads.
+        const deadline = attachedAt ? attachedAt + UPLOAD_TIMEOUT : status.since + COMPOSER_TIMEOUT;
+        if (now > deadline) {
           return set("error", c ? "post button never became enabled" : "composer not found — not logged in on this profile, or selectors changed");
         }
         return;

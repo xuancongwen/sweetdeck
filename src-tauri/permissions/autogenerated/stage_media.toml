@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-stage-media"
+description = "Enables the stage_media command without any pre-configured scope."
+commands.allow = ["stage_media"]
+
+[[permission]]
+identifier = "deny-stage-media"
+description = "Denies the stage_media command without any pre-configured scope."
+commands.deny = ["stage_media"]

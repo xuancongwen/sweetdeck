@@ -65,19 +65,57 @@ Facebook 63 206, LinkedIn 3 000 — adjust `Platform::char_limit` for X Premium)
 * Statuses: `pending` → `posting` → `done` | `failed` (any target failed;
   **Retry** re-sends only the failed targets) | `cancelled`.
 
-## Text only (for now)
+## Media
 
-Intent URLs carry text (and links) but not media. Attaching images means
-feeding a `File` into the composer's file input through a `DataTransfer`;
-that is a planned follow-up and the plumbing (poster webview + status
-polling) already supports it.
+Attach images, GIFs or a video from the Compose dialog (**📎 Add media**, or
+drop files onto the dialog). Accepted formats are the ones every supported
+composer takes: JPEG, PNG, WebP, GIF, MP4 and MOV, up to 512 MB per file.
+
+| Platform | Per post | Image | GIF | Video |
+| --- | --- | --- | --- | --- |
+| X | 4 images, or 1 GIF / video alone | 5 MB | 15 MB | 512 MB |
+| Threads | 20, mixed | 8 MB | 8 MB | 1 GB |
+| LinkedIn | 20 images, or 1 video alone | 8 MB | — | 512 MB (SweetDeck's cap) |
+| Facebook | 10, mixed | 30 MB | — | 1 GB |
+
+The limits live in `Platform::media_limits`; the Compose dialog shows which
+selected target a given set of files is too much for, and `create_post`
+refuses the post the same way.
+
+How the files get into a composer that never sees a file dialog:
+
+1. Picking a file copies it to `<app local data>/media/<id>.<ext>` right away
+   (`stage_media`), so a scheduled post still has its pictures when the
+   originals are gone. `posts.json` references the copies; deleting the post
+   deletes them, and files no post refers to are swept at startup.
+2. Once `poster.js` reports the composer is open with the text in it
+   (`status.composer`), Rust streams each file into the page as base64 chunks
+   with `Webview::eval` (`__sdPoster.receive` / `finish`). The page has no IPC
+   and the sites' CSP would block a custom scheme, so plain script evaluation
+   is the one channel that always works. `status.boot` identifies the page
+   load; if the intent page redirects after the push, Rust pushes again.
+3. The page rebuilds `File` objects, puts them into the composer's own hidden
+   `<input type="file">` through a `DataTransfer` and fires `change` (X:
+   `[data-testid="fileInput"]`; Threads / LinkedIn: the file input inside the
+   dialog or share box). Without an input it dispatches a synthetic drop on
+   the editor. LinkedIn's image editor step is dismissed with its *Next*
+   button.
+4. Post is pressed only once the composer shows a preview per attachment
+   (`blob:` / `data:` images or videos inside the composer; X's
+   `[data-testid="attachments"]`). If they do not all appear the target fails
+   with "the composer shows n of m attachments — not posted" rather than
+   sending a text-only post. Timeouts grow with the attachment size so a
+   video upload gets the time it needs.
+
+A post may be media only: the text is optional once something is attached.
 
 ## Debugging a failing target
 
 * **"not logged in"** — the profile the target uses has no session. Open the
   matching column and log in; the poster shares its cookie jar.
-* **"composer not found"** or **"site did not confirm the post"** — a
-  selector in `src-tauri/injections/poster.js` is stale. Run the app with
+* **"composer not found"**, **"site did not confirm the post"** or **"the
+  composer shows n of m attachments"** — a selector in
+  `src-tauri/injections/poster.js` is stale. Run the app with
   `SWEETDECK_SHOW_POSTER=1` to watch the poster on screen (it stays visible
   for five seconds after finishing), then fix the recipe for that platform.
 * Everything the scheduler does is logged at `info` level (`RUST_LOG=info`).
