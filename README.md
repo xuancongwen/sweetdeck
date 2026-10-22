@@ -275,6 +275,24 @@ key bought through Polar. See
 [docs/LICENSING.md](docs/LICENSING.md) for the gate, the build-time
 configuration and how keys are checked.
 
+## Accounts, terms and refunds
+
+SweetDeck is a browser. Using a third-party client may violate each network's
+terms of service (X: access outside the published interfaces; Facebook: automated
+access, modifying the service, one account; LinkedIn §8.2: overlays, framing,
+plug-ins; TikTok §3.4: automation; Instagram and Threads: unauthorized or
+automated access). You are responsible for your accounts; X has suspended
+accounts that used unofficial clients. The clauses per network are listed in
+[site/terms.html](site/terms.html).
+
+Refunds: 30 days, no questions. If a network suspends or locks an account you
+used with SweetDeck, the purchase is refunded in full at any time, without
+argument.
+
+Sessions live only in WebKit's local data stores under the app's data
+directory. SweetDeck has no server and sends nothing about your accounts
+anywhere.
+
 ## License
 
 Proprietary. © 2026 Sam Wen. All rights reserved. The bundled EasyList and

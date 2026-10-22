@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SweetDeck — Every feed. One window.</title>
+  <meta name="description" content="SweetDeck is a lightweight multi-column deck for X, Threads, Facebook, LinkedIn, Instagram and TikTok on macOS and Linux. The real sites, side by side. No APIs, no server." />
+  <meta property="og:title" content="SweetDeck — Every feed. One window." />
+  <meta property="og:description" content="The classic deck for X, Threads, Facebook, LinkedIn, Instagram and TikTok. The real sites, side by side. No APIs, no server." />
+  <meta property="og:image" content="assets/og.png" />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" href="assets/favicon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="assets/icon.png" />
+  <link rel="stylesheet" href="site.css" />
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav__inner">
+    <a class="nav__brand" href="#top"><img src="assets/icon.png" alt="" width="24" height="24" /> SweetDeck</a>
+    <nav class="nav__links" aria-label="Sections">
+      <a href="#platforms">Platforms</a>
+      <a href="#features">Features</a>
+      <a href="#compose">Compose</a>
+      <a href="#download" class="nav__cta">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============================================================ hero -->
+  <section class="hero">
+    <div class="wrap">
+      <h1 class="hero__title">Every feed.<br />One window.</h1>
+      <p class="hero__sub">The classic deck for X, Threads, Facebook, LinkedIn, Instagram and TikTok.<br class="br-wide" />
+        The real sites, side by side. No APIs. No server.</p>
+      <div class="hero__cta">
+        <a class="btn btn--primary" href="#download">Download for Mac</a>
+        <a class="btn btn--ghost" href="#download">Linux builds</a>
+      </div>
+    </div>
+
+    <!-- Hero deck: a live CSS recreation of the shell. Replace with a real
+         capture by swapping this block for <img class="shot" src="assets/hero.png">
+         (see site/README.md). -->
+    <div class="stage" data-scale="1280">
+      <div class="mac" aria-label="SweetDeck window with four columns">
+        <div class="mac__bar"><span class="dot dot--r"></span><span class="dot dot--y"></span><span class="dot dot--g"></span><span class="mac__title">SweetDeck</span></div>
+        <div class="app">
+          <div class="app__top">
+            <div class="app__brand"><span class="app__logo">▤</span>SweetDeck</div>
+            <div class="app__width">Width <span class="range"><i style="--v:.25"></i></span> <span class="num">400</span></div>
+            <div class="app__actions">
+              <span class="abtn abtn--on">🛡 Adblock</span>
+              <span class="abtn">🕒 Posts <em class="pill">2</em></span>
+              <span class="abtn">✎ Compose</span>
+              <span class="abtn abtn--primary">＋ Add column</span>
+            </div>
+          </div>
+          <div class="app__tabs">
+            <span class="atab is-visible"><em class="badge badge--x">X</em>X</span>
+            <span class="atab is-visible"><em class="badge badge--threads">Threads</em>Threads</span>
+            <span class="atab is-visible"><em class="badge badge--linkedin">LinkedIn</em>LinkedIn</span>
+            <span class="atab is-visible"><em class="badge badge--facebook">Facebook</em>Facebook</span>
+            <span class="atab"><em class="badge badge--instagram">Instagram</em>Instagram</span>
+            <span class="atab"><em class="badge badge--tiktok">TikTok</em>TikTok</span>
+          </div>
+          <div class="app__bar"><i style="--w:.66"></i></div>
+          <div class="app__deck">
+            <div class="col" data-p="x">
+              <div class="col__head"><span class="grip">⠿</span><em class="badge badge--x">X</em><span class="col__title">X<small>x.com/home</small></span><span class="col__icons">🖥 ⌂ ← ↻ ✕</span></div>
+              <div class="col__body"><div class="feed" data-seed="11" data-speed="38"></div></div>
+            </div>
+            <div class="col" data-p="threads">
+              <div class="col__head"><span class="grip">⠿</span><em class="badge badge--threads">Threads</em><span class="col__title">Threads<small>www.threads.com</small></span><span class="col__icons">🖥 ⌂ ← ↻ ✕</span></div>
+              <div class="col__body"><div class="feed" data-seed="7" data-speed="46"></div></div>
+            </div>
+            <div class="col" data-p="linkedin">
+              <div class="col__head"><span class="grip">⠿</span><em class="badge badge--linkedin">LinkedIn</em><span class="col__title">LinkedIn<small>www.linkedin.com/feed/</small></span><span class="col__icons">📱 ⌂ ← ↻ ✕</span></div>
+              <div class="col__body"><div class="feed" data-seed="3" data-speed="52"></div></div>
+            </div>
+            <div class="col" data-p="facebook">
+              <div class="col__head"><span class="grip">⠿</span><em class="badge badge--facebook">Facebook</em><span class="col__title">Facebook<small>www.facebook.com</small></span><span class="col__icons">📱 ⌂ ← ↻ ✕</span></div>
+              <div class="col__body"><div class="feed" data-seed="19" data-speed="42"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================= platforms -->
+  <section class="section section--light" id="platforms">
+    <div class="wrap">
+      <h2 class="h2">Six platforms. Zero APIs.</h2>
+      <p class="lede">Each column is the platform's own website in a native WebKit view, stripped down to its timeline. You log in like you always do. Nothing is proxied, nothing is rewritten, and nothing needs a developer key.</p>
+      <ul class="platforms" aria-label="Supported platforms">
+        <li><span class="plogo plogo--x">𝕏</span>X</li>
+        <li><span class="plogo plogo--threads">@</span>Threads</li>
+        <li><span class="plogo plogo--facebook">f</span>Facebook</li>
+        <li><span class="plogo plogo--linkedin">in</span>LinkedIn</li>
+        <li><span class="plogo plogo--instagram">◎</span>Instagram</li>
+        <li><span class="plogo plogo--tiktok">♪</span>TikTok</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ======================================================== features -->
+  <section class="section section--gray" id="features">
+    <div class="wrap">
+      <h2 class="h2">Built like a deck should be.</h2>
+      <div class="bento">
+
+        <article class="card card--wide">
+          <div class="card__text">
+            <h3>Just the timeline.</h3>
+            <p>Sidebars, trending modules, “get the app” banners and promoted posts are removed before the page paints. The site's own navigation stays, so every column still works like the site.</p>
+          </div>
+          <div class="card__media">
+            <div class="strip">
+              <div class="strip__pane strip__pane--before" aria-label="Before: cluttered">
+                <div class="sk sk--rail"></div><div class="sk sk--feed"></div><div class="sk sk--side"></div>
+                <span class="tag">Before</span>
+              </div>
+              <div class="strip__arrow">→</div>
+              <div class="strip__pane strip__pane--after" aria-label="After: only the feed">
+                <div class="sk sk--feed sk--full"></div>
+                <span class="tag tag--on">SweetDeck</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card__text">
+            <h3>Ads blocked at the network.</h3>
+            <p>EasyList and EasyPrivacy ship inside the app and are compiled by WebKit itself into content rules. Requests never leave the machine. One button turns it off.</p>
+          </div>
+          <div class="card__media card__media--center">
+            <div class="shield"><span>🛡</span><b>Adblock</b><i>on · 110k rules</i></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card__text">
+            <h3>One login per column.</h3>
+            <p>Every column has its own cookie jar. Add a second X column and sign in to a second account. Nothing crosses over.</p>
+          </div>
+          <div class="card__media card__media--center">
+            <div class="twins">
+              <div class="twin"><em class="badge badge--x">X</em><span class="twin__av twin__av--a"></span><span>@work</span></div>
+              <div class="twin"><em class="badge badge--x">X</em><span class="twin__av twin__av--b"></span><span>@me</span></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card card--wide card--interactive">
+          <div class="card__text">
+            <h3>Slide to resize. Drag to rearrange.</h3>
+            <p>One slider sets the width of every column, and the sites re-flow to fit. Grab a header to move a column; the others slide aside.</p>
+            <label class="slider"><span>Width</span>
+              <input type="range" id="demo-width" min="320" max="640" step="10" value="420" aria-label="Column width" />
+              <output for="demo-width" id="demo-width-value">420</output>
+            </label>
+          </div>
+          <div class="card__media">
+            <div class="minideck" id="minideck">
+              <div class="mini" data-p="x"><em class="badge badge--x">X</em><div class="feed feed--static" data-seed="5"></div></div>
+              <div class="mini" data-p="threads"><em class="badge badge--threads">Threads</em><div class="feed feed--static" data-seed="9"></div></div>
+              <div class="mini" data-p="linkedin"><em class="badge badge--linkedin">LinkedIn</em><div class="feed feed--static" data-seed="13"></div></div>
+              <div class="mini" data-p="facebook"><em class="badge badge--facebook">Facebook</em><div class="feed feed--static" data-seed="2"></div></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card__text">
+            <h3>Light on the machine.</h3>
+            <p>A Rust core and a shell of plain HTML. No Electron, no bundled browser. Each column is the system's WebKit, the same engine as Safari.</p>
+          </div>
+          <div class="card__media card__media--center">
+            <div class="stat"><b>Native</b><i>WebKit, macOS &amp; Linux</i></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card__text">
+            <h3>Your password manager works.</h3>
+            <p>Columns are real web views. 1Password Universal Autofill, KeePassXC Auto-Type, or plain copy and paste. Sessions persist, so you log in once.</p>
+          </div>
+          <div class="card__media card__media--center">
+            <div class="keys"><span>⌘\</span><i>fill</i></div>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= compose -->
+  <section class="section section--dark" id="compose">
+    <div class="wrap wrap--split">
+      <div class="split__text">
+        <h2 class="h2">Write once.<br />Post everywhere.</h2>
+        <p class="lede lede--left">Compose a post and send it to any set of your columns, now or at a scheduled time. SweetDeck opens each platform's own composer in your logged-in session and presses Post, exactly as you would.</p>
+        <ul class="ticks">
+          <li>Different text per platform, if you want it</li>
+          <li>Photos and videos, with each site's limits checked up front</li>
+          <li>Schedule for later; a local queue sends it when due</li>
+          <li>Dry run against every column before a real post goes out</li>
+        </ul>
+      </div>
+      <div class="split__media">
+        <div class="dlg" aria-label="Compose dialog">
+          <h4>Compose</h4>
+          <label class="dlg__label">Text</label>
+          <div class="dlg__textarea">Shipping SweetDeck 0.1 today: one window for every feed, and a Compose button that posts to all of them.<span class="caret"></span></div>
+          <div class="dlg__hint">119 / 280 · X</div>
+          <label class="dlg__label">Post to</label>
+          <div class="chips">
+            <span class="chip is-on"><i></i><em class="badge badge--x">X</em>@samwen</span>
+            <span class="chip is-on"><i></i><em class="badge badge--threads">Threads</em>@samwen</span>
+            <span class="chip is-on"><i></i><em class="badge badge--linkedin">LinkedIn</em>Sam Wen</span>
+            <span class="chip"><i></i><em class="badge badge--facebook">Facebook</em>Sam Wen</span>
+            <span class="chip chip--muted"><i></i><em class="badge badge--instagram">Instagram</em>media only</span>
+          </div>
+          <div class="dlg__row">
+            <span class="dlg__when">🕒 Post at <b>Tomorrow, 9:00</b></span>
+            <span class="dlg__btns"><span class="abtn">Dry run</span><span class="abtn">Cancel</span><span class="abtn abtn--primary">Schedule</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= privacy -->
+  <section class="section section--light" id="privacy">
+    <div class="wrap">
+      <h2 class="h2">Nothing in between.</h2>
+      <p class="lede">No OAuth app sits between you and your accounts. SweetDeck has no server: your sessions live only in WebKit's data store in the app's folder on your disk, nothing is sent to us, and the column views cannot call a single command in the app.</p>
+      <div class="trio">
+        <div><b>No API keys</b><span>The sites, as they are</span></div>
+        <div><b>No server</b><span>Everything runs locally</span></div>
+        <div><b>No reach-in</b><span>Columns are sandboxed from the app</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================== download -->
+  <section class="section section--dark section--download" id="download">
+    <div class="wrap">
+      <img class="download__icon" src="assets/icon.png" alt="" width="128" height="128" />
+      <h2 class="h2">Get SweetDeck.</h2>
+      <p class="lede">Version 0.1 for macOS and Linux.</p>
+      <div class="downloads">
+        <a class="dl" href="https://github.com/xuancongwen/sweetdeck/releases/latest">
+          <b>macOS</b><span>Universal · macOS 12 or later · signed and notarized</span><i>Download .dmg</i>
+        </a>
+        <a class="dl" href="https://github.com/xuancongwen/sweetdeck/releases/latest">
+          <b>Linux</b><span>AppImage, .deb and .rpm · WebKitGTK 4.1</span><i>Download</i>
+        </a>
+      </div>
+      <p class="terms-note"><strong>SweetDeck is a browser.</strong> Using a third-party client may violate each network's terms of service; you are responsible for your accounts. 30-day refunds, no questions, and a full refund at any time if a network bans an account you used with it. <a href="terms.html">Read the terms per network</a>.</p>
+      <p class="fine">On Linux, SweetDeck needs <code>webkit2gtk-4.1</code>, <code>libsoup3</code> and <code>gtk3</code>.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p>© 2026 Sam Wen. All rights reserved. X, Threads, Facebook, LinkedIn, Instagram and TikTok are trademarks of their respective owners; SweetDeck is not affiliated with them.</p>
+    <p>Ad blocking uses EasyList and EasyPrivacy, © The EasyList authors, CC BY-SA 3.0. <a href="terms.html">Accounts, terms and refunds</a>.</p>
+  </div>
+</footer>
+
+<script src="site.js"></script>
+</body>
+</html>

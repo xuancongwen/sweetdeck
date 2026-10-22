@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>SweetDeck social card</title>
+  <!-- Source of assets/og.png (1200×630); render with headless Chrome, see README.md. -->
+  <link rel="stylesheet" href="site.css" />
+  <style>
+    html, body { height: 100%; }
+    body { background: #000; color: #f5f5f7; display: grid; place-items: center; overflow: hidden; }
+    .og { display: flex; align-items: center; gap: 56px; padding: 0 80px; }
+    .og img { width: 200px; height: 200px; filter: drop-shadow(0 20px 40px rgba(79, 140, 255, .35)); }
+    .og h1 { font-size: 76px; line-height: 1.02; letter-spacing: -.03em; font-weight: 700; }
+    .og p { margin-top: 18px; font-size: 26px; color: #a1a1a6; }
+  </style>
+</head>
+<body>
+  <div class="og">
+    <img src="assets/icon.png" alt="" />
+    <div><h1>Every feed.<br />One window.</h1><p>SweetDeck for macOS and Linux</p></div>
+  </div>
+</body>
+</html>
