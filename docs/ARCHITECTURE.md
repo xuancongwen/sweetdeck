@@ -22,7 +22,7 @@ WebKitGTK/WKWebView anyway.
 │ │  ┌───────────┐ ┌───────────┐ ┌───────────┐                     │ │
 │ │  │ Webview   │ │ Webview   │ │ Webview   │  ← children placed  │ │
 │ │  │ col-a1z   │ │ col-b7q   │ │ col-c3k   │    over the slots   │ │
-│ │  │ x.com     │ │ bsky.app  │ │ mastodon  │                     │ │
+│ │  │ x.com     │ │ threads   │ │ facebook  │                     │ │
 │ │  └───────────┘ └───────────┘ └───────────┘                     │ │
 │ └─────────────────────────────────────────────────────────────────┘ │
 └────────────────────────────────────────────────────────────────────┘
@@ -77,7 +77,7 @@ Consequences worth knowing:
 | Column webviews (remote origins) | **No capability.** Tauri refuses IPC from webviews that are not listed in a capability; the sites cannot call `add_column`, read `deck.json`, etc. |
 | App commands | Declared in `build.rs` via `AppManifest::commands`, so tauri-build generates `allow-<cmd>` permissions and validates the capability file at compile time. |
 | Shell CSP | `default-src 'self'`, no remote scripts, `frame-src 'none'`. |
-| Navigation | `platforms.rs::NavPolicy` — each column may only navigate within its platform's hosts (+ login/redirector hosts, + the Mastodon instance host). Any other `http(s)` URL is blocked and opened in the system browser (`open` crate); non-web schemes (app deep links such as `barcelona://`, which the mobile sites fire on load) are blocked and dropped. |
+| Navigation | `platforms.rs::NavPolicy` — each column may only navigate within its platform's hosts (+ login/redirector hosts). Any other `http(s)` URL is blocked and opened in the system browser (`open` crate); non-web schemes (app deep links such as `barcelona://`, which the mobile sites fire on load) are blocked and dropped. |
 | Injection sources | Compiled into the binary with `include_str!`. The shell only ever sends a *platform id*; script text never crosses IPC. |
 | Ad blocking | Filter lists are compiled in too and turned into a WebKit content rule list enforced in the network layer (`adblock.rs`). No list is fetched at runtime; the shell only sends a boolean. |
 
@@ -109,7 +109,10 @@ rules in `src-tauri/injections/` cover both layouts.
 
 `deck.json` v1 stored the old `desktop` default in every column; loading a
 v1 file switches all columns to `mobile` and rewrites it as v2
-(`columns.rs::migrate`).
+(`columns.rs::migrate`). v3 removed the Bluesky and Mastodon platforms: the
+column list is deserialized entry by entry (`columns.rs::lenient_columns`),
+so columns for a platform the build no longer knows are logged and dropped
+while the rest of the deck loads. `posts.json` is read the same way.
 
 ## 6. IPC commands (`src-tauri/src/commands.rs`)
 
@@ -138,7 +141,7 @@ blocker status (`{ enabled, state, rules, lists, message? }`).
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "columnWidth": 420,
   "columns": [
     { "id": "m2k9x1", "platform": "x", "url": "https://x.com/home",
@@ -149,7 +152,7 @@ blocker status (`{ enabled, state, rules, lists, message? }`).
 
 Written atomically (temp file + rename). A corrupt file is moved aside and the
 app starts empty rather than failing to launch. Older versions are migrated in
-place on load (see §5 for v1 → v2).
+place on load (see §5 for v1 → v2 → v3).
 
 ## 8. Logging in and password managers
 

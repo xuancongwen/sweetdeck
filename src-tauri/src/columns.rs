@@ -27,7 +27,7 @@ pub type DeckError = Box<dyn std::error::Error + Send + Sync>;
 pub const MAIN_WINDOW: &str = "main";
 pub const SHELL_WEBVIEW: &str = "shell";
 const DECK_FILE: &str = "deck.json";
-const DECK_VERSION: u32 = 2;
+const DECK_VERSION: u32 = 3;
 const DEFAULT_COLUMN_WIDTH: u32 = 420;
 
 /// Webviews are created off-screen; the shell lays them out on its first frame.
@@ -68,7 +68,27 @@ pub struct Deck {
     /// Global ad / tracker blocking (see `adblock.rs`). On by default.
     #[serde(default = "default_true")]
     pub adblock: bool,
+    #[serde(deserialize_with = "lenient_columns")]
     pub columns: Vec<ColumnConfig>,
+}
+
+/// Deserializes the column list one entry at a time, dropping (and logging)
+/// entries that no longer parse instead of failing the whole deck. That is
+/// how columns for platforms SweetDeck stopped supporting (Bluesky and
+/// Mastodon, removed in deck v3) disappear without taking the other columns
+/// with them.
+fn lenient_columns<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<ColumnConfig>, D::Error> {
+    let raw = Vec::<serde_json::Value>::deserialize(d)?;
+    Ok(raw
+        .into_iter()
+        .filter_map(|v| match serde_json::from_value::<ColumnConfig>(v.clone()) {
+            Ok(col) => Some(col),
+            Err(e) => {
+                log::warn!("dropping unreadable column {v}: {e}");
+                None
+            }
+        })
+        .collect())
 }
 
 fn default_true() -> bool {
@@ -138,6 +158,9 @@ pub fn load_deck<R: Runtime>(app: &AppHandle<R>) -> Result<Deck, DeckError> {
 /// * v1 → v2: columns render the mobile version of their site. v1 wrote the
 ///   then-default `desktop` user agent into every column explicitly, so all
 ///   of them are switched; re-add a column to opt back into desktop.
+/// * v2 → v3: Bluesky and Mastodon columns are gone. They are dropped while
+///   the file is read (see `lenient_columns`); the version bump only makes
+///   sure the pruned list is written back.
 fn migrate(deck: &mut Deck) -> bool {
     if deck.version >= DECK_VERSION {
         return false;
@@ -249,7 +272,7 @@ pub fn spawn_column<R: Runtime>(
     col: &ColumnConfig,
 ) -> Result<Webview<R>, DeckError> {
     let home: Url = validate_home_url(col.platform, Some(&col.url))?;
-    let policy = NavPolicy::for_column(col.platform, &home);
+    let policy = NavPolicy::for_platform(col.platform);
     let page_app = app.clone();
     let page_id = col.id.clone();
 
@@ -265,7 +288,7 @@ pub fn spawn_column<R: Runtime>(
             // Web links leaving the platform (links in posts, etc.) open in
             // the user's default browser instead of hijacking the column.
             // Anything else is an app deep link the mobile sites fire on
-            // load (`barcelona://` on Threads, `bluesky://`, `twitter://`):
+            // load (`barcelona://` on Threads, `twitter://` on X):
             // the desktop has no handler, and handing it to the OS pops a
             // "no application set to open the URL" dialog. Drop it silently.
             if matches!(url.scheme(), "http" | "https") {
@@ -355,4 +378,27 @@ pub fn column_webviews<R: Runtime>(app: &AppHandle<R>) -> Vec<Webview<R>> {
         .into_values()
         .filter(|w| w.label().starts_with("col-"))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_platform_columns_are_dropped_not_fatal() {
+        let raw = r#"{
+            "version": 2, "columnWidth": 420, "adblock": true,
+            "columns": [
+                { "id": "a", "platform": "x", "url": "https://x.com/home", "title": "X" },
+                { "id": "b", "platform": "bluesky", "url": "https://bsky.app/", "title": "Bluesky" },
+                { "id": "c", "platform": "mastodon", "url": "https://mastodon.social/home", "title": "mastodon.social" },
+                { "id": "d", "platform": "linkedin", "url": "https://www.linkedin.com/feed/", "title": "LinkedIn" }
+            ]
+        }"#;
+        let mut deck: Deck = serde_json::from_str(raw).expect("deck with stale platforms still loads");
+        let ids: Vec<&str> = deck.columns.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(ids, ["a", "d"]);
+        assert!(migrate(&mut deck));
+        assert_eq!(deck.version, DECK_VERSION);
+    }
 }

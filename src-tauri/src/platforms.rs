@@ -14,8 +14,6 @@ use url::Url;
 pub enum Platform {
     X,
     Threads,
-    Bluesky,
-    Mastodon,
     Facebook,
     Linkedin,
 }
@@ -51,36 +49,30 @@ pub struct PlatformSpec {
     pub id: Platform,
     pub name: &'static str,
     pub default_url: &'static str,
-    /// Hosts the column may navigate to (subdomains included). Mastodon has an
-    /// empty list here; the instance host is added per column at runtime.
+    /// Hosts the column may navigate to (subdomains included).
     pub hosts: &'static [&'static str],
     /// Redirect-only hosts (link shorteners, SSO) that are allowed to load but
     /// are never the "home" of a column.
     pub passthrough_hosts: &'static [&'static str],
-    pub needs_instance: bool,
     pub accent: &'static str,
     pub css: &'static str,
     pub js: &'static str,
 }
 
 impl Platform {
-    pub const ALL: [Platform; 6] = [
+    pub const ALL: [Platform; 4] = [
         Platform::X,
         Platform::Threads,
-        Platform::Bluesky,
-        Platform::Mastodon,
         Platform::Facebook,
         Platform::Linkedin,
     ];
 
-    /// Characters the platform's composer accepts (default tiers; X Premium and
-    /// some Mastodon instances allow more — tune here if your accounts do).
+    /// Characters the platform's composer accepts (default tiers; X Premium
+    /// allows more — tune here if your account does).
     pub fn char_limit(self) -> usize {
         match self {
             Platform::X => 280,
             Platform::Threads => 500,
-            Platform::Bluesky => 300,
-            Platform::Mastodon => 500,
             Platform::Facebook => 63_206,
             Platform::Linkedin => 3_000,
         }
@@ -102,7 +94,6 @@ impl Platform {
                 default_url: "https://x.com/home",
                 hosts: &["x.com", "twitter.com"],
                 passthrough_hosts: &["t.co", "twimg.com"],
-                needs_instance: false,
                 accent: "#e7e9ea",
                 css: include_str!("../injections/x.css"),
                 js: include_str!("../injections/x.js"),
@@ -115,32 +106,9 @@ impl Platform {
                 hosts: &["threads.com", "threads.net"],
                 // Threads sign-in goes through Instagram / Meta accounts.
                 passthrough_hosts: &["instagram.com", "facebook.com", "accountscenter.instagram.com"],
-                needs_instance: false,
                 accent: "#f3f5f7",
                 css: include_str!("../injections/threads.css"),
                 js: include_str!("../injections/threads.js"),
-            },
-            Platform::Bluesky => PlatformSpec {
-                id: self,
-                name: "Bluesky",
-                default_url: "https://bsky.app/",
-                hosts: &["bsky.app"],
-                passthrough_hosts: &["bsky.social"],
-                needs_instance: false,
-                accent: "#1185fe",
-                css: include_str!("../injections/bluesky.css"),
-                js: include_str!("../injections/bluesky.js"),
-            },
-            Platform::Mastodon => PlatformSpec {
-                id: self,
-                name: "Mastodon",
-                default_url: "https://mastodon.social/home",
-                hosts: &[],
-                passthrough_hosts: &[],
-                needs_instance: true,
-                accent: "#6364ff",
-                css: include_str!("../injections/mastodon.css"),
-                js: include_str!("../injections/mastodon.js"),
             },
             Platform::Facebook => PlatformSpec {
                 id: self,
@@ -155,7 +123,6 @@ impl Platform {
                 // were blocked, every page load would bounce one of them to
                 // the user's browser.
                 passthrough_hosts: &["fbcdn.net", "fbsbx.com", "fb.me", "meta.com"],
-                needs_instance: false,
                 accent: "#0866ff",
                 css: include_str!("../injections/facebook.css"),
                 js: include_str!("../injections/facebook.js"),
@@ -166,7 +133,6 @@ impl Platform {
                 default_url: "https://www.linkedin.com/feed/",
                 hosts: &["linkedin.com"],
                 passthrough_hosts: &["licdn.com", "lnkd.in"],
-                needs_instance: false,
                 accent: "#0a66c2",
                 css: include_str!("../injections/linkedin.css"),
                 js: include_str!("../injections/linkedin.js"),
@@ -183,7 +149,6 @@ pub struct PlatformInfo {
     pub name: &'static str,
     pub default_url: &'static str,
     pub hosts: Vec<&'static str>,
-    pub needs_instance: bool,
     pub accent: &'static str,
     pub char_limit: usize,
     /// `false` → the Compose dialog never offers this platform as a target.
@@ -197,7 +162,6 @@ impl From<PlatformSpec> for PlatformInfo {
             name: s.name,
             default_url: s.default_url,
             hosts: s.hosts.to_vec(),
-            needs_instance: s.needs_instance,
             accent: s.accent,
             char_limit: s.id.char_limit(),
             crosspost: s.id.supports_crosspost(),
@@ -217,18 +181,14 @@ pub struct NavPolicy {
 }
 
 impl NavPolicy {
-    pub fn for_column(platform: Platform, home: &Url) -> Self {
+    pub fn for_platform(platform: Platform) -> Self {
         let spec = platform.spec();
-        let mut allowed: Vec<String> = spec
+        let allowed = spec
             .hosts
             .iter()
             .chain(spec.passthrough_hosts.iter())
             .map(|h| h.to_string())
             .collect();
-        if let Some(h) = home.host_str() {
-            // Mastodon: the instance host; other platforms: harmless duplicate.
-            allowed.push(h.to_string());
-        }
         NavPolicy { allowed }
     }
 
@@ -254,7 +214,7 @@ pub fn validate_home_url(platform: Platform, raw: Option<&str>) -> Result<Url, S
         return Err("column URLs must use https://".into());
     }
     let host = url.host_str().ok_or("URL has no host")?;
-    if !spec.needs_instance && !spec.hosts.iter().any(|h| host_matches(host, h)) {
+    if !spec.hosts.iter().any(|h| host_matches(host, h)) {
         return Err(format!(
             "{} columns must point at {}",
             spec.name,
@@ -267,22 +227,17 @@ pub fn validate_home_url(platform: Platform, raw: Option<&str>) -> Result<Url, S
 /// The platform's "share intent" URL: opens its composer pre-filled with `text`.
 /// This is the only way SweetDeck puts text into a composer — no typing is
 /// simulated, so it survives editor rewrites on the sites.
-pub fn intent_url(platform: Platform, host: Option<&str>, text: &str) -> Result<Url, String> {
+pub fn intent_url(platform: Platform, text: &str) -> Result<Url, String> {
     let base = match platform {
-        Platform::X => "https://x.com/intent/post".to_string(),
-        Platform::Threads => "https://www.threads.com/intent/post".to_string(),
-        Platform::Bluesky => "https://bsky.app/intent/compose".to_string(),
-        Platform::Mastodon => {
-            let host = host.filter(|h| !h.is_empty()).ok_or("Mastodon target needs an instance host")?;
-            format!("https://{host}/share")
-        }
+        Platform::X => "https://x.com/intent/post",
+        Platform::Threads => "https://www.threads.com/intent/post",
         // `shareActive=true` opens the feed's share box; `text` pre-fills it.
-        Platform::Linkedin => "https://www.linkedin.com/feed/?shareActive=true".to_string(),
+        Platform::Linkedin => "https://www.linkedin.com/feed/?shareActive=true",
         Platform::Facebook => {
             return Err("Facebook has no share intent for text posts; post from the column instead".into())
         }
     };
-    let mut url = Url::parse(&base).map_err(|e| e.to_string())?;
+    let mut url = Url::parse(base).map_err(|e| e.to_string())?;
     url.query_pairs_mut().append_pair("text", text);
     Ok(url)
 }

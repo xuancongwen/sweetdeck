@@ -98,17 +98,12 @@ pub async fn add_column<R: Runtime>(
     }
 
     let spec = req.platform.spec();
-    let title = if spec.needs_instance {
-        home.host_str().unwrap_or(spec.name).to_string()
-    } else {
-        spec.name.to_string()
-    };
 
     let col = ColumnConfig {
         id: new_column_id(),
         platform: req.platform,
         url: home.to_string(),
-        title,
+        title: spec.name.to_string(),
         profile,
         user_agent: req.user_agent.unwrap_or_default(),
         nav_visible: false,

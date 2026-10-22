@@ -63,9 +63,7 @@ export class AddColumnDialog {
       radio.toggleAttribute("checked", radio.value === id); // survives form.reset()
     }
     this.urlInput.value = info.defaultUrl;
-    this.urlHint.textContent = info.needsInstance
-      ? "Enter your instance, e.g. https://mastodon.social/home"
-      : `Must stay on ${info.hosts.join(", ")}. Links to other sites open in your browser.`;
+    this.urlHint.textContent = `Must stay on ${info.hosts.join(", ")}. Links to other sites open in your browser.`;
   }
 
   private async submit(e: Event): Promise<void> {

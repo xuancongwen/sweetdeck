@@ -1,8 +1,8 @@
 # SweetDeck
 
 A lightweight, open-source, multi-column social deck for Linux and macOS — the
-classic TweetDeck layout for **X**, **Threads**, **Bluesky**, **Facebook**,
-**LinkedIn** and any **Mastodon** instance.
+classic TweetDeck layout for **X**, **Threads**, **Facebook** and
+**LinkedIn**.
 
 No developer APIs, no OAuth, no server. Each column is the platform's own web
 client, embedded as a native WebKit view and stripped down to its timeline.
@@ -11,12 +11,12 @@ client, embedded as a native WebKit view and stripped down to its timeline.
 ┌──────────────────────────────────────────────────────────────────────────┐
 │ ▤ SweetDeck        ◀ ▶  Width ───●──── 420                 ＋ Add column │
 ├──────────────┬──────────────┬──────────────┬──────────────┬─────────────┤
-│ X  Home      │ Bluesky      │ mastodon.soc │ Threads      │             │
+│ X  Home      │ Threads      │ Facebook     │ LinkedIn     │             │
 │ ⌂ ← ↻ ☰ ◁ ▷ ✕│ ⌂ ← ↻ ☰ ◁ ▷ ✕│ ⌂ ← ↻ ☰ ◁ ▷ ✕│ ⌂ ← ↻ ☰ ◁ ▷ ✕│             │
 │ ╭──────────╮ │ ╭──────────╮ │ ╭──────────╮ │ ╭──────────╮ │             │
 │ │ native   │ │ │ native   │ │ │ native   │ │ │ native   │ │             │
 │ │ webview  │ │ │ webview  │ │ │ webview  │ │ │ webview  │ │             │
-│ │ (x.com)  │ │ │(bsky.app)│ │ │(instance)│ │ │(threads) │ │             │
+│ │ (x.com)  │ │ │(threads) │ │ │(facebook)│ │ │(linkedin)│ │             │
 │ ╰──────────╯ │ ╰──────────╯ │ ╰──────────╯ │ ╰──────────╯ │             │
 └──────────────┴──────────────┴──────────────┴──────────────┴─────────────┘
 ```
@@ -26,7 +26,7 @@ client, embedded as a native WebKit view and stripped down to its timeline.
 * **One window, many webviews.** Tauri v2's multi-webview API
   (`Window::add_child`) hosts a *shell* webview (our HTML chrome) plus one
   native child webview per column, each pointed straight at `x.com`,
-  `threads.com`, `bsky.app` or your Mastodon instance.
+  `threads.com`, `facebook.com` or `linkedin.com`.
 * **No frame-busting to bypass.** A child webview is a top-level browsing
   context, not an `<iframe>`, so `X-Frame-Options` and CSP `frame-ancestors`
   never apply. Nothing is proxied, no headers are rewritten.
@@ -83,7 +83,7 @@ cd src-tauri && cargo check && cargo clippy
 ## Using the deck
 
 * **Add column** (⌘/Ctrl+N): pick a platform, optionally edit the start URL
-  (required for Mastodon) and choose a *profile*. Columns show the site's
+  and choose a *profile*. Columns show the site's
   **mobile** web version by default; pick *Desktop site* per column if you
   need a feature the phone version lacks.
 * **Column header**: ⌂ home · ← back · ↻ reload · ☰ show/hide the site's own
@@ -202,7 +202,7 @@ updated and closed as milestones land. See [docs/MCP.md](docs/MCP.md).
 
 * Native child webviews always paint **above** the shell; HTML overlays cannot
   cover them. The app hides the columns while its own dialog is open.
-* Selectors for X/Threads/Bluesky break when the sites ship redesigns. Each
+* Selectors for X/Threads/Facebook/LinkedIn break when the sites ship redesigns. Each
   column exposes `window.__sweetdeck.inspect()` in its devtools to re-tune
   them quickly; see docs/INJECTIONS.md.
 * WebKitGTK stores cookies in a plain-text file under the app data dir (Tauri's
