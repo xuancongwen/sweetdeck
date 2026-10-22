@@ -10,6 +10,13 @@
  * to one IPC call per animation frame, and only columns whose bounds changed
  * since the last call are sent: while the deck scrolls, the columns parked
  * off screen stay hidden without a round-trip each frame.
+ *
+ * Only one call is ever in flight. The command is async on the Rust side, so
+ * two calls can run concurrently and the older frame's positions can be
+ * applied after the newer ones; the cache would then think the latest bounds
+ * were in place and send nothing more, leaving every webview a frame behind
+ * its column until the next scroll. A flush requested while a call is out
+ * marks the layout dirty and re-measures when the call returns.
  */
 import { api, type ColumnBounds, type ShellViewport } from "./api";
 
@@ -18,6 +25,10 @@ export class LayoutEngine {
   /** Last bounds sent per column id, serialised; emptied by `invalidate()`. */
   private sent = new Map<string, string>();
   private lastViewport = "";
+  /** A `set_column_bounds` call has been sent and has not returned yet. */
+  private inFlight = false;
+  /** A flush was requested while a call was in flight. */
+  private dirty = false;
 
   constructor(private readonly deckEl: HTMLElement) {
     const ro = new ResizeObserver(() => this.schedule());
@@ -37,8 +48,16 @@ export class LayoutEngine {
     });
   }
 
-  /** Force a measure + IPC call now (used right after a column is added). */
+  /**
+   * Measure now and send what changed (used right after a column is added).
+   * While a previous call is still out the measure is deferred until it
+   * returns, so Rust always applies bounds in the order they were taken.
+   */
   flush(): void {
+    if (this.inFlight) {
+      this.dirty = true;
+      return;
+    }
     const deckRect = this.deckEl.getBoundingClientRect();
     const bounds: ColumnBounds[] = [];
 
@@ -85,7 +104,21 @@ export class LayoutEngine {
     // Skip the IPC round-trip when nothing moved (common during idle frames).
     if (changed.length === 0) return;
 
-    void api.setColumnBounds(changed, viewport).catch((err) => console.error("[layout]", err));
+    this.inFlight = true;
+    api
+      .setColumnBounds(changed, viewport)
+      .catch((err) => {
+        console.error("[layout]", err);
+        // Nothing is known to be in place any more: the next flush resends everything.
+        this.invalidate();
+        this.dirty = true;
+      })
+      .finally(() => {
+        this.inFlight = false;
+        if (!this.dirty) return;
+        this.dirty = false;
+        this.flush();
+      });
   }
 
   /** Invalidate the cache so the next flush always reaches Rust (e.g. after show/hide). */
