@@ -789,3 +789,46 @@ body.is-reordering .column {
 .target-row[data-state="failed"]  .target-row__msg   { color: #ff8a8a; }
 .target-row[data-state="posting"] .target-row__state { color: #ffd37a; }
 .target-row[data-state="pending"] .target-row__state { color: #9cc0ff; }
+
+/* ------------------------------------------------------------ Pro license */
+
+/* Status card in the Pro dialog: badge + two lines. */
+.license {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.license__badge {
+  flex: 0 0 auto;
+  padding: 2px 9px;
+  border-radius: 10px;
+  background: var(--border);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.license__badge.is-pro { background: var(--accent); color: #fff; }
+.license__badge.is-bad { background: var(--danger); color: #fff; }
+.license__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.license__headline { font-size: 13px; }
+.license__error { color: var(--danger); }
+.dialog.is-busy .dialog__actions { opacity: 0.6; }
+.dialog__actions .btn[hidden] { display: none; }
+
+/* Compose's Pro line: a hint with an inline text button. */
+.compose__pro { color: var(--text); }
+.linkbtn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: underline;
+}
+.linkbtn:hover { color: #7aa7ff; }

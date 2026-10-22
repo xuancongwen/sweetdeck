@@ -31,6 +31,7 @@
         <button class="btn btn--toggle" id="toggle-adblock" aria-pressed="false" title="Ad &amp; tracker blocking">
           <span aria-hidden="true">🛡</span> Adblock
         </button>
+        <button class="btn btn--toggle" id="open-license" title="SweetDeck Pro">★ Upgrade</button>
         <button class="btn" id="open-scheduled" title="Queued and sent posts">🕒 Posts <span class="pill" id="scheduled-count" hidden>0</span></button>
         <button class="btn" id="open-compose" title="Write once, post to several columns (Ctrl+Shift+N)">✎ Compose</button>
         <button class="btn btn--primary" id="add-column">＋ Add column</button>
@@ -101,6 +102,44 @@
       </form>
     </dialog>
 
+    <!-- SweetDeck Pro: license state, key entry, buy / re-check / remove
+         (src/license.ts). Opens from the top bar, or in place of Compose on
+         the free tier. Columns are hidden while it is open. -->
+    <dialog id="license-dialog" class="dialog dialog--narrow">
+      <form method="dialog" id="license-form" class="dialog__form">
+        <div class="dialog__header">
+          <h2 class="dialog__title">SweetDeck Pro</h2>
+          <button type="button" class="btn btn--icon" id="license-close" title="Close">✕</button>
+        </div>
+        <p class="dialog__text" id="license-reason" hidden></p>
+
+        <div class="license" id="license-status">
+          <span class="license__badge" data-role="badge">Free</span>
+          <div class="license__text">
+            <div class="license__headline" data-role="headline"></div>
+            <div class="field__hint" data-role="detail"></div>
+          </div>
+        </div>
+
+        <label class="field" id="license-entry">
+          <span class="field__label">License key</span>
+          <input type="text" id="license-key" autocomplete="off" autocapitalize="off" spellcheck="false"
+                 placeholder="SWEETDECK-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" />
+          <small class="field__hint">From your receipt email or Polar customer portal. A key works on a limited number of computers; <em>Remove from this computer</em> frees a slot.</small>
+        </label>
+
+        <p class="field__hint">Pro unlocks posting to several columns at once and scheduling. Posting to one column right now, and everything else, is free.</p>
+        <p class="dialog__text license__error" id="license-error" hidden></p>
+
+        <div class="dialog__actions">
+          <button type="button" class="btn btn--danger" id="license-deactivate" hidden>Remove from this computer</button>
+          <button type="button" class="btn" id="license-refresh" hidden>Re-check</button>
+          <button type="button" class="btn" id="license-buy" hidden>Buy SweetDeck Pro</button>
+          <button type="submit" class="btn btn--primary" id="license-activate">Activate</button>
+        </div>
+      </form>
+    </dialog>
+
     <!-- Compose: one text, many targets, now or later. -->
     <dialog id="compose-dialog" class="dialog dialog--wide">
       <!-- Whole-window drop area, shown while a file is dragged over SweetDeck (src/compose.ts). -->
@@ -142,6 +181,8 @@
             <button type="submit" class="btn btn--primary" id="compose-now">Post now</button>
           </div>
         </div>
+        <!-- Free tier, once several targets are ticked or a time is set (src/compose.ts) -->
+        <p class="field__hint compose__pro" id="compose-pro" hidden>★ Posting to more than one column at once and scheduling are SweetDeck Pro. <button type="button" class="linkbtn" id="compose-upgrade">Unlock</button></p>
         <small class="field__hint">Posts go out through the matching column's logged-in session. Scheduled posts need SweetDeck to be running at that time; anything missed is sent at the next launch.</small>
       </form>
     </dialog>

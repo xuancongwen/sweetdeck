@@ -9,6 +9,7 @@ use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Runtime, State};
 
 use crate::{
     layer,
+    license::{self, LicenseStatus},
     adblock::{self, AdblockState, AdblockStatus},
     columns::{
         column_webview, column_webviews, main_window, new_column_id, save_deck, spawn_column,
@@ -347,6 +348,12 @@ pub async fn list_posts(store: State<'_, PostStore>) -> CmdResult<Vec<ScheduledP
 
 #[tauri::command]
 pub async fn create_post<R: Runtime>(app: AppHandle<R>, req: NewPost) -> CmdResult<ScheduledPost> {
+    // Pro gates two things: more than one column at once, and a time.
+    // Posting to a single column right now is free.
+    let distinct = req.targets.iter().map(PostTarget::key).collect::<std::collections::HashSet<_>>().len();
+    if distinct > 1 || req.scheduled_at.is_some() {
+        license::require_pro(&app)?;
+    }
     posts::create(&app, req)
 }
 
@@ -435,4 +442,40 @@ pub async fn discard_media<R: Runtime>(
         media::remove(&app, m);
     }
     Ok(())
+}
+
+// ------------------------------------------------------------------ license
+
+#[tauri::command]
+pub async fn get_license<R: Runtime>(app: AppHandle<R>) -> CmdResult<LicenseStatus> {
+    Ok(license::status(&app))
+}
+
+/// Enters a key. Network round trips happen off the async runtime's workers.
+#[tauri::command]
+pub async fn activate_license<R: Runtime>(app: AppHandle<R>, key: String) -> CmdResult<LicenseStatus> {
+    tauri::async_runtime::spawn_blocking(move || license::activate(&app, &key))
+        .await
+        .map_err(err)?
+}
+
+#[tauri::command]
+pub async fn refresh_license<R: Runtime>(app: AppHandle<R>) -> CmdResult<LicenseStatus> {
+    tauri::async_runtime::spawn_blocking(move || license::refresh(&app))
+        .await
+        .map_err(err)
+}
+
+#[tauri::command]
+pub async fn deactivate_license<R: Runtime>(app: AppHandle<R>) -> CmdResult<LicenseStatus> {
+    tauri::async_runtime::spawn_blocking(move || license::deactivate(&app))
+        .await
+        .map_err(err)?
+}
+
+/// Opens the Polar checkout in the default browser.
+#[tauri::command]
+pub async fn open_checkout() -> CmdResult<()> {
+    let url = license::checkout_url().ok_or("This build has no checkout link configured.")?;
+    open::that_detached(url).map_err(err)
 }
