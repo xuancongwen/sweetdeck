@@ -51,8 +51,11 @@ pub struct PlatformSpec {
     pub default_url: &'static str,
     /// Hosts the column may navigate to (subdomains included).
     pub hosts: &'static [&'static str],
-    /// Redirect-only hosts (link shorteners, SSO) that are allowed to load but
-    /// are never the "home" of a column.
+    /// Hosts that are allowed to load but are never the "home" of a column:
+    /// link shorteners, SSO, and third-party embeds the site puts in iframes.
+    /// The navigation policy runs for every frame, and a blocked `http(s)`
+    /// URL is opened in the system browser, so an iframe from a host missing
+    /// here pops the user's browser on every page load.
     pub passthrough_hosts: &'static [&'static str],
     pub accent: &'static str,
     pub css: &'static str,
@@ -93,7 +96,9 @@ impl Platform {
                 name: "X",
                 default_url: "https://x.com/home",
                 hosts: &["x.com", "twitter.com"],
-                passthrough_hosts: &["t.co", "twimg.com"],
+                // accounts.google.com: the "Continue with Google" button on the
+                // login page is a Google-hosted iframe (`/gsi/button`).
+                passthrough_hosts: &["t.co", "twimg.com", "accounts.google.com"],
                 accent: "#e7e9ea",
                 css: include_str!("../injections/x.css"),
                 js: include_str!("../injections/x.js"),
@@ -132,7 +137,8 @@ impl Platform {
                 name: "LinkedIn",
                 default_url: "https://www.linkedin.com/feed/",
                 hosts: &["linkedin.com"],
-                passthrough_hosts: &["licdn.com", "lnkd.in"],
+                // accounts.google.com: "Continue with Google" iframe on the login page.
+                passthrough_hosts: &["licdn.com", "lnkd.in", "accounts.google.com"],
                 accent: "#0a66c2",
                 css: include_str!("../injections/linkedin.css"),
                 js: include_str!("../injections/linkedin.js"),
