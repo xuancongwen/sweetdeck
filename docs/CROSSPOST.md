@@ -68,7 +68,7 @@ Facebook 63 206, LinkedIn 3 000 — adjust `Platform::char_limit` for X Premium)
 ## Media
 
 Attach images, GIFs or a video from the Compose dialog (**📎 Add media**, or
-drop files onto the dialog). Accepted formats are the ones every supported
+drop files anywhere on the window while composing). Accepted formats are the ones every supported
 composer takes: JPEG, PNG, WebP, GIF, MP4 and MOV, up to 512 MB per file.
 
 | Platform | Per post | Image | GIF | Video |

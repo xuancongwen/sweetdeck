@@ -164,10 +164,14 @@ export interface NewPost {
   media?: MediaAttachment[];
 }
 
-/** Files dropped onto the window arrive as native paths, not File objects. */
-export interface DropEvent {
-  paths: string[];
-}
+/**
+ * Native drag and drop over the shell webview. Files arrive as paths, not
+ * File objects; `enter` / `over` / `leave` let the UI show a drop area while
+ * something is being dragged across the window.
+ */
+export type DragDropEvent =
+  | { type: "enter" | "over" | "leave" }
+  | { type: "drop"; paths: string[] };
 
 export type PostUpdate = ScheduledPost | { id: string; deleted: true };
 
@@ -215,9 +219,11 @@ export const api = {
     invoke<Array<{ Ok: MediaAttachment } | { Err: string }>>("stage_media_paths", { paths }),
   /** Deletes staged files no post refers to. */
   discardMedia: (media: MediaAttachment[]) => invoke<void>("discard_media", { media }),
-  /** Native drops on the shell webview (Tauri swallows the HTML5 drop events). */
-  onDrop: (handler: (e: DropEvent) => void): Promise<UnlistenFn> =>
+  /** Native drag and drop on the shell webview (Tauri swallows the HTML5 drag events). */
+  onDragDrop: (handler: (e: DragDropEvent) => void): Promise<UnlistenFn> =>
     getCurrentWebview().onDragDropEvent((ev) => {
-      if (ev.payload.type === "drop") handler({ paths: ev.payload.paths });
+      const p = ev.payload;
+      if (p.type === "drop") handler({ type: "drop", paths: p.paths });
+      else handler({ type: p.type });
     }),
 };

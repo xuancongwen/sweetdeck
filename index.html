@@ -91,6 +91,10 @@
 
     <!-- Compose: one text, many targets, now or later. -->
     <dialog id="compose-dialog" class="dialog dialog--wide">
+      <!-- Whole-window drop area, shown while a file is dragged over SweetDeck (src/compose.ts). -->
+      <div class="dropzone" id="compose-dropzone" hidden aria-hidden="true">
+        <div class="dropzone__card">📎 Drop to attach to your post</div>
+      </div>
       <form id="compose-form" class="dialog__form" method="dialog">
         <h2 class="dialog__title">Compose</h2>
 
