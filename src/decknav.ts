@@ -27,12 +27,6 @@
 const MIN_THUMB_PX = 40;
 /** Pixels of movement before a press on a tab becomes a drag. */
 const DRAG_THRESHOLD = 5;
-/** A wheel gesture is over once no wheel event has arrived for this long. */
-const WHEEL_QUIET_MS = 120;
-/** ...and the deck has settled once no scroll event has arrived for this long. */
-const SETTLE_QUIET_MS = 160;
-/** After a wheel gesture, snap to the nearest column if it is within this fraction of a step. */
-const SNAP_PROXIMITY = 1 / 3;
 
 export class DeckNav {
   private readonly tabsEl: HTMLElement;
@@ -47,9 +41,6 @@ export class DeckNav {
   private drag: TabDrag | null = null;
   /** Set when a press on a tab turned into a drag, so the click that follows is ignored. */
   private suppressClick = false;
-  /** Timers for the wheel gesture: end of the gesture, then the deck coming to rest. */
-  private wheelTimer = 0;
-  private settleTimer = 0;
 
   constructor(
     private readonly deckEl: HTMLElement,
@@ -64,14 +55,7 @@ export class DeckNav {
     this.track = navEl.querySelector<HTMLElement>('[data-role="track"]')!;
     this.thumb = navEl.querySelector<HTMLElement>('[data-role="thumb"]')!;
 
-    deckEl.addEventListener(
-      "scroll",
-      () => {
-        this.schedule();
-        if (this.wheeling) this.armSettle();
-      },
-      { passive: true },
-    );
+    deckEl.addEventListener("scroll", () => this.schedule(), { passive: true });
     window.addEventListener("resize", () => this.schedule());
 
     // The deck resizes with the window; the columns resize with the width
@@ -125,63 +109,11 @@ export class DeckNav {
   /**
    * Scroll the deck by a wheel delta (the nav rows and the top bar route
    * their wheel events here, since wheel over the native webviews never
-   * reaches the shell).
-   *
-   * CSS snapping is held off for the whole gesture. Each wheel event is a
-   * programmatic scroll, and with `scroll-snap-type` live WebKit answers
-   * every one with its own snap animation, which the next event then
-   * interrupts. Interrupted that way, WebKit's compositor was seen ending up
-   * several hundred px from the position `scrollLeft` reports: the column
-   * headers drew in one place while the thumb and the native webviews, both
-   * placed from `scrollLeft`, sat in another, until the next scroll. So the
-   * gesture runs with snapping off (as the thumb drag does), the nearest
-   * column is snapped to from here once the wheel goes quiet, and snapping
-   * comes back only after the deck has stopped moving.
+   * reaches the shell). Plain free scrolling: the deck does not snap to
+   * columns, so the position is wherever the gesture leaves it.
    */
   scrollByWheel(delta: number): void {
-    if (!this.wheeling) document.body.classList.add("is-wheeling");
-    window.clearTimeout(this.wheelTimer);
-    window.clearTimeout(this.settleTimer);
     this.deckEl.scrollBy({ left: delta });
-    this.wheelTimer = window.setTimeout(() => this.afterWheel(), WHEEL_QUIET_MS);
-  }
-
-  private get wheeling(): boolean {
-    return document.body.classList.contains("is-wheeling");
-  }
-
-  /** The wheel has gone quiet: snap to a nearby column, then wait for the deck to settle. */
-  private afterWheel(): void {
-    const target = this.nearestSnap();
-    const from = this.deckEl.scrollLeft;
-    const d = target === null ? 0 : target - from;
-    if (target !== null && Math.abs(d) >= 1 && Math.abs(d) < this.step() * SNAP_PROXIMITY) {
-      this.deckEl.scrollTo({ left: target, behavior: "smooth" });
-    }
-    this.armSettle();
-  }
-
-  /** Re-enable snapping once no scroll event has arrived for a while. */
-  private armSettle(): void {
-    window.clearTimeout(this.settleTimer);
-    this.settleTimer = window.setTimeout(() => document.body.classList.remove("is-wheeling"), SETTLE_QUIET_MS);
-  }
-
-  /**
-   * The scroll position that aligns the nearest column with the deck's
-   * padding edge, which is where `scroll-snap-align: start` plus
-   * `scroll-padding-inline-start` would put it; null with no columns.
-   */
-  private nearestSnap(): number | null {
-    const pad = parseFloat(getComputedStyle(this.deckEl).paddingLeft) || 0;
-    const maxScroll = Math.max(0, this.deckEl.scrollWidth - this.deckEl.clientWidth);
-    const at = this.deckEl.scrollLeft;
-    let best: number | null = null;
-    for (const s of this.deckEl.querySelectorAll<HTMLElement>(".column")) {
-      const left = Math.min(maxScroll, Math.max(0, s.offsetLeft - pad));
-      if (best === null || Math.abs(left - at) < Math.abs(best - at)) best = left;
-    }
-    return best;
   }
 
   // ----------------------------------------------------------------- tabs

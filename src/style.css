@@ -248,9 +248,10 @@ body.is-scrubbing { cursor: grabbing; }
   overflow-x: scroll;
   overflow-y: hidden;
   padding: var(--gap);
-  scroll-snap-type: x proximity;
-  /* Snap columns to the inside of the gutter, not the scrollport edge. */
-  scroll-padding-inline-start: var(--gap);
+  /* Free scrolling, no scroll snapping: the deck rests wherever a wheel,
+     thumb or keyboard gesture leaves it. (Snapping also made WebKit re-snap
+     after every programmatic scroll, which fought the nav's wheel handling
+     and the drag-to-reorder.) */
 }
 
 /* The deck's own scrollbar is hidden: macOS draws it as an overlay that only
@@ -285,7 +286,6 @@ body.is-scrubbing { cursor: grabbing; }
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
-  scroll-snap-align: start;
   transition: border-color 120ms ease;
 }
 
@@ -344,16 +344,6 @@ body.is-reordering * { cursor: grabbing !important; }
   font-weight: 600;
   pointer-events: none;
 }
-
-/* No snapping while a column is being moved: WebKit re-snaps to follow the
-   snapped column when it changes place in the DOM, which scrolled the deck a
-   whole column mid-drag. Nor while the thumb is dragged or a wheel gesture
-   is scrolling the deck (see DeckNav.scrollByWheel): WebKit's snap
-   animations, interrupted by the next programmatic scroll, left the
-   compositor and `scrollLeft` disagreeing about where the deck was. */
-body.is-reordering .deck,
-body.is-scrubbing .deck,
-body.is-wheeling .deck { scroll-snap-type: none; }
 
 /* Columns slide aside as the pointer crosses them. */
 body.is-reordering .column {

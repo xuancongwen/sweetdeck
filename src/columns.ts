@@ -176,7 +176,7 @@ export class ColumnManager {
     const known = new Set(before);
     const full = [...order.filter((id) => known.has(id)), ...before.filter((id) => !order.includes(id))];
     if (full.every((id, i) => id === before[i])) return;
-    // Moving nodes must not move the viewport (scroll anchoring / snapping).
+    // Moving nodes must not move the viewport (scroll anchoring).
     const scrollLeft = this.deckEl.scrollLeft;
     this.applyOrder(full);
     if (this.deckEl.scrollLeft !== scrollLeft) this.deckEl.scrollLeft = scrollLeft;

@@ -156,7 +156,7 @@ async function boot(): Promise<void> {
 
   // Wheel events over native webviews never reach the shell, but a vertical
   // wheel over the top bar translates to horizontal scrolling (through the
-  // nav, which keeps CSS snapping out of the gesture's way).
+  // nav, which owns deck scrolling).
   document.getElementById("topbar")!.addEventListener(
     "wheel",
     (e) => {
