@@ -108,6 +108,18 @@ async function boot(): Promise<void> {
     { passive: true },
   );
 
+  // The shell is a WKWebView too, so right-clicking its chrome would pop
+  // WebKit's page menu (Reload, Back, Open in New Window…). Keep the menu
+  // only where its editing items earn their place: fields and selected text.
+  document.addEventListener("contextmenu", (e) => {
+    const target = e.target as HTMLElement | null;
+    const editable = Boolean(
+      target?.closest("textarea, input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=file]), [contenteditable]"),
+    );
+    const selected = !(window.getSelection()?.isCollapsed ?? true);
+    if (!editable && !selected) e.preventDefault();
+  });
+
   window.addEventListener("keydown", (e) => {
     if (e.shiftKey && e.key === "ArrowLeft") scrollBy(-1);
     if (e.shiftKey && e.key === "ArrowRight") scrollBy(1);
