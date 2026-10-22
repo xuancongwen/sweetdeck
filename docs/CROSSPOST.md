@@ -26,12 +26,15 @@ Compose dialog ──create_post──▶ posts.json (pending)
 | X | `https://x.com/intent/post?text=…` | `[data-testid="tweetButton"]` |
 | Threads | `https://www.threads.com/intent/post?text=…` | dialog button labelled *Post* |
 | LinkedIn | `https://www.linkedin.com/feed/?shareActive=true&text=…` | `.share-actions__primary-action` or the share-box button labelled *Post* |
-| Facebook | — | not supported: Facebook only offers link sharing (`sharer.php?u=`), never a pre-filled text post |
+| Facebook | `https://www.facebook.com/` (no text intent exists; `sharer.php?u=` only shares a link) | the poster taps *What's on your mind?*, types the text with `insertText`, then clicks the button labelled *Post* |
 
-Why intent URLs instead of typing into the editor: the platforms maintain
-these entry points for "share" buttons across the web, and they put the text
-into the composer through the site's own state management. Simulating
-keystrokes into Draft.js / Lexical / TipTap editors is far more fragile.
+Why intent URLs wherever they exist: the platforms maintain these entry
+points for "share" buttons across the web, and they put the text into the
+composer through the site's own state management. Simulating input into
+Draft.js / Lexical / TipTap editors is more fragile, so only Facebook does it.
+There the poster uses `document.execCommand("insertText")`, which WebKit turns
+into the same `beforeinput` events a keyboard produces, and verifies the
+editor really contains the text before pressing Post.
 
 The poster webview is a child of the main window parked off-screen, created
 with the **same profile** as the column you chose, so it reuses that column's
@@ -44,10 +47,11 @@ The Compose dialog offers one target per column (each column is its own
 login). That is deliberate: a target is a
 logged-in session, and columns are where you log in. Add a column, log in,
 and it becomes available for posting. Platforms whose `PlatformInfo.crosspost`
-is `false` (Facebook) never appear as targets.
+is `false` (none today; the flag is for a platform without a poster recipe)
+never appear as targets.
 
 Character limits are enforced before queueing (X 280, Threads 500,
-LinkedIn 3 000 — adjust `Platform::char_limit` for X Premium).
+Facebook 63 206, LinkedIn 3 000 — adjust `Platform::char_limit` for X Premium).
 
 ## Scheduling
 
@@ -72,6 +76,7 @@ composer takes: JPEG, PNG, WebP, GIF, MP4 and MOV, up to 512 MB per file.
 | X | 4 images, or 1 GIF / video alone | 5 MB | 15 MB | 512 MB |
 | Threads | 20, mixed | 8 MB | 8 MB | 1 GB |
 | LinkedIn | 20 images, or 1 video alone | 8 MB | — | 512 MB (SweetDeck's cap) |
+| Facebook | 10, mixed | 30 MB | — | 1 GB |
 
 The limits live in `Platform::media_limits`; the Compose dialog shows which
 selected target a given set of files is too much for, and `create_post`

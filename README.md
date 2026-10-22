@@ -106,7 +106,8 @@ cd src-tauri && cargo check && cargo clippy
 * Links that leave a platform open in your default browser.
 * **Compose** (Ctrl+Shift+N) writes one post to any set of your columns, now
   or at a scheduled time; **Posts** shows the queue and per-target results.
-  Facebook is column-only (it has no text share intent).
+  Facebook has no text share intent, so its poster opens the composer and
+  types the text itself.
   See [docs/CROSSPOST.md](docs/CROSSPOST.md).
 
 Your layout is stored in `deck.json` under the app config directory

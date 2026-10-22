@@ -309,7 +309,8 @@ mod tests {
     fn threads_mixes_and_linkedin_refuses_gifs() {
         assert!(check(Platform::Threads, &[att(MediaKind::Video, 1024), att(MediaKind::Image, 1024)]).is_ok());
         assert!(check(Platform::Linkedin, &[att(MediaKind::Gif, 1024)]).is_err());
-        assert!(check(Platform::Facebook, &[att(MediaKind::Image, 1024)]).is_err());
+        assert!(check(Platform::Facebook, &[att(MediaKind::Image, 1024), att(MediaKind::Video, 1024)]).is_ok());
+        assert!(check(Platform::Facebook, &[att(MediaKind::Gif, 1024)]).is_err());
     }
 
     #[test]

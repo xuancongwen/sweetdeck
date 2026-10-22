@@ -125,23 +125,25 @@ impl Platform {
                 video_bytes: 5 * 1024 * MB,
                 mixed: false,
             },
-            // Not a crosspost target.
+            // Photos and videos may share a post. Animated GIFs are only
+            // offered through the GIF picker, not as uploads.
             Platform::Facebook => MediaLimits {
-                max_items: 0,
-                image_bytes: 0,
+                max_items: 10,
+                image_bytes: 30 * MB,
                 gif_bytes: 0,
-                video_bytes: 0,
-                mixed: false,
+                video_bytes: 1024 * MB,
+                mixed: true,
             },
         }
     }
 
-    /// Whether the platform exposes a share-intent URL that pre-fills a text
-    /// post, which is what the crossposter relies on (see `intent_url`).
-    /// Facebook only offers link sharing (`sharer.php?u=…`), so it is a
-    /// column-only platform.
+    /// Whether `injections/poster.js` has a recipe for the platform's own
+    /// composer. Every platform does today; the flag stays so a new column
+    /// platform can ship before its poster recipe (see `poster_url`).
     pub fn supports_crosspost(self) -> bool {
-        !matches!(self, Platform::Facebook)
+        match self {
+            Platform::X | Platform::Threads | Platform::Facebook | Platform::Linkedin => true,
+        }
     }
 
     pub fn spec(self) -> PlatformSpec {
@@ -196,7 +198,16 @@ impl Platform {
                 default_url: "https://www.linkedin.com/feed/",
                 hosts: &["linkedin.com"],
                 // accounts.google.com: "Continue with Google" iframe on the login page.
-                passthrough_hosts: &["licdn.com", "lnkd.in", "accounts.google.com"],
+                // protechts.net: HUMAN Security's bot-detection frame; profile
+                // pages embed it. cedexis.com: a CDN-performance beacon frame
+                // loaded alongside it. Blocking either bounces it to the browser.
+                passthrough_hosts: &[
+                    "licdn.com",
+                    "lnkd.in",
+                    "accounts.google.com",
+                    "protechts.net",
+                    "cedexis.com",
+                ],
                 passthrough_prefixes: &[],
                 accent: "#0a66c2",
                 css: include_str!("../injections/linkedin.css"),
@@ -318,18 +329,22 @@ pub fn validate_home_url(platform: Platform, raw: Option<&str>) -> Result<Url, S
 /// The platform's "share intent" URL: opens its composer pre-filled with `text`.
 /// This is the only way SweetDeck puts text into a composer — no typing is
 /// simulated, so it survives editor rewrites on the sites.
-pub fn intent_url(platform: Platform, text: &str) -> Result<Url, String> {
-    let base = match platform {
-        Platform::X => "https://x.com/intent/post",
-        Platform::Threads => "https://www.threads.com/intent/post",
+/// Where a poster webview starts for `platform`. Sites with a share intent
+/// get the text pre-filled through the URL; Facebook has none for text
+/// posts (`sharer.php` only takes a link), so its poster opens the home
+/// feed and `poster.js` opens the composer and types the text itself.
+pub fn poster_url(platform: Platform, text: &str) -> Result<Url, String> {
+    let (base, prefill) = match platform {
+        Platform::X => ("https://x.com/intent/post", true),
+        Platform::Threads => ("https://www.threads.com/intent/post", true),
         // `shareActive=true` opens the feed's share box; `text` pre-fills it.
-        Platform::Linkedin => "https://www.linkedin.com/feed/?shareActive=true",
-        Platform::Facebook => {
-            return Err("Facebook has no share intent for text posts; post from the column instead".into())
-        }
+        Platform::Linkedin => ("https://www.linkedin.com/feed/?shareActive=true", true),
+        Platform::Facebook => ("https://www.facebook.com/", false),
     };
     let mut url = Url::parse(base).map_err(|e| e.to_string())?;
-    url.query_pairs_mut().append_pair("text", text);
+    if prefill {
+        url.query_pairs_mut().append_pair("text", text);
+    }
     Ok(url)
 }
 
@@ -342,6 +357,15 @@ mod tests {
     }
 
     #[test]
+    fn poster_urls_prefill_through_intents_except_facebook() {
+        let x = poster_url(Platform::X, "hi there").unwrap();
+        assert_eq!(x.as_str(), "https://x.com/intent/post?text=hi+there");
+        let fb = poster_url(Platform::Facebook, "hi there").unwrap();
+        assert_eq!(fb.as_str(), "https://www.facebook.com/");
+        assert!(Platform::Facebook.supports_crosspost());
+    }
+
+    #[test]
     fn captcha_frames_load_but_other_google_urls_leave_the_column() {
         assert!(allows(Platform::Facebook, "https://www.google.com/recaptcha/api2/anchor?ar=1&k=abc"));
         assert!(allows(Platform::Facebook, "https://www.google.com/recaptcha/enterprise/anchor?k=abc"));
@@ -349,5 +373,13 @@ mod tests {
         assert!(!allows(Platform::Facebook, "https://www.google.com/search?q=sweetdeck"));
         assert!(!allows(Platform::X, "https://www.google.com/recaptcha/api2/anchor"));
         assert!(allows(Platform::Facebook, "https://m.facebook.com/checkpoint/"));
+    }
+
+    #[test]
+    fn linkedin_profile_frames_load_in_the_column() {
+        assert!(allows(Platform::Linkedin, "https://li.protechts.net/index.html?ts=1&app_id=x"));
+        assert!(allows(Platform::Linkedin, "https://radar.cedexis.com/1/11326/radar.html"));
+        assert!(!allows(Platform::X, "https://li.protechts.net/index.html"));
+        assert!(!allows(Platform::Linkedin, "https://example.com/"));
     }
 }
