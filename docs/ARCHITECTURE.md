@@ -58,8 +58,11 @@ Consequences worth knowing:
   remembers that flag (`DeckState::columns_hidden`) so layout frames do not
   re-show them.
 * Wheel/keyboard events over a column go to that site, not the shell. Deck
-  scrolling is available from the top bar, column headers, ◀ ▶ buttons and
-  Shift+←/→.
+  scrolling is available from the deck scrollbar under the top bar
+  (`src/scrollbar.ts`: a minimap of the columns with a draggable frame over
+  the visible part), a wheel over the top bar or column headers, and
+  Shift+←/→. The deck's own WebKit scrollbar is hidden: macOS draws it as an
+  overlay that only shows while scrolling, and it sat under the webviews.
 * Reordering never recreates a webview; the DOM nodes are re-appended and the
   next layout frame moves the native views.
 * Header drag-to-reorder uses pointer capture, not HTML5 drag-and-drop. An

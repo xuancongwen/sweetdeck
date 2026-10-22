@@ -9,7 +9,9 @@ client, embedded as a native WebKit view and stripped down to its timeline.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ ▤ SweetDeck        ◀ ▶  Width ───●──── 420                 ＋ Add column │
+│ ▤ SweetDeck             Width ───●──── 420                 ＋ Add column │
+├──────────────────────────────────────────────────────────────────────────┤
+│ ▐▌ X  Home ▐▌ Threads ▐▌ Facebook ▐  LinkedIn    Mastodon   Bluesky      │
 ├──────────────┬──────────────┬──────────────┬──────────────┬─────────────┤
 │ X  Home      │ Threads      │ Facebook     │ LinkedIn     │             │
 │ ⌂ ← ↻ ☰ ◁ ▷ ✕│ ⌂ ← ↻ ☰ ◁ ▷ ✕│ ⌂ ← ↻ ☰ ◁ ▷ ✕│ ⌂ ← ↻ ☰ ◁ ▷ ✕│             │
@@ -88,8 +90,10 @@ cd src-tauri && cargo check && cargo clippy
   need a feature the phone version lacks.
 * **Column header**: ⌂ home · ← back · ↻ reload · ☰ show/hide the site's own
   nav · ◁ ▷ move · ✕ remove. Drag a header to reorder.
-* **Scrolling the deck**: ◀ ▶ buttons, Shift+←/→, or a mouse wheel over the top
-  bar. (Wheel events over a native webview go to that site.)
+* **Scrolling the deck**: the bar under the top bar is a map of the columns
+  with a frame over the visible part — drag the frame, click a column to jump
+  to it, or use the mouse wheel over it. Shift+←/→ also work. (Wheel events
+  over a native webview go to that site.)
 * **Width** slider resizes every column; sites re-flow to their mobile layout.
 * **🛡 Adblock** turns the bundled ad/tracker blocker on or off for all
   columns (they reload). Blue = on, pulsing = compiling the lists (first

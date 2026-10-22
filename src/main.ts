@@ -12,6 +12,7 @@ import { AddColumnDialog } from "./dialog";
 import { ColumnManager } from "./columns";
 import { ComposeDialog, PostsDialog } from "./compose";
 import { LayoutEngine } from "./layout";
+import { DeckScrollbar } from "./scrollbar";
 
 async function boot(): Promise<void> {
   const deckEl = document.getElementById("deck") as HTMLElement;
@@ -82,10 +83,9 @@ async function boot(): Promise<void> {
   widthInput.addEventListener("input", () => applyColumnWidth(Number(widthInput.value), layout, false));
   widthInput.addEventListener("change", () => applyColumnWidth(Number(widthInput.value), layout, true));
 
-  const scrollBy = (dir: -1 | 1) =>
-    deckEl.scrollBy({ left: dir * (Number(widthInput.value) + 8), behavior: "smooth" });
-  document.getElementById("scroll-left")!.addEventListener("click", () => scrollBy(-1));
-  document.getElementById("scroll-right")!.addEventListener("click", () => scrollBy(1));
+  const columnStep = () => Number(widthInput.value) + 8;
+  const scrollBy = (dir: -1 | 1) => deckEl.scrollBy({ left: dir * columnStep(), behavior: "smooth" });
+  new DeckScrollbar(deckEl, document.getElementById("deckbar")!, columnStep);
 
   // Wheel events over native webviews never reach the shell, but a vertical
   // wheel over the column headers / top bar translates to horizontal scrolling.
