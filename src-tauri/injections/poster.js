@@ -2,19 +2,32 @@
  * SweetDeck poster — drives a platform's own composer to publish one post.
  *
  * Loaded (instead of the column cleaners) into a hidden "poster" webview
- * that was navigated to the platform's share-intent URL with the text
- * pre-filled. `SD_CONFIG = { mode: "poster", platform, text }`.
+ * that was navigated to the platform's poster URL — the share-intent URL
+ * with the text pre-filled where the site has one, its home feed otherwise.
+ * `SD_CONFIG = { mode: "poster", platform, text }`.
  *
  * State machine, polled by Rust through `window.__sdPoster.status`:
- *   waiting  → composer not found yet (or still loading)
- *   ready    → composer found with the text in it; Post button clicked
- *   posting  → waiting for the composer to go away / an error toast
+ *   waiting  → composer not found yet (or still loading / being filled)
+ *   posting  → composer had the text; Post clicked; waiting for it to go
+ *              away or for an error toast
  *   posted   → success
  *   error    → `message` says why (not logged in, text missing, timeout…)
  *
- * The script never types: the intent URL already placed the text. It only
- * verifies the text is present and clicks the site's own button, which
- * keeps it robust against editor implementations (Draft.js, Lexical, TipTap).
+ * One adapter per site, in SITES. Required hooks:
+ *   loggedOut()  the page is a login wall
+ *   composer()   the editor element (textarea or contenteditable) or null
+ *   submit()     the site's Post button or null
+ *   done()       the post went through (composer gone, feed back…)
+ *   error()      an error message shown by the site, or null
+ * Optional hooks, for sites whose URL cannot pre-fill the text:
+ *   open()       bring the composer up (click "What's on your mind?"…);
+ *                called every few seconds while composer() is null
+ *   fill(el, t)  put the text into the editor; retried a few times until
+ *                composer() contains it
+ * Prefer the intent URL whenever a site offers one: the site then places
+ * the text through its own state management, which is far more robust than
+ * driving a Draft.js / Lexical / TipTap editor. Only adapters without that
+ * option type, and the loop verifies the text really landed before posting.
  * ========================================================================== */
 (() => {
   const CFG = SD_CONFIG;
@@ -38,6 +51,48 @@
     Array.from(document.querySelectorAll(selector)).find((el) => re.test(norm(el.textContent)));
   const enabled = (el) =>
     el && !el.disabled && el.getAttribute("aria-disabled") !== "true" && el.offsetParent !== null;
+  const visible = (el) => !!el && el.offsetParent !== null;
+  const labelOf = (el) => norm(el.getAttribute("aria-label") || el.getAttribute("placeholder") || el.textContent);
+  const click = (el) => {
+    const target = el.closest('[role="button"], button, a') || el;
+    target.click();
+  };
+
+  /* Type `text` into an editor the way a keyboard would. For contenteditable
+   * editors `execCommand("insertText")` makes WebKit fire the same
+   * `beforeinput`/`input` events as typing, which Lexical, Draft.js and
+   * TipTap all handle; a synthetic `beforeinput` is the fallback. Plain
+   * textareas get the native value setter plus an `input` event so React
+   * notices. */
+  const typeInto = (el, text) => {
+    el.focus();
+    if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
+      const proto = Object.getPrototypeOf(el);
+      const setter = Object.getOwnPropertyDescriptor(proto, "value");
+      if (setter && setter.set) setter.set.call(el, text);
+      else el.value = text;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      return;
+    }
+    const sel = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    let ok = false;
+    try {
+      ok = document.execCommand("insertText", false, text);
+    } catch (_) {
+      ok = false;
+    }
+    if (ok && hasText(el)) return;
+    const ev = new InputEvent("beforeinput", { inputType: "insertText", data: text, bubbles: true, cancelable: true });
+    const handled = !el.dispatchEvent(ev); // a framework that handles beforeinput cancels it
+    if (!handled && !hasText(el)) {
+      el.textContent = text;
+      el.dispatchEvent(new InputEvent("input", { inputType: "insertText", data: text, bubbles: true }));
+    }
+  };
 
   /* ---- per-site recipes -------------------------------------------------- */
   const SITES = {
@@ -64,6 +119,41 @@
       error: () => {
         const t = byText('[role="alert"], [role="dialog"] span', /(something went wrong|try again|couldn.t)/i);
         return t ? norm(t.textContent) : null;
+      },
+    },
+    facebook: {
+      // No text share intent exists, so the poster starts on the home feed,
+      // taps the composer entry and types. With the (default) iPhone UA the
+      // composer is a full page; with the desktop UA it is a dialog over the
+      // feed. Both use a Lexical contenteditable labelled "What's on your
+      // mind…"; comment boxes on the feed are labelled differently.
+      loggedOut: () =>
+        /^\/(login|checkpoint|recover|r\.php)/.test(location.pathname) ||
+        !!document.querySelector('#login_form, form[action*="/login"] input[name="pass"], input[name="pass"][type="password"]'),
+      open: () => {
+        const trigger = Array.from(document.querySelectorAll('[role="button"], a, span, textarea')).find(
+          (el) => !el.isContentEditable && visible(el) && /what'?s on your mind|create (a )?post|write something/i.test(labelOf(el)),
+        );
+        if (trigger) click(trigger);
+      },
+      composer: () => {
+        const boxes = Array.from(document.querySelectorAll('[role="textbox"][contenteditable="true"], textarea')).filter(visible);
+        return (
+          boxes.find((el) => /what'?s on your mind|write something|create (a )?post/i.test(labelOf(el))) ||
+          boxes.find((el) => el.closest('[role="dialog"], form') || /composer/.test(location.pathname)) ||
+          null
+        );
+      },
+      fill: typeInto,
+      submit: () =>
+        document.querySelector('[role="dialog"] [role="button"][aria-label="Post"], [role="dialog"] button[aria-label="Post"]') ||
+        byText('[role="dialog"] [role="button"], [role="dialog"] button', /^post$/i) ||
+        document.querySelector('[role="button"][aria-label="Post"], button[aria-label="Post"]') ||
+        byText('[role="button"], button', /^post$/i),
+      done: () => !SITES.facebook.composer(),
+      error: () => {
+        const t = byText('[role="alert"], [role="dialog"] span, [role="dialog"] div', /(something went wrong|try again|couldn.t (post|publish)|unable to post|blocked)/i);
+        return t && norm(t.textContent).length < 300 ? norm(t.textContent) : null;
       },
     },
     linkedin: {
@@ -95,7 +185,13 @@
   /* ---- loop -------------------------------------------------------------- */
   const COMPOSER_TIMEOUT = 45_000; // composer must appear with the text
   const POST_TIMEOUT = 20_000; // composer must go away after clicking
+  const OPEN_EVERY = 3_000; // between attempts to bring the composer up
+  const FILL_EVERY = 2_500; // between attempts to type the text
+  const MAX_FILLS = 3;
   let clickedAt = 0;
+  let openedAt = 0;
+  let filledAt = 0;
+  let fills = 0;
 
   const tick = () => {
     try {
@@ -104,19 +200,33 @@
       if (site.loggedOut()) return set("error", "not logged in on this profile — log in from the column first");
 
       if (status.state === "waiting") {
+        const now = Date.now();
         const c = site.composer();
         if (c && hasText(c)) {
           const btn = site.submit();
           if (enabled(btn)) {
             btn.click();
-            clickedAt = Date.now();
+            clickedAt = now;
             set("posting", "clicked post");
             return;
           }
-        } else if (c && Date.now() - status.since > 8_000 && norm(c.value ?? c.textContent) === "") {
+        } else if (c && site.fill) {
+          // The URL could not pre-fill the text; the adapter types it.
+          if (fills >= MAX_FILLS && now - filledAt > FILL_EVERY) {
+            return set("error", "could not type the text into the composer — editor changed?");
+          }
+          if (now - filledAt > FILL_EVERY && fills < MAX_FILLS) {
+            fills++;
+            filledAt = now;
+            site.fill(c, CFG.text);
+          }
+        } else if (c && now - status.since > 8_000 && norm(c.value ?? c.textContent) === "") {
           return set("error", "composer opened but the text did not pre-fill");
+        } else if (!c && site.open && now - openedAt > OPEN_EVERY && document.readyState !== "loading") {
+          openedAt = now;
+          site.open();
         }
-        if (Date.now() - status.since > COMPOSER_TIMEOUT) {
+        if (now - status.since > COMPOSER_TIMEOUT) {
           return set("error", c ? "post button never became enabled" : "composer not found — not logged in on this profile, or selectors changed");
         }
         return;

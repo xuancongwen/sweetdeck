@@ -8,10 +8,12 @@
 //! 2. It navigates to the platform's *share intent* URL
 //!    (`x.com/intent/post?text=…`, `threads.com/intent/post?text=…`,
 //!    `linkedin.com/feed/?shareActive=true&text=…`), which opens
-//!    the site's own composer pre-filled. No DOM typing is simulated.
-//! 3. `injections/poster.js` (document-start script) waits for the composer,
-//!    verifies the text landed, clicks the site's Post button and records a
-//!    status in `window.__sdPoster.status`.
+//!    the site's own composer pre-filled. Facebook has no text intent, so
+//!    its poster starts on the home feed instead (see `poster_url`).
+//! 3. `injections/poster.js` (document-start script) waits for the composer
+//!    (opening it and typing the text where the URL could not), verifies the
+//!    text landed, clicks the site's Post button and records a status in
+//!    `window.__sdPoster.status`.
 //! 4. Rust polls that status with `Webview::eval_with_callback` (the remote
 //!    page has no IPC), records the outcome and closes the poster.
 //!
@@ -40,7 +42,7 @@ use crate::{
     adblock,
     columns::{apply_profile, main_window, new_column_id, DeckError, SHELL_WEBVIEW},
     injection,
-    platforms::{intent_url, NavPolicy, Platform, UserAgentKind},
+    platforms::{poster_url, NavPolicy, Platform, UserAgentKind},
 };
 
 const POSTS_FILE: &str = "posts.json";
@@ -476,7 +478,7 @@ struct PosterStatus {
 }
 
 fn post_to_target<R: Runtime>(app: &AppHandle<R>, text: &str, target: &PostTarget) -> Result<String, String> {
-    let url = intent_url(target.platform, text)?;
+    let url = poster_url(target.platform, text)?;
     let policy = NavPolicy::for_platform(target.platform);
     let label = format!("post-{}", new_column_id());
 

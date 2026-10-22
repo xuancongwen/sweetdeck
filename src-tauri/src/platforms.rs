@@ -95,12 +95,13 @@ impl Platform {
         }
     }
 
-    /// Whether the platform exposes a share-intent URL that pre-fills a text
-    /// post, which is what the crossposter relies on (see `intent_url`).
-    /// Facebook only offers link sharing (`sharer.php?u=…`), so it is a
-    /// column-only platform.
+    /// Whether `injections/poster.js` has a recipe for the platform's own
+    /// composer. Every platform does today; the flag stays so a new column
+    /// platform can ship before its poster recipe (see `poster_url`).
     pub fn supports_crosspost(self) -> bool {
-        !matches!(self, Platform::Facebook)
+        match self {
+            Platform::X | Platform::Threads | Platform::Facebook | Platform::Linkedin => true,
+        }
     }
 
     pub fn spec(self) -> PlatformSpec {
@@ -258,18 +259,22 @@ pub fn validate_home_url(platform: Platform, raw: Option<&str>) -> Result<Url, S
 /// The platform's "share intent" URL: opens its composer pre-filled with `text`.
 /// This is the only way SweetDeck puts text into a composer — no typing is
 /// simulated, so it survives editor rewrites on the sites.
-pub fn intent_url(platform: Platform, text: &str) -> Result<Url, String> {
-    let base = match platform {
-        Platform::X => "https://x.com/intent/post",
-        Platform::Threads => "https://www.threads.com/intent/post",
+/// Where a poster webview starts for `platform`. Sites with a share intent
+/// get the text pre-filled through the URL; Facebook has none for text
+/// posts (`sharer.php` only takes a link), so its poster opens the home
+/// feed and `poster.js` opens the composer and types the text itself.
+pub fn poster_url(platform: Platform, text: &str) -> Result<Url, String> {
+    let (base, prefill) = match platform {
+        Platform::X => ("https://x.com/intent/post", true),
+        Platform::Threads => ("https://www.threads.com/intent/post", true),
         // `shareActive=true` opens the feed's share box; `text` pre-fills it.
-        Platform::Linkedin => "https://www.linkedin.com/feed/?shareActive=true",
-        Platform::Facebook => {
-            return Err("Facebook has no share intent for text posts; post from the column instead".into())
-        }
+        Platform::Linkedin => ("https://www.linkedin.com/feed/?shareActive=true", true),
+        Platform::Facebook => ("https://www.facebook.com/", false),
     };
     let mut url = Url::parse(base).map_err(|e| e.to_string())?;
-    url.query_pairs_mut().append_pair("text", text);
+    if prefill {
+        url.query_pairs_mut().append_pair("text", text);
+    }
     Ok(url)
 }
 
@@ -279,6 +284,15 @@ mod tests {
 
     fn allows(platform: Platform, url: &str) -> bool {
         NavPolicy::for_platform(platform).allows(&Url::parse(url).unwrap())
+    }
+
+    #[test]
+    fn poster_urls_prefill_through_intents_except_facebook() {
+        let x = poster_url(Platform::X, "hi there").unwrap();
+        assert_eq!(x.as_str(), "https://x.com/intent/post?text=hi+there");
+        let fb = poster_url(Platform::Facebook, "hi there").unwrap();
+        assert_eq!(fb.as_str(), "https://www.facebook.com/");
+        assert!(Platform::Facebook.supports_crosspost());
     }
 
     #[test]
