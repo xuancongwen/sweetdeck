@@ -55,7 +55,6 @@ pub fn run() {
             commands::retry_post,
             commands::delete_post,
             commands::stage_media,
-            commands::stage_media_paths,
             commands::discard_media,
         ])
         .setup(|app| {
@@ -82,10 +81,16 @@ pub fn run() {
             //    under a frozen prototype those strict-mode writes throw, which
             //    stalled Facebook sign-in.
             window.add_child(
+                //    Tauri's native drag-drop handler is off: it would swallow
+                //    every drag and report bare paths, and only for drags that
+                //    carry paths (not Photos or browser images). WebKit handles
+                //    the drag instead and the shell's HTML5 handlers receive
+                //    `File` objects (see src/compose.ts).
                 WebviewBuilder::new(SHELL_WEBVIEW, WebviewUrl::App(Default::default()))
                     .initialization_script("Object.freeze(Object.prototype);")
                     .auto_resize()
-                    .zoom_hotkeys_enabled(false),
+                    .zoom_hotkeys_enabled(false)
+                    .disable_drag_drop_handler(),
                 LogicalPosition::new(0.0, 0.0),
                 LogicalSize::new(size.width, size.height),
             )?;

@@ -151,23 +151,17 @@ export class ComposeDialog {
     });
     // While composing, the whole window is the drop area: the columns are
     // hidden behind the modal, so a file dragged anywhere over SweetDeck
-    // raises the overlay and lands in the post wherever it is let go.
-    // Tauri's native drag-drop handler delivers drags and drops as paths and
-    // swallows the HTML5 events; the HTML5 handlers on the document cover a
-    // build where it is off.
-    void api.onDragDrop((ev) => {
-      if (!this.dialog.open) return;
-      if (ev.type === "drop") {
-        this.setDropping(false);
-        void this.addPaths(ev.paths);
-      } else {
-        this.setDropping(ev.type !== "leave");
-      }
-    });
+    // raises the overlay and lands in the post wherever it is let go. The
+    // shell webview runs without Tauri's native drag handler (lib.rs), so
+    // these are ordinary HTML5 events with `File` objects — which also
+    // covers drags that carry no path, such as images from Photos or a
+    // browser. Outside composing a drop is swallowed, never navigated to.
+    const dragging = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
     for (const type of ["dragenter", "dragover"] as const) {
       document.addEventListener(type, (e) => {
-        if (!this.dialog.open) return;
         e.preventDefault();
+        if (!this.dialog.open || !dragging(e)) return;
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
         this.setDropping(true);
       });
     }
@@ -176,9 +170,9 @@ export class ComposeDialog {
       if (e.relatedTarget === null) this.setDropping(false);
     });
     document.addEventListener("drop", (e) => {
-      if (!this.dialog.open) return;
       e.preventDefault();
       this.setDropping(false);
+      if (!this.dialog.open) return;
       void this.addFiles([...(e.dataTransfer?.files ?? [])]);
     });
     // Closing the dialog any way (Cancel, Esc, a successful post) tidies up:
@@ -303,27 +297,6 @@ export class ComposeDialog {
       }
     } finally {
       this.staging -= files.length;
-      this.attachBtn.disabled = false;
-      this.renderMedia();
-      this.updateCounter();
-    }
-    if (errors.length) alert(`Could not attach:\n${errors.join("\n")}`);
-  }
-
-  private async addPaths(paths: string[]): Promise<void> {
-    if (paths.length === 0) return;
-    this.staging += paths.length;
-    this.attachBtn.disabled = true;
-    const errors: string[] = [];
-    try {
-      for (const r of await api.stageMediaPaths(paths)) {
-        if ("Ok" in r) this.media.push({ media: r.Ok, preview: null });
-        else errors.push(r.Err);
-      }
-    } catch (err) {
-      errors.push(String(err));
-    } finally {
-      this.staging -= paths.length;
       this.attachBtn.disabled = false;
       this.renderMedia();
       this.updateCounter();

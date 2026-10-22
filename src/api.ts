@@ -7,7 +7,6 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { getCurrentWebview } from "@tauri-apps/api/webview";
 
 export type Platform = "x" | "threads" | "facebook" | "linkedin";
 export type UserAgentKind = "desktop" | "mobile";
@@ -164,14 +163,6 @@ export interface NewPost {
   media?: MediaAttachment[];
 }
 
-/**
- * Native drag and drop over the shell webview. Files arrive as paths, not
- * File objects; `enter` / `over` / `leave` let the UI show a drop area while
- * something is being dragged across the window.
- */
-export type DragDropEvent =
-  | { type: "enter" | "over" | "leave" }
-  | { type: "drop"; paths: string[] };
 
 export type PostUpdate = ScheduledPost | { id: string; deleted: true };
 
@@ -214,16 +205,6 @@ export const api = {
     invoke<MediaAttachment>("stage_media", new Uint8Array(await file.arrayBuffer()), {
       headers: { "x-sd-name": encodeURIComponent(file.name), "x-sd-type": file.type },
     }),
-  /** Copies files by path (drag and drop). One result per path, in order. */
-  stageMediaPaths: (paths: string[]) =>
-    invoke<Array<{ Ok: MediaAttachment } | { Err: string }>>("stage_media_paths", { paths }),
   /** Deletes staged files no post refers to. */
   discardMedia: (media: MediaAttachment[]) => invoke<void>("discard_media", { media }),
-  /** Native drag and drop on the shell webview (Tauri swallows the HTML5 drag events). */
-  onDragDrop: (handler: (e: DragDropEvent) => void): Promise<UnlistenFn> =>
-    getCurrentWebview().onDragDropEvent((ev) => {
-      const p = ev.payload;
-      if (p.type === "drop") handler({ type: "drop", paths: p.paths });
-      else handler({ type: p.type });
-    }),
 };

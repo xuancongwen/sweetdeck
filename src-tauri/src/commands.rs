@@ -383,19 +383,6 @@ pub async fn stage_media<R: Runtime>(
     media::stage(&app, &name, &mime, bytes)
 }
 
-/// Copies files dropped onto the window (Tauri delivers drops as paths).
-/// Each path is reported separately so one bad file does not lose the rest.
-#[tauri::command]
-pub async fn stage_media_paths<R: Runtime>(
-    app: AppHandle<R>,
-    paths: Vec<String>,
-) -> CmdResult<Vec<Result<MediaAttachment, String>>> {
-    Ok(paths
-        .iter()
-        .map(|p| media::stage_path(&app, std::path::Path::new(p)))
-        .collect())
-}
-
 /// Removes staged files the user took back out of the Compose dialog (or
 /// left behind by closing it). Files a queued post refers to are kept.
 #[tauri::command]
