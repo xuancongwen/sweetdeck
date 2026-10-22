@@ -36,6 +36,16 @@ pub const DESKTOP_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Ap
 /// "open in app" prompts are removed by the injections.
 pub const MOBILE_UA: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1";
 
+/// Google reCAPTCHA frames. Meta's security checkpoints embed them; the
+/// navigation policy sees every frame, so without these the challenge frame
+/// is cancelled (and bounced to the browser) and the page waits forever.
+const RECAPTCHA_FRAMES: &[&str] = &[
+    "https://www.google.com/recaptcha/",
+    "https://www.recaptcha.net/recaptcha/",
+    "https://recaptcha.net/recaptcha/",
+    "https://www.gstatic.com/recaptcha/",
+];
+
 impl UserAgentKind {
     pub fn as_str(self) -> &'static str {
         match self {
@@ -51,9 +61,16 @@ pub struct PlatformSpec {
     pub default_url: &'static str,
     /// Hosts the column may navigate to (subdomains included).
     pub hosts: &'static [&'static str],
-    /// Redirect-only hosts (link shorteners, SSO) that are allowed to load but
-    /// are never the "home" of a column.
+    /// Hosts that are allowed to load but are never the "home" of a column:
+    /// link shorteners, SSO, and third-party embeds the site puts in iframes.
+    /// The navigation policy runs for every frame, and a blocked `http(s)`
+    /// URL is opened in the system browser, so an iframe from a host missing
+    /// here pops the user's browser on every page load.
     pub passthrough_hosts: &'static [&'static str],
+    /// Exact URL prefixes of third-party frames the site embeds (captchas).
+    /// Narrower than a host: `google.com/recaptcha/` may load in a frame while
+    /// a `google.com` link in a post still opens in the browser.
+    pub passthrough_prefixes: &'static [&'static str],
     pub accent: &'static str,
     pub css: &'static str,
     pub js: &'static str,
@@ -93,7 +110,10 @@ impl Platform {
                 name: "X",
                 default_url: "https://x.com/home",
                 hosts: &["x.com", "twitter.com"],
-                passthrough_hosts: &["t.co", "twimg.com"],
+                // accounts.google.com: the "Continue with Google" button on the
+                // login page is a Google-hosted iframe (`/gsi/button`).
+                passthrough_hosts: &["t.co", "twimg.com", "accounts.google.com"],
+                passthrough_prefixes: &[],
                 accent: "#e7e9ea",
                 css: include_str!("../injections/x.css"),
                 js: include_str!("../injections/x.js"),
@@ -106,6 +126,7 @@ impl Platform {
                 hosts: &["threads.com", "threads.net"],
                 // Threads sign-in goes through Instagram / Meta accounts.
                 passthrough_hosts: &["instagram.com", "facebook.com", "accountscenter.instagram.com"],
+                passthrough_prefixes: RECAPTCHA_FRAMES,
                 accent: "#f3f5f7",
                 css: include_str!("../injections/threads.css"),
                 js: include_str!("../injections/threads.js"),
@@ -123,6 +144,7 @@ impl Platform {
                 // were blocked, every page load would bounce one of them to
                 // the user's browser.
                 passthrough_hosts: &["fbcdn.net", "fbsbx.com", "fb.me", "meta.com"],
+                passthrough_prefixes: RECAPTCHA_FRAMES,
                 accent: "#0866ff",
                 css: include_str!("../injections/facebook.css"),
                 js: include_str!("../injections/facebook.js"),
@@ -132,7 +154,9 @@ impl Platform {
                 name: "LinkedIn",
                 default_url: "https://www.linkedin.com/feed/",
                 hosts: &["linkedin.com"],
-                passthrough_hosts: &["licdn.com", "lnkd.in"],
+                // accounts.google.com: "Continue with Google" iframe on the login page.
+                passthrough_hosts: &["licdn.com", "lnkd.in", "accounts.google.com"],
+                passthrough_prefixes: &[],
                 accent: "#0a66c2",
                 css: include_str!("../injections/linkedin.css"),
                 js: include_str!("../injections/linkedin.js"),
@@ -174,10 +198,13 @@ pub fn host_matches(host: &str, allowed: &str) -> bool {
     host == allowed || host.ends_with(&format!(".{allowed}"))
 }
 
-/// Per-column navigation policy, evaluated for every top-level navigation.
+/// Per-column navigation policy. wry runs it for every navigation in the
+/// webview, subframes included, so embedded third-party frames need an
+/// entry here as well.
 #[derive(Debug, Clone)]
 pub struct NavPolicy {
     allowed: Vec<String>,
+    prefixes: &'static [&'static str],
 }
 
 impl NavPolicy {
@@ -189,7 +216,7 @@ impl NavPolicy {
             .chain(spec.passthrough_hosts.iter())
             .map(|h| h.to_string())
             .collect();
-        NavPolicy { allowed }
+        NavPolicy { allowed, prefixes: spec.passthrough_prefixes }
     }
 
     /// `true` → let the webview navigate. `false` → block (caller opens the URL
@@ -200,10 +227,14 @@ impl NavPolicy {
             "http" | "https" => {}
             _ => return false,
         }
+        if self.prefixes.iter().any(|p| url.as_str().starts_with(p)) {
+            return true;
+        }
         let Some(host) = url.host_str() else { return false };
         self.allowed.iter().any(|a| host_matches(host, a))
     }
 }
+
 
 /// Validates a user-supplied start URL for a platform.
 pub fn validate_home_url(platform: Platform, raw: Option<&str>) -> Result<Url, String> {
@@ -240,4 +271,23 @@ pub fn intent_url(platform: Platform, text: &str) -> Result<Url, String> {
     let mut url = Url::parse(base).map_err(|e| e.to_string())?;
     url.query_pairs_mut().append_pair("text", text);
     Ok(url)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn allows(platform: Platform, url: &str) -> bool {
+        NavPolicy::for_platform(platform).allows(&Url::parse(url).unwrap())
+    }
+
+    #[test]
+    fn captcha_frames_load_but_other_google_urls_leave_the_column() {
+        assert!(allows(Platform::Facebook, "https://www.google.com/recaptcha/api2/anchor?ar=1&k=abc"));
+        assert!(allows(Platform::Facebook, "https://www.google.com/recaptcha/enterprise/anchor?k=abc"));
+        assert!(allows(Platform::Threads, "https://www.gstatic.com/recaptcha/releases/x/recaptcha__en.js"));
+        assert!(!allows(Platform::Facebook, "https://www.google.com/search?q=sweetdeck"));
+        assert!(!allows(Platform::X, "https://www.google.com/recaptcha/api2/anchor"));
+        assert!(allows(Platform::Facebook, "https://m.facebook.com/checkpoint/"));
+    }
 }
