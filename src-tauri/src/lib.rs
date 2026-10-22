@@ -33,6 +33,9 @@ pub fn run() {
     .try_init();
 
     tauri::Builder::default()
+        // System notifications when a post has been through its targets
+        // (src/posts.rs); used from Rust only, so no capability is granted.
+        .plugin(tauri_plugin_notification::init())
         .manage(DeckState::default())
         .manage(adblock::AdblockState::default())
         .manage(posts::PostStore::default())
@@ -54,7 +57,11 @@ pub fn run() {
             commands::cancel_post,
             commands::retry_post,
             commands::delete_post,
+            commands::clear_history,
+            commands::check_targets,
+            commands::set_show_poster,
             commands::stage_media,
+            commands::copy_media,
             commands::discard_media,
         ])
         .setup(|app| {

@@ -106,7 +106,12 @@ cd src-tauri && cargo check && cargo clippy
   [Logging in and password managers](#logging-in-and-password-managers).
 * Links that leave a platform open in your default browser.
 * **Compose** (Ctrl+Shift+N) writes one post to any set of your columns, now
-  or at a scheduled time; **Posts** shows the queue and per-target results.
+  or at a scheduled time, with a different text per target if you like;
+  drafts survive closing the dialog. **Posts** shows the queue and history
+  with the outcome per target, can edit, retry or re-use a post, and runs a
+  dry run against every column to catch a logged-out session or a changed
+  site before a real post hits it. A system notification reports each
+  post's outcome.
   Facebook has no text share intent, so its poster opens the composer and
   types the text itself.
   See [docs/CROSSPOST.md](docs/CROSSPOST.md).

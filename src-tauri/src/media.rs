@@ -148,6 +148,35 @@ pub fn verify<R: Runtime>(app: &AppHandle<R>, m: &mut MediaAttachment) -> Result
     Ok(())
 }
 
+/// Fresh copies of a post's attachments, for a new post built from an old
+/// one ("Post again", "Edit"). Each post owns its files — deleting a post
+/// deletes them — so two posts never share one. An attachment whose file is
+/// gone (pruned, or deleted by hand) fails the whole copy and is named.
+pub fn duplicate<R: Runtime>(app: &AppHandle<R>, media: &[MediaAttachment]) -> Result<Vec<MediaAttachment>, String> {
+    let mut copies = Vec::with_capacity(media.len());
+    let mut missing = Vec::new();
+    for m in media {
+        let from = path_of(app, m)?;
+        if !from.is_file() {
+            missing.push(m.name.clone());
+            continue;
+        }
+        let id = new_column_id();
+        let ext = from.extension().and_then(|e| e.to_str()).unwrap_or("bin");
+        let file = format!("{id}.{ext}");
+        let to = media_dir(app).map_err(|e| e.to_string())?.join(&file);
+        fs::copy(&from, &to).map_err(|e| format!("could not copy `{}`: {e}", m.name))?;
+        copies.push(MediaAttachment { id, file, ..m.clone() });
+    }
+    if !missing.is_empty() {
+        for c in &copies {
+            remove(app, c);
+        }
+        return Err(format!("no longer available: {}", missing.join(", ")));
+    }
+    Ok(copies)
+}
+
 pub fn remove<R: Runtime>(app: &AppHandle<R>, m: &MediaAttachment) {
     if let Ok(path) = path_of(app, m) {
         if let Err(e) = fs::remove_file(&path) {

@@ -134,12 +134,28 @@
       </form>
     </dialog>
 
-    <!-- Queue / history of crossposts. -->
+    <!-- Queue / history of crossposts: one card per post, one row per target
+         with its outcome. Filled and live-updated by src/compose.ts. -->
     <dialog id="scheduled-dialog" class="dialog dialog--wide">
       <div class="dialog__form">
         <div class="dialog__header">
           <h2 class="dialog__title">Posts</h2>
           <button type="button" class="btn btn--icon" id="scheduled-close" title="Close">✕</button>
+        </div>
+        <div class="posts__tools">
+          <button type="button" class="btn" id="posts-check" title="Open every target's composer and stop before Post — finds a logged-out column or a site change before a real post hits it">Check targets</button>
+          <button type="button" class="btn" id="posts-clear" title="Remove sent and cancelled posts (failed ones stay)">Clear history</button>
+          <label class="check" title="Keep the hidden poster webview on screen while it drives a site, to see what it does">
+            <input type="checkbox" id="posts-show-poster" /> Show the poster at work
+          </label>
+        </div>
+        <!-- Results of "Check targets", one row per column; filled by src/compose.ts -->
+        <ul class="checks" id="posts-checks" hidden></ul>
+        <div class="filters" id="posts-filters" role="group" aria-label="Show">
+          <button type="button" class="filter" data-filter="all" aria-pressed="true">All <span class="filter__count">0</span></button>
+          <button type="button" class="filter" data-filter="queued" aria-pressed="false">Queued <span class="filter__count">0</span></button>
+          <button type="button" class="filter" data-filter="sent" aria-pressed="false">Sent <span class="filter__count">0</span></button>
+          <button type="button" class="filter" data-filter="failed" aria-pressed="false">Failed <span class="filter__count">0</span></button>
         </div>
         <div class="posts" id="posts-list"></div>
       </div>
@@ -149,14 +165,17 @@
       <article class="post">
         <header class="post__header">
           <span class="post__status" data-role="status"></span>
+          <span class="post__summary" data-role="summary"></span>
           <time class="post__time" data-role="time"></time>
           <div class="post__actions">
-            <button class="btn btn--icon" data-action="retry" title="Retry failed targets">↻</button>
+            <button class="btn btn--icon" data-action="edit" title="Edit: reopen in Compose; this post is replaced once you post or schedule again">✎</button>
+            <button class="btn btn--icon" data-action="again" title="Post again: open Compose with this text, targets and attachments">⎘</button>
+            <button class="btn btn--icon" data-action="retry" title="Retry the targets that failed">↻</button>
             <button class="btn btn--icon" data-action="cancel" title="Cancel">⏹</button>
             <button class="btn btn--icon btn--danger" data-action="delete" title="Delete">✕</button>
           </div>
         </header>
-        <p class="post__text" data-role="text"></p>
+        <p class="post__text" data-role="text" title="Click to fold or unfold"></p>
         <ul class="post__media" data-role="media"></ul>
         <ul class="post__targets" data-role="targets"></ul>
       </article>

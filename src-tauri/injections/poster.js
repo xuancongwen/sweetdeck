@@ -4,7 +4,11 @@
  * Loaded (instead of the column cleaners) into a hidden "poster" webview
  * that was navigated to the platform's poster URL — the share-intent URL
  * with the text pre-filled where the site has one, its home feed otherwise.
- * `SD_CONFIG = { mode: "poster", platform, text, media, id }`.
+ * `SD_CONFIG = { mode: "poster", platform, text, media, id, check }`.
+ *
+ * `check: true` is a dry run ("Check targets" in the Posts dialog): the flow
+ * runs up to the moment Post would be pressed and reports `ready` instead,
+ * so a stale selector or a logged-out profile shows up without a post.
  *
  * This script runs again in every document the webview loads. Sites that
  * navigate after Post (Facebook returns to the feed) would otherwise start
@@ -18,6 +22,7 @@
  *   posting  → composer had the text; Post clicked; waiting for it to go
  *              away or for an error toast
  *   posted   → success
+ *   ready    → dry run only: the composer (or uploader) was reached
  *   error    → `message` says why (not logged in, text missing, timeout…)
  *
  * Extra status fields Rust reads:
@@ -25,6 +30,9 @@
  *              then streams the attachments in (see below)
  *   boot     → id of this page load; media pushed into an earlier load is
  *              gone, so Rust pushes again when it changes
+ *   clicked  → Post was pressed. An error after that ("site did not
+ *              confirm") may still have gone out; Rust marks the result
+ *              uncertain so a retry is a deliberate choice.
  *
  * Media: the poster URL carries no files, so Rust streams each attachment as
  * base64 chunks via `__sdPoster.receive(i, chunk)` and `__sdPoster.finish(i)`
@@ -75,6 +83,7 @@
     boot: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
     mediaReceived: 0,
     mediaAttached: false,
+    clicked: false,
   };
 
   /* ---- media intake ------------------------------------------------------ */
@@ -483,6 +492,7 @@
     }
   };
   const rememberClick = () => {
+    status.clicked = true;
     try {
       sessionStorage.setItem(CLICKED_KEY, "1");
     } catch (_) {
@@ -491,6 +501,7 @@
   };
   if (clickedBefore()) {
     clickedAt = Date.now();
+    status.clicked = true;
     set("posting", "resumed after navigation");
   }
   let filledAt = 0;
@@ -509,7 +520,7 @@
         const now = Date.now();
         if (site.mediaFirst && !status.mediaAttached) {
           // Files first: the caption editor only exists after the upload.
-          if (!MEDIA.length) return set("error", "this site needs a photo or video — nothing is attached");
+          if (!MEDIA.length && !CFG.check) return set("error", "this site needs a photo or video — nothing is attached");
           const input = site.fileInput();
           if (!input) {
             if (site.open && now - openedAt > OPEN_EVERY && document.readyState !== "loading") {
@@ -521,6 +532,7 @@
             }
             return;
           }
+          if (CFG.check) return set("ready", "uploader reached — nothing was uploaded");
           if (!status.composer) {
             status.composer = true; // Rust streams the files now
             composerAt = now;
@@ -581,7 +593,9 @@
             }
           }
           const btn = site.submit();
-          if (enabled(btn)) {
+          if (CFG.check) {
+            if (enabled(btn)) return set("ready", "composer reached with the text — Post not pressed");
+          } else if (enabled(btn)) {
             // Mark before clicking: the click may navigate away at once.
             rememberClick();
             clickedAt = now;
@@ -627,7 +641,7 @@
   const start = () => {
     const timer = setInterval(() => {
       tick();
-      if (status.state === "posted" || status.state === "error") clearInterval(timer);
+      if (status.state === "posted" || status.state === "ready" || status.state === "error") clearInterval(timer);
     }, 300);
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });

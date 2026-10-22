@@ -18,6 +18,8 @@ import {
   type PostTarget,
   type PostUpdate,
   type ScheduledPost,
+  type TargetCheck,
+  type TargetResult,
 } from "./api";
 
 interface TargetOption {
@@ -31,6 +33,9 @@ interface TargetOption {
   mediaOnly: boolean;
 }
 
+/** Columns from older decks may share the "default" jar; they are one target. */
+const targetKey = (t: PostTarget) => `${t.platform}|${t.profile}`;
+
 function targetsFromColumns(columns: readonly ColumnConfig[], platforms: Map<string, PlatformInfo>): TargetOption[] {
   const out = new Map<string, TargetOption>();
   const perPlatform = new Map<string, number>();
@@ -38,8 +43,7 @@ function targetsFromColumns(columns: readonly ColumnConfig[], platforms: Map<str
     const info = platforms.get(col.platform);
     if (!info || !info.crosspost) continue;
     const target: PostTarget = { platform: col.platform, profile: col.profile, userAgent: col.userAgent };
-    // Columns from older decks may share the "default" jar; they are one target.
-    const key = `${col.platform}|${col.profile}`;
+    const key = targetKey(target);
     if (out.has(key)) continue;
     const n = (perPlatform.get(col.platform) ?? 0) + 1;
     perPlatform.set(col.platform, n);
@@ -57,9 +61,19 @@ function targetsFromColumns(columns: readonly ColumnConfig[], platforms: Map<str
   return [...out.values()];
 }
 
+// Visibility changes are serialised: the IPC commands are async on the Rust
+// side, so two in flight could land in either order. Closing the Posts
+// dialog into Compose ("Post again") queues show-then-hide back to back, and
+// the hide must win.
+let visibility: Promise<void> = Promise.resolve();
+function setColumnsVisible(visible: boolean): Promise<void> {
+  visibility = visibility.then(() => api.setColumnsVisible(visible)).catch((err) => console.error("toggling columns failed", err));
+  return visibility;
+}
+
 async function withColumnsHidden<T>(dialog: HTMLDialogElement, run: () => T): Promise<T> {
-  await api.setColumnsVisible(false);
-  dialog.addEventListener("close", () => void api.setColumnsVisible(true), { once: true });
+  await setColumnsVisible(false);
+  dialog.addEventListener("close", () => void setColumnsVisible(true), { once: true });
   return run();
 }
 
@@ -106,6 +120,27 @@ export function fmtBytes(n: number): string {
 
 // ------------------------------------------------------------------ compose
 
+/** What Compose starts from: an earlier post, or the saved draft. */
+export interface ComposePrefill {
+  text: string;
+  targets: readonly PostTarget[];
+  variants?: Record<string, string>;
+  /** Already staged (copied) for this post. */
+  media?: MediaAttachment[];
+  scheduledAt?: number | null;
+  /** Pending post to delete once this one is queued ("Edit"). */
+  replaces?: string | null;
+}
+
+interface Draft {
+  text: string;
+  targets: string[];
+  variants: Record<string, string>;
+  when: string;
+}
+
+const DRAFT_KEY = "sweetdeck.compose.draft";
+
 export class ComposeDialog {
   private readonly dialog = document.getElementById("compose-dialog") as HTMLDialogElement;
   private readonly form = document.getElementById("compose-form") as HTMLFormElement;
@@ -124,6 +159,10 @@ export class ComposeDialog {
   private readonly platforms: Map<string, PlatformInfo>;
   private options: TargetOption[] = [];
   private media: Attached[] = [];
+  /** Per-target text (key → text); a target without one uses the main text. */
+  private variants = new Map<string, string>();
+  /** Id of the pending post this one replaces once queued ("Edit"). */
+  private replaces: string | null = null;
   /** Files being copied in right now; Post waits for them. */
   private staging = 0;
   /** Nesting of dragenter over dragleave; zero once a drag has left the window. */
@@ -140,9 +179,31 @@ export class ComposeDialog {
       e.preventDefault();
       void this.submit(false);
     });
-    this.text.addEventListener("input", () => this.updateCounter());
-    this.targetsEl.addEventListener("change", () => this.updateCounter());
-    this.when.addEventListener("input", () => this.refreshButtons());
+    this.text.addEventListener("input", () => {
+      this.updateCounter();
+      this.saveDraft();
+    });
+    this.targetsEl.addEventListener("change", () => {
+      this.updateCounter();
+      this.saveDraft();
+    });
+    this.targetsEl.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-variant]");
+      if (!btn) return;
+      e.preventDefault(); // inside the <label>: do not toggle the checkbox
+      this.toggleVariant(btn.dataset.variant!);
+    });
+    this.targetsEl.addEventListener("input", (e) => {
+      const area = e.target as HTMLElement;
+      if (!(area instanceof HTMLTextAreaElement) || !area.dataset.variantFor) return;
+      this.variants.set(area.dataset.variantFor, area.value);
+      this.updateCounter();
+      this.saveDraft();
+    });
+    this.when.addEventListener("input", () => {
+      this.refreshButtons();
+      this.saveDraft();
+    });
     this.text.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !this.postBtn.disabled) void this.submit(false);
     });
@@ -200,17 +261,92 @@ export class ComposeDialog {
     this.dialog.addEventListener("close", () => void this.clearMedia(true));
   }
 
-  async open(): Promise<void> {
+  /**
+   * Opens the dialog. With `prefill` (Posts dialog: "Post again", "Edit") it
+   * starts from an earlier post: text, per-target texts, targets ticked
+   * where the column still exists, attachments (already copied by the
+   * caller — each post owns its files), the scheduled time, and for an edit
+   * the id of the post to replace once this one is queued. Without it, the
+   * last unsent draft comes back.
+   */
+  async open(prefill?: ComposePrefill): Promise<void> {
     this.options = targetsFromColumns(this.columns(), this.platforms);
     this.dragDepth = 0;
     this.setDropping(false);
-    this.renderTargets();
-    this.when.value = "";
+    this.variants.clear();
+    this.replaces = null;
     this.when.min = toLocalInput(Date.now() + 60_000);
+    this.when.value = "";
+    await this.clearMedia(false);
+
+    const start: ComposePrefill | null = prefill ?? this.loadDraft();
+    if (start) {
+      this.text.value = start.text;
+      for (const [key, text] of Object.entries(start.variants ?? {})) if (text.trim()) this.variants.set(key, text);
+      this.media = (start.media ?? []).map((media) => ({ media, preview: null }));
+      this.replaces = start.replaces ?? null;
+      if (start.scheduledAt && start.scheduledAt > Date.now()) this.when.value = toLocalInput(start.scheduledAt);
+    } else {
+      this.text.value = "";
+    }
+    this.renderTargets();
+    if (start) {
+      const wanted = new Set(start.targets.map(targetKey));
+      for (const input of this.targetsEl.querySelectorAll<HTMLInputElement>('input[name="target"]')) {
+        input.checked = wanted.has(this.options[Number(input.value)].key);
+      }
+    }
     this.renderMedia();
     this.updateCounter();
     await withColumnsHidden(this.dialog, () => this.dialog.showModal());
     this.text.focus();
+    if (start) this.text.setSelectionRange(this.text.value.length, this.text.value.length);
+  }
+
+  // ---- drafts -------------------------------------------------------------
+  // What is typed survives closing the dialog (and the app): text, per-target
+  // texts, ticked targets and the time. Attachments do not — the staged files
+  // are discarded on close — so they have to be added again.
+
+  private saveDraft(): void {
+    if (this.replaces) return; // an edit is a copy of a queued post, not a draft
+    const draft: Draft = {
+      text: this.text.value,
+      targets: this.selected().map((o) => o.key),
+      variants: Object.fromEntries([...this.variants].filter(([, t]) => t.trim())),
+      when: this.when.value,
+    };
+    try {
+      if (!draft.text.trim() && !Object.keys(draft.variants).length) localStorage.removeItem(DRAFT_KEY);
+      else localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } catch {
+      /* storage unavailable: the draft lives as long as the page does */
+    }
+  }
+
+  private loadDraft(): ComposePrefill | null {
+    let draft: Draft | null = null;
+    try {
+      draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null");
+    } catch {
+      return null;
+    }
+    if (!draft || typeof draft.text !== "string") return null;
+    const byKey = new Map(this.options.map((o) => [o.key, o.target]));
+    return {
+      text: draft.text,
+      targets: (draft.targets ?? []).map((k) => byKey.get(k)).filter((t): t is PostTarget => !!t),
+      variants: draft.variants ?? {},
+      scheduledAt: draft.when ? new Date(draft.when).getTime() : null,
+    };
+  }
+
+  private clearDraft(): void {
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* nothing to clear */
+    }
   }
 
   private renderTargets(): void {
@@ -234,10 +370,47 @@ export class ComposeDialog {
         label.innerHTML = `
           <input type="checkbox" name="target" value="${i}" ${o.mediaOnly && this.media.length === 0 ? "" : "checked"} />
           <span class="target__name">${o.name}</span>
-          <span class="target__meta">${o.meta} · ${o.limit}${o.mediaOnly ? " · media only" : ""}</span>`;
-        return label;
-      }),
+          <span class="target__meta">${o.meta} · ${o.limit}${o.mediaOnly ? " · media only" : ""}</span>
+          <button type="button" class="target__variant-toggle" data-variant="${o.key}" title="Write a different text for ${o.name}">✎</button>`;
+        // The per-target text lives in its own textarea after the chip, on
+        // its own line; shown while it has text or the pencil is active.
+        const area = document.createElement("textarea");
+        area.className = "target__variant";
+        area.dataset.variantFor = o.key;
+        area.rows = 3;
+        area.placeholder = `Text for ${o.name} only — leave empty to use the main text`;
+        area.value = this.variants.get(o.key) ?? "";
+        area.hidden = !area.value;
+        label.querySelector("button")!.classList.toggle("is-active", !area.hidden);
+        return [label, area];
+      }).flat(),
     );
+  }
+
+  private toggleVariant(key: string): void {
+    const area = this.targetsEl.querySelector<HTMLTextAreaElement>(`textarea[data-variant-for="${CSS.escape(key)}"]`);
+    const btn = this.targetsEl.querySelector<HTMLButtonElement>(`button[data-variant="${CSS.escape(key)}"]`);
+    if (!area || !btn) return;
+    if (area.hidden) {
+      area.hidden = false;
+      if (!area.value) area.value = this.text.value; // start from the main text
+      this.variants.set(key, area.value);
+      btn.classList.add("is-active");
+      area.focus();
+    } else {
+      area.hidden = true;
+      area.value = "";
+      this.variants.delete(key);
+      btn.classList.remove("is-active");
+    }
+    this.updateCounter();
+    this.saveDraft();
+  }
+
+  /** The text a target would get: its own, or the main one. */
+  private textFor(o: TargetOption): string {
+    const own = this.variants.get(o.key)?.trim();
+    return own || this.text.value.trim();
   }
 
   private selected(): TargetOption[] {
@@ -252,12 +425,19 @@ export class ComposeDialog {
 
   /** Per selected target: why the post would be refused, if it would. */
   private problems(): Map<string, string> {
-    const len = [...this.text.value.trim()].length;
     const media = this.attachments();
     const out = new Map<string, string>();
     for (const o of this.options) {
       const info = this.platforms.get(o.target.platform);
-      const why = len > o.limit ? "too long" : info ? mediaProblem(o.name, info.media, media) : null;
+      const len = [...this.textFor(o)].length;
+      const why =
+        len > o.limit
+          ? `too long: ${len} / ${o.limit}`
+          : len === 0 && media.length === 0
+            ? "nothing to post"
+            : info
+              ? mediaProblem(o.name, info.media, media)
+              : null;
       if (why) out.set(o.key, why);
     }
     return out;
@@ -271,14 +451,19 @@ export class ComposeDialog {
       label.classList.toggle("is-over", problems.has(label.dataset.key!));
       label.title = problems.get(label.dataset.key!) ?? "";
     }
-    const over = chosen.filter((o) => len > o.limit);
-    const tightest = chosen.length ? Math.min(...chosen.map((o) => o.limit)) : null;
+    // The main counter speaks for the targets that use the main text; a
+    // target with its own text is judged on that (its chip turns red).
+    const onMain = chosen.filter((o) => !this.variants.get(o.key)?.trim());
+    const over = onMain.filter((o) => len > o.limit);
+    const tightest = onMain.length ? Math.min(...onMain.map((o) => o.limit)) : null;
+    const custom = chosen.length - onMain.length;
     this.counter.textContent =
-      tightest === null ? `${len} characters` : `${len} / ${tightest}${over.length ? ` — too long for ${over.map((o) => o.name).join(", ")}` : ""}`;
+      (tightest === null ? `${len} characters` : `${len} / ${tightest}${over.length ? ` — too long for ${over.map((o) => o.name).join(", ")}` : ""}`) +
+      (custom ? ` · ${custom} target${custom === 1 ? " has its" : "s have their"} own text` : "");
     this.counter.classList.toggle("counter--over", over.length > 0);
 
     const mediaIssues = chosen
-      .filter((o) => problems.has(o.key) && !(len > o.limit))
+      .filter((o) => problems.has(o.key) && !problems.get(o.key)!.startsWith("too long"))
       .map((o) => problems.get(o.key)!);
     const n = this.media.length;
     this.mediaHint.textContent = mediaIssues.length
@@ -299,7 +484,7 @@ export class ComposeDialog {
    */
   private blocker(): string | null {
     if (this.staging > 0) return "Still copying an attachment";
-    if (!this.text.value.trim() && this.media.length === 0) return "Write something or attach media";
+    if (!this.text.value.trim() && this.media.length === 0 && this.variants.size === 0) return "Write something or attach media";
     const targets = this.selected();
     if (targets.length === 0) return "Pick at least one target";
     const problems = this.problems();
@@ -429,8 +614,13 @@ export class ComposeDialog {
     const targets = this.selected();
     const media = this.attachments();
     if (this.staging > 0) return void alert("Still copying an attachment — one moment.");
-    if (!text && media.length === 0) return void this.text.focus();
+    if (!text && media.length === 0 && this.variants.size === 0) return void this.text.focus();
     if (targets.length === 0) return void alert("Pick at least one target.");
+    const variants: Record<string, string> = {};
+    for (const o of targets) {
+      const own = this.variants.get(o.key)?.trim();
+      if (own && own !== text) variants[o.key] = own;
+    }
     const problems = this.problems();
     const blocked = targets.filter((o) => problems.has(o.key));
     if (blocked.length) {
@@ -447,8 +637,17 @@ export class ComposeDialog {
     const buttons = this.form.querySelectorAll<HTMLButtonElement>("button");
     buttons.forEach((b) => (b.disabled = true));
     try {
-      await api.createPost({ text, targets: targets.map((o) => o.target), scheduledAt, media });
+      await api.createPost({ text, targets: targets.map((o) => o.target), scheduledAt, media, variants });
+      // An edit: the original pending post gives way to the new one. If it
+      // went out meanwhile (the scheduler got there first) it stays, and
+      // the new post is a second copy — said so, not silently.
+      if (this.replaces) {
+        await api.deletePost(this.replaces).catch((err) => alert(`The original post could not be removed:\n${String(err)}`));
+        this.replaces = null;
+      }
       this.text.value = "";
+      this.variants.clear();
+      this.clearDraft();
       // The post owns the files now; just forget them (the close handler
       // would otherwise offer them for discarding — Rust keeps in-use files
       // anyway, this merely saves the round trip).
@@ -465,20 +664,84 @@ export class ComposeDialog {
 
 // -------------------------------------------------------------------- posts
 
+type PostsFilter = "all" | "queued" | "sent" | "failed";
+
+const FILTERS: Record<PostsFilter, { test: (p: ScheduledPost) => boolean; empty: string }> = {
+  all: { test: () => true, empty: "Nothing queued or sent yet." },
+  queued: { test: (p) => p.status === "pending" || p.status === "posting", empty: "Nothing waiting to go out." },
+  sent: { test: (p) => p.status === "done", empty: "Nothing has gone out yet." },
+  failed: { test: (p) => p.status === "failed", empty: "No failures." },
+};
+
+/**
+ * Queue and history of crossposts: one card per post, one row per target
+ * with its outcome, live-updated as Rust works through the queue. Posts can
+ * be retried (failed targets only), cancelled while pending, deleted, edited
+ * while pending, or used as the starting point of a new one ("Post again").
+ * The tools row runs a dry run against every column ("Check targets"),
+ * clears the history, and can keep the poster on screen while it works.
+ */
 export class PostsDialog {
   private readonly dialog = document.getElementById("scheduled-dialog") as HTMLDialogElement;
   private readonly list = document.getElementById("posts-list") as HTMLElement;
+  private readonly filters = document.getElementById("posts-filters") as HTMLElement;
   private readonly template = document.getElementById("post-template") as HTMLTemplateElement;
   private readonly badge = document.getElementById("scheduled-count") as HTMLElement;
+  private readonly checkBtn = document.getElementById("posts-check") as HTMLButtonElement;
+  private readonly clearBtn = document.getElementById("posts-clear") as HTMLButtonElement;
+  private readonly showPoster = document.getElementById("posts-show-poster") as HTMLInputElement;
+  private readonly checksEl = document.getElementById("posts-checks") as HTMLElement;
+  private readonly platforms: Map<string, PlatformInfo>;
   private posts = new Map<string, ScheduledPost>();
+  private filter: PostsFilter = "all";
+  /** Cards whose text the user unfolded; survives re-renders from updates. */
+  private readonly expanded = new Set<string>();
+  /** Latest dry-run result per target key. */
+  private checks = new Map<string, TargetCheck>();
 
-  constructor() {
+  constructor(
+    platforms: PlatformInfo[],
+    private readonly columns: () => readonly ColumnConfig[],
+    private readonly hooks: {
+      repost: (post: ScheduledPost, mode: "again" | "edit") => Promise<void> | void;
+      openColumn: (target: PostTarget) => void;
+    },
+  ) {
+    this.platforms = new Map(platforms.map((p) => [p.id, p]));
     document.getElementById("scheduled-close")!.addEventListener("click", () => this.dialog.close());
-    this.list.addEventListener("click", (e) => {
-      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-action]");
-      const article = btn?.closest<HTMLElement>(".post");
-      if (btn && article?.dataset.id) void this.action(article.dataset.id, btn.dataset.action!);
+    this.filters.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-filter]");
+      if (!btn) return;
+      this.filter = btn.dataset.filter as PostsFilter;
+      this.render();
     });
+    this.list.addEventListener("click", (e) => {
+      const target = e.target as HTMLElement;
+      const btn = target.closest<HTMLButtonElement>("button[data-action]");
+      const article = target.closest<HTMLElement>(".post");
+      if (!article?.dataset.id) return;
+      if (btn) return void this.action(article.dataset.id, btn.dataset.action!, btn.closest<HTMLElement>(".target-row"));
+      // Long posts are folded; a click on the text unfolds it.
+      if (target.closest(".post__text") && !window.getSelection()?.toString()) {
+        const id = article.dataset.id;
+        if (this.expanded.has(id)) this.expanded.delete(id);
+        else this.expanded.add(id);
+        article.classList.toggle("is-expanded", this.expanded.has(id));
+      }
+    });
+    this.checkBtn.addEventListener("click", () => void this.checkTargets());
+    this.clearBtn.addEventListener("click", () => void this.clearHistory());
+    this.showPoster.addEventListener("change", () => {
+      void api.setShowPoster(this.showPoster.checked).catch((err) => alert(String(err)));
+    });
+    void api.onTargetCheck((c) => {
+      this.checks.set(targetKey(c.target), c);
+      this.renderChecks();
+    });
+  }
+
+  setShowPoster(show: boolean): void {
+    this.showPoster.checked = show;
   }
 
   async load(): Promise<void> {
@@ -487,8 +750,10 @@ export class PostsDialog {
   }
 
   apply(update: PostUpdate): void {
-    if ("deleted" in update) this.posts.delete(update.id);
-    else this.posts.set(update.id, update);
+    if ("deleted" in update) {
+      this.posts.delete(update.id);
+      this.expanded.delete(update.id);
+    } else this.posts.set(update.id, update);
     this.render();
   }
 
@@ -497,72 +762,285 @@ export class PostsDialog {
     await withColumnsHidden(this.dialog, () => this.dialog.showModal());
   }
 
-  private async action(id: string, action: string): Promise<void> {
+  private async action(id: string, action: string, row: HTMLElement | null): Promise<void> {
+    const post = this.posts.get(id);
+    if (!post) return;
     try {
       if (action === "cancel") await api.cancelPost(id);
-      else if (action === "retry") await api.retryPost(id);
       else if (action === "delete") await api.deletePost(id);
+      else if (action === "retry") {
+        // A target that failed after Post was pressed may well be out; a
+        // retry would then post it twice.
+        const unsure = post.results.filter((r) => r.state === "failed" && r.uncertain);
+        if (unsure.length) {
+          const names = unsure.map((r) => platformName(r.target.platform, this.platforms)).join(", ");
+          if (!confirm(`${names}: Post was pressed but the site did not confirm. The post may already be there — check the column first.\n\nRetry anyway? (It would be posted twice if it did go out.)`)) return;
+        }
+        await api.retryPost(id);
+      } else if (action === "again" || action === "edit") {
+        // After the close handlers (columns back), so Compose hides them again.
+        this.dialog.addEventListener("close", () => void this.hooks.repost(post, action), { once: true });
+        this.dialog.close();
+      } else if (action === "open" && row?.dataset.target) {
+        const r = post.results.find((r) => targetKey(r.target) === row.dataset.target);
+        if (!r) return;
+        this.dialog.addEventListener("close", () => this.hooks.openColumn(r.target), { once: true });
+        this.dialog.close();
+      }
     } catch (err) {
       alert(String(err));
     }
   }
 
+  private async clearHistory(): Promise<void> {
+    const n = [...this.posts.values()].filter((p) => p.status === "done" || p.status === "cancelled").length;
+    if (n === 0) return void alert("Nothing to clear: no sent or cancelled posts.");
+    if (!confirm(`Remove ${n} sent or cancelled post${n === 1 ? "" : "s"} and their attachments? Failed posts stay.`)) return;
+    this.clearBtn.disabled = true;
+    try {
+      await api.clearHistory();
+      await this.load();
+    } catch (err) {
+      alert(String(err));
+    } finally {
+      this.clearBtn.disabled = false;
+    }
+  }
+
+  // ---- dry run ------------------------------------------------------------
+
+  private async checkTargets(): Promise<void> {
+    const options = targetsFromColumns(this.columns(), this.platforms);
+    if (options.length === 0) return void alert("No columns to check — add a column and log in first.");
+    this.checkBtn.disabled = true;
+    this.checks = new Map(options.map((o) => [o.key, { target: o.target, state: "checking" as const, message: "waiting…" }]));
+    this.renderChecks();
+    try {
+      await api.checkTargets(options.map((o) => o.target));
+    } catch (err) {
+      alert(String(err));
+    } finally {
+      this.checkBtn.disabled = false;
+      this.renderChecks();
+    }
+  }
+
+  private renderChecks(): void {
+    this.checksEl.hidden = this.checks.size === 0;
+    if (this.checks.size === 0) return;
+    const options = new Map(targetsFromColumns(this.columns(), this.platforms).map((o) => [o.key, o]));
+    const rows = [...this.checks.values()].map((c) => {
+      const li = document.createElement("li");
+      li.className = "target-row";
+      li.dataset.state = c.state === "ok" ? "posted" : c.state === "failed" ? "failed" : "posting";
+      const info = this.platforms.get(c.target.platform);
+      li.style.setProperty("--accent", info?.accent ?? "var(--text-muted)");
+      const name = document.createElement("span");
+      name.className = "target-row__name";
+      name.textContent = platformName(c.target.platform, this.platforms);
+      const meta = document.createElement("span");
+      meta.className = "target-row__meta";
+      meta.textContent = options.get(targetKey(c.target))?.meta ?? "";
+      const state = document.createElement("span");
+      state.className = "target-row__state";
+      state.textContent = { checking: "checking…", ok: "✓ reachable", failed: "✕ problem" }[c.state];
+      const msg = document.createElement("span");
+      msg.className = "target-row__msg";
+      msg.textContent = c.message;
+      li.append(name, meta, state, document.createElement("span"), document.createElement("span"), msg);
+      return li;
+    });
+    const hint = document.createElement("li");
+    hint.className = "checks__hint";
+    const busy = [...this.checks.values()].some((c) => c.state === "checking");
+    hint.textContent = busy
+      ? "Opening each column's composer in the background and stopping before Post. About a minute per column at most."
+      : "Nothing was posted. A problem here means that column would fail a real post: log in again, or the site changed and the recipe needs updating.";
+    this.checksEl.replaceChildren(hint, ...rows);
+  }
+
+  // ---- posts --------------------------------------------------------------
+
   private render(): void {
-    const sorted = [...this.posts.values()].sort((a, b) => b.scheduledAt - a.scheduledAt);
-    const queued = sorted.filter((p) => p.status === "pending" || p.status === "posting").length;
-    this.badge.textContent = String(queued);
-    this.badge.hidden = queued === 0;
+    const all = [...this.posts.values()].sort((a, b) => b.scheduledAt - a.scheduledAt);
+    const counts = Object.fromEntries(
+      (Object.keys(FILTERS) as PostsFilter[]).map((f) => [f, all.filter(FILTERS[f].test).length]),
+    ) as Record<PostsFilter, number>;
+
+    // The top-bar pill: failures first (they need a decision), else the queue.
+    const failed = counts.failed;
+    this.badge.textContent = failed ? `${failed} failed` : String(counts.queued);
+    this.badge.classList.toggle("pill--danger", failed > 0);
+    this.badge.hidden = failed === 0 && counts.queued === 0;
 
     if (!this.dialog.open) return;
-    if (sorted.length === 0) {
+    for (const btn of this.filters.querySelectorAll<HTMLButtonElement>("button[data-filter]")) {
+      const f = btn.dataset.filter as PostsFilter;
+      btn.classList.toggle("is-active", f === this.filter);
+      btn.setAttribute("aria-pressed", String(f === this.filter));
+      btn.querySelector<HTMLElement>(".filter__count")!.textContent = String(counts[f]);
+    }
+
+    const shown = all.filter(FILTERS[this.filter].test);
+    if (shown.length === 0) {
       this.list.replaceChildren(
-        Object.assign(document.createElement("p"), { className: "posts__empty", textContent: "Nothing queued or sent yet." }),
+        Object.assign(document.createElement("p"), { className: "posts__empty", textContent: FILTERS[this.filter].empty }),
       );
       return;
     }
-    this.list.replaceChildren(...sorted.map((p) => this.renderPost(p)));
+    const options = new Map(targetsFromColumns(this.columns(), this.platforms).map((o) => [o.key, o]));
+    this.list.replaceChildren(...shown.map((p) => this.renderPost(p, options)));
   }
 
-  private renderPost(p: ScheduledPost): HTMLElement {
+  private renderPost(p: ScheduledPost, options: Map<string, TargetOption>): HTMLElement {
     const frag = this.template.content.cloneNode(true) as DocumentFragment;
     const el = frag.querySelector<HTMLElement>(".post")!;
     el.dataset.id = p.id;
+    el.classList.toggle("is-expanded", this.expanded.has(p.id));
 
     const status = el.querySelector<HTMLElement>('[data-role="status"]')!;
-    status.textContent = p.status;
+    status.textContent = p.status === "done" ? "sent" : p.status;
     status.dataset.status = p.status;
+
+    const posted = p.results.filter((r) => r.state === "posted").length;
+    const failed = p.results.filter((r) => r.state === "failed").length;
+    const n = p.results.length;
+    el.querySelector<HTMLElement>('[data-role="summary"]')!.textContent =
+      p.status === "done"
+        ? `posted to ${n === 1 ? platformName(p.results[0].target.platform, this.platforms) : `${n} targets`}`
+        : p.status === "failed"
+          ? `${failed} of ${n} failed`
+          : p.status === "posting"
+            ? `sending… ${posted} of ${n} done`
+            : p.status === "cancelled"
+              ? `${n} target${n === 1 ? "" : "s"}, not sent`
+              : `${n} target${n === 1 ? "" : "s"}`;
 
     const time = el.querySelector<HTMLTimeElement>('[data-role="time"]')!;
     const when = new Date(p.scheduledAt);
     time.dateTime = when.toISOString();
-    time.textContent = (p.status === "pending" ? "scheduled for " : "") + when.toLocaleString();
+    time.title = when.toLocaleString();
+    time.textContent = p.status === "pending" ? `scheduled for ${fmtWhen(when)}` : fmtWhen(when);
 
-    el.querySelector<HTMLElement>('[data-role="text"]')!.textContent = p.text;
+    el.querySelector<HTMLElement>('[data-role="text"]')!.textContent = p.text || "(no text)";
 
-    el.querySelector<HTMLElement>('[data-role="media"]')!.replaceChildren(
+    const mediaEl = el.querySelector<HTMLElement>('[data-role="media"]')!;
+    mediaEl.replaceChildren(
       ...(p.media ?? []).map((m) => {
         const li = document.createElement("li");
         li.textContent = `📎 ${m.name} · ${kindLabel(m.kind)} · ${fmtBytes(m.size)}`;
         return li;
       }),
     );
+    if (p.mediaPruned && p.media?.length) {
+      const li = document.createElement("li");
+      li.textContent = "files removed after 30 days";
+      mediaEl.append(li);
+    }
 
     const targets = el.querySelector<HTMLElement>('[data-role="targets"]')!;
-    targets.replaceChildren(
-      ...p.results.map((r) => {
-        const li = document.createElement("li");
-        li.className = "post__target";
-        li.dataset.state = r.state;
-        li.textContent = `${r.target.platform} — ${r.state}${r.message ? `: ${r.message}` : ""}`;
-        return li;
-      }),
-    );
+    targets.replaceChildren(...p.results.map((r) => this.renderTarget(r, options.get(targetKey(r.target)))));
 
     el.querySelector<HTMLButtonElement>('[data-action="cancel"]')!.hidden = p.status !== "pending";
+    el.querySelector<HTMLButtonElement>('[data-action="edit"]')!.hidden = p.status !== "pending";
     el.querySelector<HTMLButtonElement>('[data-action="retry"]')!.hidden = p.status !== "failed" && p.status !== "cancelled";
     el.querySelector<HTMLButtonElement>('[data-action="delete"]')!.hidden = p.status === "posting";
+    el.querySelector<HTMLButtonElement>('[data-action="again"]')!.hidden = p.status === "posting" || p.status === "pending";
     return el;
   }
+
+  /** One row per target: where it went, how it went, when, and why not. */
+  private renderTarget(r: TargetResult, option: TargetOption | undefined): HTMLElement {
+    const li = document.createElement("li");
+    li.className = "target-row";
+    li.dataset.state = r.state;
+    li.dataset.target = targetKey(r.target);
+    const info = this.platforms.get(r.target.platform);
+    li.style.setProperty("--accent", info?.accent ?? "var(--text-muted)");
+
+    const name = document.createElement("span");
+    name.className = "target-row__name";
+    name.textContent = platformName(r.target.platform, this.platforms);
+
+    const meta = document.createElement("span");
+    meta.className = "target-row__meta";
+    // The column the post went through; gone from the deck → say so, a
+    // retry would need it back (same platform, logged in again).
+    meta.textContent = option ? option.meta : "column removed";
+
+    const state = document.createElement("span");
+    state.className = "target-row__state";
+    state.textContent = { pending: "queued", posting: "posting…", posted: "✓ posted", failed: r.uncertain ? "? unconfirmed" : "✕ failed" }[r.state];
+
+    const when = document.createElement("time");
+    when.className = "target-row__when";
+    if (r.finishedAt) {
+      const d = new Date(r.finishedAt);
+      when.dateTime = d.toISOString();
+      when.title = d.toLocaleString();
+      when.textContent = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    }
+
+    // No post URL is captured (every site reports success differently), so
+    // "open" goes to the column it posted through — the post is at the top.
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "btn target-row__open";
+    open.dataset.action = "open";
+    open.textContent = "open column";
+    open.title = option ? `Scroll to the ${name.textContent} column` : "That column is no longer on the deck";
+    open.disabled = !option;
+
+    li.append(name, meta, state, when, open);
+
+    if (r.text) {
+      const own = document.createElement("span");
+      own.className = "target-row__text";
+      own.textContent = r.text;
+      li.append(own);
+    }
+    // The poster's "posted at hh:mm" duplicates the time; only what adds
+    // something is shown: the failure reason, or that a scheduled post went
+    // out late.
+    if (r.state === "failed" && r.uncertain) {
+      const note = document.createElement("span");
+      note.className = "target-row__note";
+      note.textContent = `Post was pressed but the site did not confirm (${r.message}). It may be there — check the column before retrying.`;
+      li.append(note);
+    } else {
+      const text = r.state === "failed" ? r.message : /\(sent late\)/.test(r.message) ? "sent late — SweetDeck was not running at the scheduled time" : "";
+      if (text) {
+        const msg = document.createElement("span");
+        msg.className = "target-row__msg";
+        msg.textContent = text;
+        li.append(msg);
+      }
+    }
+    return li;
+  }
+}
+
+function platformName(id: string, platforms: Map<string, PlatformInfo>): string {
+  return platforms.get(id)?.name ?? id;
+}
+
+/** "today 11:29 PM", "yesterday 8:40 PM", "Oct 3, 8:40 PM", "Oct 3, 2025" for older. */
+function fmtWhen(d: Date): string {
+  const now = new Date();
+  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const sameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  if (sameDay(d, now)) return `today ${time}`;
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(d, yesterday)) return `yesterday ${time}`;
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  if (sameDay(d, tomorrow)) return `tomorrow ${time}`;
+  if (d.getFullYear() === now.getFullYear()) {
+    return `${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${time}`;
+  }
+  return d.toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" });
 }
 
 function toLocalInput(ms: number): string {

@@ -48,7 +48,7 @@ pub fn set_nav_script(visible: bool) -> String {
 /// `Webview::eval` once the composer is open), and an `id` unique to this
 /// attempt: the script keys its "already clicked Post" marker on it so a page
 /// navigation after posting does not restart the flow and post twice.
-pub fn build_poster_script(platform: Platform, text: &str, media: &[MediaAttachment], id: &str) -> String {
+pub fn build_poster_script(platform: Platform, text: &str, media: &[MediaAttachment], id: &str, check: bool) -> String {
     let media: Vec<serde_json::Value> = media
         .iter()
         .map(|m| serde_json::json!({ "name": m.name, "type": m.mime, "size": m.size }))
@@ -59,6 +59,7 @@ pub fn build_poster_script(platform: Platform, text: &str, media: &[MediaAttachm
         "text": text,
         "media": media,
         "id": id,
+        "check": check,
     });
     format!("(() => {{\n\"use strict\";\nconst SD_CONFIG = {config};\n{POSTER_JS}\n}})();")
 }

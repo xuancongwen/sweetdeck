@@ -78,6 +78,71 @@ Facebook 63 206, LinkedIn 3 000, Instagram 2 200, TikTok 4 000 — adjust
 * Statuses: `pending` → `posting` → `done` | `failed` (any target failed;
   **Retry** re-sends only the failed targets) | `cancelled`.
 
+## The Posts dialog
+
+**🕒 Posts** in the top bar lists every post, newest first, filtered with
+**All / Queued / Sent / Failed**. Each card shows the status, when it went
+(or will go) out, the text (folded after three lines; click to unfold), the
+attachments, and one row per target: platform, the column it posts through
+("column removed" if that column is gone — a retry needs it back), the
+outcome, the time it finished, a target's own text if it had one, and the
+failure reason or a note that a scheduled post went out late. **open
+column** on a row scrolls the deck to that column (no post URL is captured:
+every site reports success differently, and the post is at the top of the
+column anyway).
+
+Actions per card:
+
+* **✎ Edit** (pending posts) reopens the post in Compose — text, per-target
+  texts, targets, attachments and time. The original is deleted once the
+  edited post is queued; cancelling Compose leaves it as it was.
+* **⎘ Post again** does the same for a sent or failed post, without the time
+  and without replacing anything. Attachments are copied: each post owns its
+  files.
+* **↻ Retry** re-sends the failed targets. A target marked **? unconfirmed**
+  failed *after* the poster pressed Post (the site never confirmed, or showed
+  an error afterwards), so the post may well be there; the dialog asks
+  before retrying, since a retry would post it twice.
+* **⏹ Cancel** a pending post; **✕ Delete** the record and its media.
+
+The pill on the Posts button counts queued posts, or failed ones in red
+until they are retried or deleted.
+
+The tools row:
+
+* **Check targets** is a dry run: for every column, the poster opens the
+  site's composer, puts a line of text in it, and stops the moment it would
+  press Post. A column that is logged out, or a site whose composer changed,
+  shows up here instead of in a failed post later. About a minute per column
+  at most; nothing is posted (on Facebook the typed text is discarded with
+  the hidden webview).
+* **Clear history** removes sent and cancelled posts and their files. Failed
+  posts stay. Independently of this, the attachment *files* of sent and
+  cancelled posts are deleted 30 days after the post (the names stay in the
+  history, marked "files removed after 30 days").
+* **Show the poster at work** keeps the poster webview on screen instead of
+  parked off-screen — the in-app form of `SWEETDECK_SHOW_POSTER=1`.
+
+A system notification goes out when a post has been through all its
+targets: "Posted to X, Threads and LinkedIn", or which targets failed and
+why. Scheduled posts go out unattended, so this is how you learn about them
+without opening the dialog.
+
+## Drafts and per-target text
+
+Compose keeps a draft: text, per-target texts, ticked targets and the time
+survive closing the dialog and quitting the app, until the post is queued.
+Attachments do not (their staged copies are discarded on close).
+
+Every target chip has a **✎** that unfolds a textarea for that target's own
+text — a shorter version for X, a longer one for LinkedIn. It starts as a
+copy of the main text; empty it (or press ✎ again) to go back to the main
+text. The character counter speaks for the targets on the main text; a
+target with its own text is judged on that and its chip turns red when it
+is over the limit. `create_post` receives the overrides as `variants`
+(keyed `platform|profile`) and stores each on its `TargetResult.text`; the
+poster uses that text for the target.
+
 ## Media
 
 Attach images, GIFs or a video from the Compose dialog (**📎 Add media**, or
@@ -133,7 +198,9 @@ A post may be media only: the text is optional once something is attached.
   matching column and log in; the poster shares its cookie jar.
 * **"composer not found"**, **"site did not confirm the post"** or **"the
   composer shows n of m attachments"** — a selector in
-  `src-tauri/injections/poster.js` is stale. Run the app with
-  `SWEETDECK_SHOW_POSTER=1` to watch the poster on screen (it stays visible
-  for five seconds after finishing), then fix the recipe for that platform.
+  `src-tauri/injections/poster.js` is stale. Tick **Show the poster at
+  work** in the Posts dialog (or run with `SWEETDECK_SHOW_POSTER=1`) and
+  use **Check targets** to watch the poster drive the site without posting
+  (it stays visible for five seconds after finishing), then fix the recipe
+  for that platform.
 * Everything the scheduler does is logged at `info` level (`RUST_LOG=info`).

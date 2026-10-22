@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-check-targets"
+description = "Enables the check_targets command without any pre-configured scope."
+commands.allow = ["check_targets"]
+
+[[permission]]
+identifier = "deny-check-targets"
+description = "Denies the check_targets command without any pre-configured scope."
+commands.deny = ["check_targets"]

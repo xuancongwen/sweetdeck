@@ -8,7 +8,7 @@
  *      and the tab strip + scrollbar that navigate the deck,
  *   4. subscribe to page-load events for progress + URL display.
  */
-import { api, type AdblockStatus } from "./api";
+import { api, type AdblockStatus, type MediaAttachment } from "./api";
 import { AddColumnDialog } from "./dialog";
 import { ColumnManager } from "./columns";
 import { ComposeDialog, PostsDialog } from "./compose";
@@ -69,8 +69,39 @@ async function boot(): Promise<void> {
   });
 
   // ---- crossposting --------------------------------------------------------
-  const posts = new PostsDialog();
   const compose = new ComposeDialog(platforms, () => columns.list);
+  const posts = new PostsDialog(platforms, () => columns.list, {
+    // "Post again" / "Edit": Compose starts from the earlier post. Its
+    // attachments are copied (each post owns its files); an edit replaces
+    // the original once the new one is queued.
+    repost: async (p, mode) => {
+      let media: MediaAttachment[] = [];
+      if (p.media.length && !p.mediaPruned) {
+        try {
+          media = await api.copyMedia(p.media);
+        } catch (err) {
+          alert(`The attachments could not be carried over:\n${String(err)}`);
+        }
+      }
+      const variants: Record<string, string> = {};
+      for (const r of p.results) if (r.text) variants[`${r.target.platform}|${r.target.profile}`] = r.text;
+      await compose.open({
+        text: p.text,
+        targets: p.results.map((r) => r.target),
+        variants,
+        media,
+        scheduledAt: mode === "edit" ? p.scheduledAt : null,
+        replaces: mode === "edit" ? p.id : null,
+      });
+    },
+    // A target row's "open column": scroll the deck to the column the post went through.
+    openColumn: (target) => {
+      const col = columns.list.find((c) => c.platform === target.platform && c.profile === target.profile);
+      const section = col && deckEl.querySelector<HTMLElement>(`.column[data-id="${CSS.escape(col.id)}"]`);
+      section?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+    },
+  });
+  posts.setShowPoster(deck.showPoster);
   await posts.load();
   await api.onPostUpdate((update) => posts.apply(update));
   document.getElementById("open-compose")!.addEventListener("click", () => void compose.open());

@@ -68,6 +68,10 @@ pub struct Deck {
     /// Global ad / tracker blocking (see `adblock.rs`). On by default.
     #[serde(default = "default_true")]
     pub adblock: bool,
+    /// Keep the poster webview on screen while it works, to watch a recipe
+    /// drive a site (the in-app form of `SWEETDECK_SHOW_POSTER=1`).
+    #[serde(default)]
+    pub show_poster: bool,
     #[serde(deserialize_with = "lenient_columns")]
     pub columns: Vec<ColumnConfig>,
 }
@@ -101,6 +105,7 @@ impl Default for Deck {
             version: DECK_VERSION,
             column_width: DEFAULT_COLUMN_WIDTH,
             adblock: true,
+            show_poster: false,
             columns: Vec::new(),
         }
     }

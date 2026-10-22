@@ -92,6 +92,18 @@ impl Platform {
         Platform::Tiktok,
     ];
 
+    /// The serialized name (`linkedin`), as the shell and `posts.json` spell it.
+    pub fn id(self) -> &'static str {
+        match self {
+            Platform::X => "x",
+            Platform::Threads => "threads",
+            Platform::Facebook => "facebook",
+            Platform::Linkedin => "linkedin",
+            Platform::Instagram => "instagram",
+            Platform::Tiktok => "tiktok",
+        }
+    }
+
     /// Characters the platform's composer accepts (default tiers; X Premium
     /// allows more — tune here if your account does).
     pub fn char_limit(self) -> usize {

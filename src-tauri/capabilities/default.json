@@ -27,7 +27,11 @@
     "allow-cancel-post",
     "allow-retry-post",
     "allow-delete-post",
+    "allow-clear-history",
+    "allow-check-targets",
+    "allow-set-show-poster",
     "allow-stage-media",
+    "allow-copy-media",
     "allow-discard-media"
   ]
 }

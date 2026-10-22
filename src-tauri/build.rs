@@ -23,7 +23,11 @@ fn main() {
             "cancel_post",
             "retry_post",
             "delete_post",
+            "clear_history",
+            "check_targets",
+            "set_show_poster",
             "stage_media",
+            "copy_media",
             "discard_media",
         ])),
     )

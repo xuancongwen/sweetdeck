@@ -31,6 +31,7 @@ adblock = { version = "0.13", features = ["content-blocking"] }
 base64 = "0.22"
 # File names arrive percent-encoded in the raw-body IPC headers (src/commands.rs).
 percent-encoding = "2"
+tauri-plugin-notification = "2"
 
 # Content-blocker plumbing (src/adblock/). Versions track the ones wry pulls in
 # so the raw WKWebView / WebKitWebView handles Tauri hands out line up.

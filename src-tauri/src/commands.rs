@@ -16,7 +16,7 @@ use crate::{
     injection,
     media::{self, MediaAttachment},
     platforms::{Platform, PlatformInfo, UserAgentKind},
-    posts::{self, NewPost, PostStore, ScheduledPost},
+    posts::{self, NewPost, PostStore, PostTarget, ScheduledPost, TargetCheck},
     snapshot,
 };
 
@@ -301,6 +301,21 @@ pub async fn set_column_width<R: Runtime>(
     save_deck(&app, &deck).map_err(err)
 }
 
+/// Keep the poster webview on screen while it works (persisted in deck.json).
+#[tauri::command]
+pub async fn set_show_poster<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, DeckState>,
+    show: bool,
+) -> CmdResult<()> {
+    let deck = {
+        let mut deck = state.deck.lock().map_err(err)?;
+        deck.show_poster = show;
+        deck.clone()
+    };
+    save_deck(&app, &deck).map_err(err)
+}
+
 // ------------------------------------------------------------------ adblock
 
 #[tauri::command]
@@ -355,6 +370,22 @@ pub async fn delete_post<R: Runtime>(app: AppHandle<R>, id: String) -> CmdResult
     posts::delete(&app, &id)
 }
 
+/// Removes sent and cancelled posts; returns how many.
+#[tauri::command]
+pub async fn clear_history<R: Runtime>(app: AppHandle<R>) -> CmdResult<usize> {
+    posts::clear_history(&app)
+}
+
+/// Dry run against each target (nothing is posted). Takes up to a minute
+/// per target; progress arrives as `deck://target-check` events meanwhile.
+/// The poll loop sleeps, so it runs on a blocking thread, not the runtime.
+#[tauri::command]
+pub async fn check_targets<R: Runtime>(app: AppHandle<R>, targets: Vec<PostTarget>) -> CmdResult<Vec<TargetCheck>> {
+    tauri::async_runtime::spawn_blocking(move || posts::check_targets(&app, targets))
+        .await
+        .map_err(err)
+}
+
 // -------------------------------------------------------------------- media
 
 /// Stores one file the Compose dialog picked. The bytes come as the raw
@@ -381,6 +412,13 @@ pub async fn stage_media<R: Runtime>(
         return Err("expected the file as a raw body".into());
     };
     media::stage(&app, &name, &mime, bytes)
+}
+
+/// Fresh copies of an earlier post's attachments, staged for a new post
+/// ("Post again" / "Edit"); discarded like any staged file if unused.
+#[tauri::command]
+pub async fn copy_media<R: Runtime>(app: AppHandle<R>, media: Vec<MediaAttachment>) -> CmdResult<Vec<MediaAttachment>> {
+    media::duplicate(&app, &media)
 }
 
 /// Removes staged files the user took back out of the Compose dialog (or

@@ -33,6 +33,8 @@ export interface Deck {
   columnWidth: number;
   /** Global ad / tracker blocking in every column. */
   adblock: boolean;
+  /** Keep the poster webview on screen while it works (debugging recipes). */
+  showPoster: boolean;
   columns: ColumnConfig[];
 }
 
@@ -145,6 +147,10 @@ export interface TargetResult {
   state: TargetState;
   message: string;
   finishedAt: number | null;
+  /** Failed after Post was pressed: the post may be out. Ask before retrying. */
+  uncertain: boolean;
+  /** This target's own text, when it differs from the post's. */
+  text?: string | null;
 }
 
 export interface ScheduledPost {
@@ -156,6 +162,8 @@ export interface ScheduledPost {
   status: PostStatus;
   results: TargetResult[];
   media: MediaAttachment[];
+  /** The attachment files were deleted (30 days after sending); names remain. */
+  mediaPruned: boolean;
 }
 
 export interface NewPost {
@@ -165,6 +173,15 @@ export interface NewPost {
   scheduledAt?: number | null;
   /** Previously staged with `stageMedia`. */
   media?: MediaAttachment[];
+  /** Per-target text, keyed `platform|profile`; others use `text`. */
+  variants?: Record<string, string>;
+}
+
+/** Progress / outcome of a dry run against one target (`checkTargets`). */
+export interface TargetCheck {
+  target: PostTarget;
+  state: "checking" | "ok" | "failed";
+  message: string;
 }
 
 
@@ -199,6 +216,15 @@ export const api = {
   deletePost: (id: string) => invoke<void>("delete_post", { id }),
   onPostUpdate: (handler: (e: PostUpdate) => void): Promise<UnlistenFn> =>
     listen<PostUpdate>("deck://post-update", (ev) => handler(ev.payload)),
+  /** Removes sent and cancelled posts (tombstones arrive via `onPostUpdate`). */
+  clearHistory: () => invoke<number>("clear_history"),
+  /** Dry run: reaches each target's composer without posting. Slow; see `onTargetCheck`. */
+  checkTargets: (targets: PostTarget[]) => invoke<TargetCheck[]>("check_targets", { targets }),
+  onTargetCheck: (handler: (c: TargetCheck) => void): Promise<UnlistenFn> =>
+    listen<TargetCheck>("deck://target-check", (ev) => handler(ev.payload)),
+  setShowPoster: (show: boolean) => invoke<void>("set_show_poster", { show }),
+  /** Fresh staged copies of an earlier post's attachments. */
+  copyMedia: (media: MediaAttachment[]) => invoke<MediaAttachment[]>("copy_media", { media }),
 
   /**
    * Copies a picked file into the media directory. The bytes go as the raw
