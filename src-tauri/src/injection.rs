@@ -10,29 +10,33 @@
 //! })();
 //! ```
 //!
+//! The CSS and JS texts come from `rules.rs`: the copy compiled into the
+//! binary, or a newer signed bundle fetched out of band.
+//!
 //! Tauri registers it with `WebviewBuilder::initialization_script`, which maps
 //! to a WebKit *user script* at document-start, main frame only. It runs
 //! before any of the site's own JavaScript, on every navigation inside that
 //! webview, and cannot be removed by the page.
 
-use crate::{columns::ColumnConfig, media::MediaAttachment};
+use crate::{
+    columns::ColumnConfig,
+    media::MediaAttachment,
+    platforms::Platform,
+    rules::{self, RuleSet},
+};
 
-const COMMON_JS: &str = include_str!("../injections/common.js");
-const POSTER_JS: &str = include_str!("../injections/poster.js");
-
-use crate::platforms::Platform;
-
-pub fn build_init_script(col: &ColumnConfig) -> String {
-    let spec = col.platform.spec();
+/// The sources come from the rule set in force when the webview is created
+/// (`rules::current`): the compiled-in copy, or a newer signed bundle.
+pub fn build_init_script(rules: &RuleSet, col: &ColumnConfig) -> String {
     let config = serde_json::json!({
         "platform": col.platform,
-        "css": spec.css,
+        "css": rules.text(&rules::css_path(col.platform)),
     });
     format!(
         "(() => {{\n\"use strict\";\nconst SD_CONFIG = {config};\n{common}\n{site}\n}})();",
         config = config,
-        common = COMMON_JS,
-        site = spec.js,
+        common = rules.text(rules::COMMON_JS),
+        site = rules.text(&rules::js_path(col.platform)),
     )
 }
 
@@ -42,7 +46,14 @@ pub fn build_init_script(col: &ColumnConfig) -> String {
 /// `Webview::eval` once the composer is open), and an `id` unique to this
 /// attempt: the script keys its "already clicked Post" marker on it so a page
 /// navigation after posting does not restart the flow and post twice.
-pub fn build_poster_script(platform: Platform, text: &str, media: &[MediaAttachment], id: &str, check: bool) -> String {
+pub fn build_poster_script(
+    rules: &RuleSet,
+    platform: Platform,
+    text: &str,
+    media: &[MediaAttachment],
+    id: &str,
+    check: bool,
+) -> String {
     let media: Vec<serde_json::Value> = media
         .iter()
         .map(|m| serde_json::json!({ "name": m.name, "type": m.mime, "size": m.size }))
@@ -55,5 +66,6 @@ pub fn build_poster_script(platform: Platform, text: &str, media: &[MediaAttachm
         "id": id,
         "check": check,
     });
-    format!("(() => {{\n\"use strict\";\nconst SD_CONFIG = {config};\n{POSTER_JS}\n}})();")
+    let poster = rules.text(rules::POSTER_JS);
+    format!("(() => {{\n\"use strict\";\nconst SD_CONFIG = {config};\n{poster}\n}})();")
 }

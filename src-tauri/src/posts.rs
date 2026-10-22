@@ -56,6 +56,7 @@ use crate::{
     injection,
     media::{self, MediaAttachment},
     platforms::{poster_url, NavPolicy, Platform, UserAgentKind},
+    rules,
 };
 
 const POSTS_FILE: &str = "posts.json";
@@ -798,7 +799,14 @@ fn post_to_target<R: Runtime>(
     let user_agent = target.platform.poster_user_agent().unwrap_or(target.user_agent);
     let mut builder = WebviewBuilder::new(&label, WebviewUrl::External(url))
         .user_agent(user_agent.as_str())
-        .initialization_script(injection::build_poster_script(target.platform, text, media, &label, check))
+        .initialization_script(injection::build_poster_script(
+            &rules::current(app),
+            target.platform,
+            text,
+            media,
+            &label,
+            check,
+        ))
         .focused(false)
         // Stay on the platform; never bounce the user's browser from a poster.
         .on_navigation(move |u| policy.allows(u));

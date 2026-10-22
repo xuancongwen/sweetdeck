@@ -22,6 +22,8 @@ fn main() {
             "snapshot_column",
             "get_adblock",
             "set_adblock",
+            "get_rules",
+            "refresh_rules",
             "list_posts",
             "create_post",
             "cancel_post",

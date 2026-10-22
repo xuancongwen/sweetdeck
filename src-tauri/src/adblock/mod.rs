@@ -10,12 +10,13 @@
 //!
 //! Pipeline:
 //!
-//! 1. `adblock/easylist.txt` + `adblock/easyprivacy.txt` are compiled into
-//!    the binary (`include_str!`). No list is ever fetched at runtime.
+//! 1. `adblock/easylist.txt` + `adblock/easyprivacy.txt` come from the rule
+//!    set in force (`rules.rs`): the copy compiled into the binary, or a
+//!    newer signed bundle. Lists are never fetched on their own.
 //! 2. WebKit caches compiled lists under an identifier derived from the list
 //!    contents, so every launch starts with a lookup of that identifier on
 //!    the main thread; a hit installs the cached list and that is all.
-//! 3. On a miss (first launch, or the bundled lists changed) the sources are
+//! 3. On a miss (first launch, or the lists changed) the sources are
 //!    converted to content-blocker JSON with Brave's `adblock` crate on a
 //!    worker thread (over a second of CPU and ~140 MB at peak in a debug
 //!    build) and WebKit compiles the JSON on the main thread. The rule count
@@ -24,6 +25,10 @@
 //! 4. Every column (and poster) webview gets the list attached right after it
 //!    is created. The global toggle attaches/detaches the list on all live
 //!    webviews and reloads them; webviews are never recreated.
+//! 5. When a rule update changes the lists (`refresh`), the new list is
+//!    compiled in the background while the old one stays attached. Webviews
+//!    created afterwards get the new list; existing columns switch when they
+//!    are reloaded, which recreates a column whose rules are stale.
 //!
 //! All WebKit objects involved are main-thread only, so the compiled list is
 //! kept in a thread-local on the main thread (see the `native` backends) and
@@ -34,14 +39,17 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
-        Mutex,
+        Arc, Mutex,
     },
 };
 
 use serde::Serialize;
 use tauri::{webview::Webview, AppHandle, Emitter, EventTarget, Manager, Runtime};
 
-use crate::columns::{column_webviews, SHELL_WEBVIEW};
+use crate::{
+    columns::{column_webviews, SHELL_WEBVIEW},
+    rules::{self, RuleSet},
+};
 
 #[cfg(target_os = "macos")]
 #[path = "macos.rs"]
@@ -58,22 +66,9 @@ mod native;
 
 pub const ADBLOCK_EVENT: &str = "deck://adblock";
 
-/// Bundled filter lists, in the order they are fed to the converter.
-struct FilterList {
-    name: &'static str,
-    text: &'static str,
-}
-
-const LISTS: &[FilterList] = &[
-    FilterList {
-        name: "EasyList",
-        text: include_str!("../../adblock/easylist.txt"),
-    },
-    FilterList {
-        name: "EasyPrivacy",
-        text: include_str!("../../adblock/easyprivacy.txt"),
-    },
-];
+/// Filter lists, in the order they are fed to the converter: display name
+/// and the rule-set path the text is read from.
+const LISTS: &[(&str, &str)] = &[("EasyList", rules::EASYLIST), ("EasyPrivacy", rules::EASYPRIVACY)];
 
 /// Bump whenever `convert` changes its output for the same input so that
 /// WebKit's cache (keyed by `list_identifier`) is not reused.
@@ -112,6 +107,8 @@ pub struct AdblockStatus {
 struct Inner {
     state: CompileState,
     rules: usize,
+    /// Identifier of the list WebKit has installed (`list_identifier`).
+    identifier: Option<String>,
     message: Option<String>,
     /// Callbacks waiting for the current compilation; run on the main thread.
     waiting: Vec<Box<dyn FnOnce() + Send>>,
@@ -132,6 +129,7 @@ impl Default for AdblockState {
             inner: Mutex::new(Inner {
                 state: CompileState::Idle,
                 rules: 0,
+                identifier: None,
                 message: None,
                 waiting: Vec::new(),
             }),
@@ -155,7 +153,7 @@ impl AdblockState {
             enabled: self.enabled(),
             state: inner.state,
             rules: inner.rules,
-            lists: LISTS.iter().map(|l| l.name).collect(),
+            lists: LISTS.iter().map(|(name, _)| *name).collect(),
             message: inner.message.clone(),
         }
     }
@@ -172,9 +170,9 @@ fn emit_status<R: Runtime>(app: &AppHandle<R>) {
 
 // --------------------------------------------------------------- conversion
 
-/// Stable identifier for the compiled list: hash of the bundled sources plus
-/// the converter version. WebKit caches compiled lists under this name.
-fn list_identifier() -> String {
+/// Stable identifier for the compiled list: hash of the sources plus the
+/// converter version. WebKit caches compiled lists under this name.
+fn list_identifier(rules: &RuleSet) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     let mut feed = |bytes: &[u8]| {
         for b in bytes {
@@ -182,9 +180,9 @@ fn list_identifier() -> String {
         }
     };
     feed(&FORMAT_VERSION.to_le_bytes());
-    for list in LISTS {
-        feed(list.name.as_bytes());
-        feed(list.text.as_bytes());
+    for (name, path) in LISTS {
+        feed(name.as_bytes());
+        feed(rules.text(path).as_bytes());
     }
     format!("sweetdeck-adblock-{h:016x}")
 }
@@ -197,7 +195,7 @@ fn list_identifier() -> String {
 /// promoted posts first-party, and those are handled by the per-site
 /// injections in `src-tauri/injections/`. Leaving them out also keeps the
 /// rule count well under WebKit's limit.
-fn convert() -> Result<(String, usize), String> {
+fn convert(rules: &RuleSet) -> Result<(String, usize), String> {
     use adblock::lists::{FilterSet, ParseOptions, RuleTypes};
 
     let opts = ParseOptions {
@@ -206,8 +204,8 @@ fn convert() -> Result<(String, usize), String> {
     };
     // `debug = true` keeps the raw lines around; the converter needs them.
     let mut set = FilterSet::new(true);
-    for list in LISTS {
-        set.add_filter_list(list.text.to_string(), opts);
+    for (_, path) in LISTS {
+        set.add_filter_list(rules.text(path).to_string(), opts);
     }
     let (rules, _used) = set
         .into_content_blocking()
@@ -251,18 +249,36 @@ pub fn prepare<R: Runtime>(app: &AppHandle<R>, done: impl FnOnce() + Send + 'sta
     }
     emit_status(app);
 
-    let storage_dir = app
-        .path()
+    let rules = rules::current(app);
+    let identifier = list_identifier(&rules);
+    install(app, rules, identifier, Settle::Prepare);
+}
+
+fn storage_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
+    app.path()
         .app_local_data_dir()
         .map(|d| d.join("adblock"))
-        .unwrap_or_else(|_| std::env::temp_dir().join("sweetdeck-adblock"));
-    // Hashes the bundled sources: a few milliseconds, no allocation.
-    let identifier = list_identifier();
+        .unwrap_or_else(|_| std::env::temp_dir().join("sweetdeck-adblock"))
+}
 
-    // WebKit keeps the compiled list across launches under `identifier`, so
-    // a normal launch is one lookup. The ABP → JSON conversion only runs when
-    // the lookup misses: the first launch, or the first after the bundled
-    // lists changed.
+/// How the outcome of an installation is recorded.
+#[derive(Clone, Copy)]
+enum Settle {
+    /// The initial compilation: drives the state machine and releases the
+    /// callbacks waiting in `prepare`.
+    Prepare,
+    /// A background swap after a rule update: a failure keeps the list that
+    /// is already installed and only records the message.
+    Refresh,
+}
+
+/// Looks the list up in WebKit's store and converts + compiles it on a miss.
+///
+/// WebKit keeps compiled lists across launches under `identifier`, so a
+/// normal launch is one lookup. The ABP → JSON conversion only runs when the
+/// lookup misses: the first launch, or the first after the lists changed.
+fn install<R: Runtime>(app: &AppHandle<R>, rules: Arc<RuleSet>, identifier: String, settle: Settle) {
+    let storage_dir = storage_dir(app);
     let main_app = app.clone();
     let dispatched = app.run_on_main_thread(move || {
         let app = main_app;
@@ -271,44 +287,84 @@ pub fn prepare<R: Runtime>(app: &AppHandle<R>, done: impl FnOnce() + Send + 'sta
         native::lookup(&lookup_dir, &lookup_id, move |found| {
             if found {
                 match read_rule_count(&dir, &id) {
-                    Some(rules) => finish(&app, Ok(rules)),
+                    Some(count) => finish(&app, &id, Ok(count), settle),
                     // Compiled by a build that kept no count: convert once
                     // for the number; the list itself is already installed.
-                    None => convert_on_worker(app, dir, id, false),
+                    None => convert_on_worker(app, rules, dir, id, false, settle),
                 }
             } else {
-                convert_on_worker(app, dir, id, true);
+                convert_on_worker(app, rules, dir, id, true, settle);
             }
         });
     });
     if let Err(e) = dispatched {
-        finish(app, Err(format!("main thread unavailable: {e}")));
+        finish(app, "", Err(format!("main thread unavailable: {e}")), settle);
     }
 }
 
-/// Converts the bundled lists on a worker thread, then, on the main thread,
+/// Picks up the filter lists of a rule set that replaced the one the
+/// installed list was compiled from. The old list stays attached and keeps
+/// working until the new one is compiled; from then on new webviews get the
+/// new list and existing columns switch on reload. No-op while blocking is
+/// off or not yet set up (`prepare` reads the current lists when it runs).
+pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
+    let state = app.state::<AdblockState>();
+    if !state.enabled() {
+        return;
+    }
+    let rules = rules::current(app);
+    let identifier = list_identifier(&rules);
+    {
+        let mut inner = state.inner.lock().unwrap();
+        match inner.state {
+            CompileState::Idle => return,
+            CompileState::Compiling => {
+                // Let the running compilation settle, then look again.
+                let app = app.clone();
+                inner.waiting.push(Box::new(move || refresh(&app)));
+                return;
+            }
+            CompileState::Ready | CompileState::Failed => {}
+        }
+        if inner.identifier.as_deref() == Some(identifier.as_str()) {
+            return;
+        }
+    }
+    log::info!("adblock: filter lists changed, recompiling as {identifier}");
+    install(app, rules, identifier, Settle::Refresh);
+}
+
+/// Converts the lists on a worker thread, then, on the main thread,
 /// compiles the result into WebKit's store (`compile`) or only records the
 /// rule count, and settles the state either way.
-fn convert_on_worker<R: Runtime>(app: AppHandle<R>, dir: PathBuf, identifier: String, compile: bool) {
+fn convert_on_worker<R: Runtime>(
+    app: AppHandle<R>,
+    rules: Arc<RuleSet>,
+    dir: PathBuf,
+    identifier: String,
+    compile: bool,
+    settle: Settle,
+) {
     let spawned = std::thread::Builder::new().name("adblock-convert".into()).spawn({
         let app = app.clone();
+        let identifier = identifier.clone();
         move || {
-            let converted = convert();
+            let converted = convert(&rules);
             let main_app = app.clone();
             let dispatched = app.run_on_main_thread(move || match converted {
-                Err(e) => finish(&main_app, Err(e)),
-                Ok((_, rules)) if !compile => {
-                    write_rule_count(&dir, &identifier, rules);
-                    finish(&main_app, Ok(rules));
+                Err(e) => finish(&main_app, &identifier, Err(e), settle),
+                Ok((_, count)) if !compile => {
+                    write_rule_count(&dir, &identifier, count);
+                    finish(&main_app, &identifier, Ok(count), settle);
                 }
-                Ok((json, rules)) => {
-                    log::info!("adblock: compiling {rules} rules as {identifier}");
+                Ok((json, count)) => {
+                    log::info!("adblock: compiling {count} rules as {identifier}");
                     let (count_dir, count_id) = (dir.clone(), identifier.clone());
                     native::compile(&dir, &identifier, json, move |result| {
                         if result.is_ok() {
-                            write_rule_count(&count_dir, &count_id, rules);
+                            write_rule_count(&count_dir, &count_id, count);
                         }
-                        finish(&main_app, result.map(|()| rules));
+                        finish(&main_app, &count_id, result.map(|()| count), settle);
                     });
                 }
             });
@@ -318,7 +374,7 @@ fn convert_on_worker<R: Runtime>(app: AppHandle<R>, dir: PathBuf, identifier: St
         }
     });
     if let Err(e) = spawned {
-        finish(&app, Err(format!("could not start converter thread: {e}")));
+        finish(&app, &identifier, Err(format!("could not start converter thread: {e}")), settle);
     }
 }
 
@@ -340,23 +396,30 @@ fn write_rule_count(dir: &Path, identifier: &str, rules: usize) {
     }
 }
 
-/// Records the outcome of a compilation and releases everyone waiting on it.
-fn finish<R: Runtime>(app: &AppHandle<R>, result: Result<usize, String>) {
+/// Records the outcome of an installation and releases everyone waiting on
+/// it. A failed refresh leaves the state (and the installed list) alone.
+fn finish<R: Runtime>(app: &AppHandle<R>, identifier: &str, result: Result<usize, String>, settle: Settle) {
     let state = app.state::<AdblockState>();
     let waiting = {
         let mut inner = state.inner.lock().unwrap();
-        match result {
-            Ok(rules) => {
+        match (result, settle) {
+            (Ok(rules), _) => {
                 inner.state = CompileState::Ready;
                 inner.rules = rules;
+                inner.identifier = Some(identifier.to_string());
                 inner.message = None;
                 log::info!("adblock: ready ({rules} rules)");
             }
-            Err(e) => {
+            (Err(e), Settle::Prepare) => {
                 inner.state = CompileState::Failed;
                 inner.rules = 0;
+                inner.identifier = None;
                 log::error!("adblock: {e}");
                 inner.message = Some(e);
+            }
+            (Err(e), Settle::Refresh) => {
+                log::error!("adblock: keeping the installed list, refresh failed: {e}");
+                inner.message = Some(format!("update not applied: {e}"));
             }
         }
         std::mem::take(&mut inner.waiting)
@@ -423,7 +486,7 @@ mod tests {
 
     #[test]
     fn bundled_lists_convert_within_webkit_limits() {
-        let (json, rules) = convert().expect("bundled lists convert");
+        let (json, rules) = convert(&RuleSet::bundled()).expect("bundled lists convert");
         assert!(rules > 50_000, "suspiciously few rules: {rules}");
         assert!(rules <= MAX_RULES, "{rules} rules exceed WebKit's limit");
         assert_eq!(json.matches("\"url-filter\"").count(), rules);
@@ -435,8 +498,9 @@ mod tests {
 
     #[test]
     fn identifier_is_stable_and_namespaced() {
-        let id = list_identifier();
-        assert_eq!(id, list_identifier());
+        let set = RuleSet::bundled();
+        let id = list_identifier(&set);
+        assert_eq!(id, list_identifier(&set));
         assert!(id.starts_with("sweetdeck-adblock-"), "{id}");
     }
 }

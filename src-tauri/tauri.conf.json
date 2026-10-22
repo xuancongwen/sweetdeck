@@ -77,5 +77,11 @@
         "language": "en-US"
       }
     }
+  },
+  "plugins": {
+    "rules": {
+      "url": "https://xuancongwen.github.io/sweetdeck/rules/",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA0MkYwNjk0QkVFQ0NBQ0YKUldUUHl1eStsQVl2QkV3S0tXeEE5Rk1peUlQb1pzc1pKNUl4Rk10U3NkaHI0QStOSWlUWk9OdzIK"
+    }
   }
 }

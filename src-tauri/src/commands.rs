@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Runtime, State};
 
 use crate::{
-    layer,
+    columns, layer,
     license::{self, LicenseStatus},
     adblock::{self, AdblockState, AdblockStatus},
     columns::{
@@ -18,6 +18,7 @@ use crate::{
     media::{self, MediaAttachment},
     platforms::{Platform, PlatformInfo, UserAgentKind},
     posts::{self, NewPost, PostStore, PostTarget, ScheduledPost, TargetCheck},
+    rules::{self, RulesStatus},
     snapshot,
 };
 
@@ -256,7 +257,20 @@ pub async fn column_action<R: Runtime>(
 ) -> CmdResult<()> {
     let webview = column_webview(&app, &id).map_err(err)?;
     match action {
-        ColumnAction::Reload => webview.reload().map_err(err),
+        ColumnAction::Reload => {
+            // A column built with an older rule set is recreated on reload so
+            // the current injections and filter list apply; the page is kept.
+            if rules::webview_stale(&app, webview.label()) {
+                let col = {
+                    let deck = state.deck.lock().map_err(err)?;
+                    deck.columns.iter().find(|c| c.id == id).cloned().ok_or("unknown column")?
+                };
+                let at = webview.url().ok();
+                columns::respawn_column(&app, &col, at).map_err(err)?;
+                return Ok(());
+            }
+            webview.reload().map_err(err)
+        }
         ColumnAction::Back => webview.eval("history.back()").map_err(err),
         ColumnAction::Devtools => {
             // Always compiled in: Cargo.toml enables tauri's `devtools` feature so
@@ -275,12 +289,7 @@ pub async fn column_action<R: Runtime>(
                 col.user_agent = kind;
                 (col.clone(), deck.clone())
             };
-            webview.close().map_err(err)?;
-            let window = main_window(&app).map_err(err)?;
-            let fresh = spawn_column(&app, &window, &col).map_err(err)?;
-            if state.hidden() {
-                let _ = fresh.hide();
-            }
+            columns::respawn_column(&app, &col, None).map_err(err)?;
             save_deck(&app, &deck).map_err(err)
         }
         ColumnAction::Home => {
@@ -310,6 +319,22 @@ pub async fn set_column_width<R: Runtime>(
         deck.clone()
     };
     save_deck(&app, &deck).map_err(err)
+}
+
+// -------------------------------------------------------------------- rules
+
+#[tauri::command]
+pub async fn get_rules<R: Runtime>(app: AppHandle<R>) -> CmdResult<RulesStatus> {
+    Ok(rules::status(&app))
+}
+
+/// Checks the update URL now instead of waiting for the daily check. Blocks
+/// on the network, so it runs on a blocking thread.
+#[tauri::command]
+pub async fn refresh_rules<R: Runtime>(app: AppHandle<R>) -> CmdResult<RulesStatus> {
+    tauri::async_runtime::spawn_blocking(move || rules::run_check(&app))
+        .await
+        .map_err(err)
 }
 
 // ------------------------------------------------------------------ adblock

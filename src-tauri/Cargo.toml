@@ -34,6 +34,9 @@ percent-encoding = "2"
 tauri-plugin-notification = "2"
 ureq = { version = "3", default-features = false, features = ["json", "rustls", "gzip"] }
 gethostname = "1.1.0"
+minisign-verify = "0.2"
+sha2 = "0.10"
+semver = "1"
 
 # Content-blocker plumbing (src/adblock/). Versions track the ones wry pulls in
 # so the raw WKWebView / WebKitWebView handles Tauri hands out line up.

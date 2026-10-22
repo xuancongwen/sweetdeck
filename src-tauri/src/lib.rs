@@ -18,6 +18,7 @@ mod license;
 mod media;
 mod platforms;
 mod posts;
+mod rules;
 mod snapshot;
 
 use tauri::{
@@ -41,6 +42,7 @@ pub fn run() {
         .manage(DeckState::default())
         .manage(adblock::AdblockState::default())
         .manage(posts::PostStore::default())
+        .manage(rules::RulesState::default())
         .manage(license::LicenseState::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_deck,
@@ -55,6 +57,8 @@ pub fn run() {
             commands::snapshot_column,
             commands::get_adblock,
             commands::set_adblock,
+            commands::get_rules,
+            commands::refresh_rules,
             commands::list_posts,
             commands::create_post,
             commands::cancel_post,
@@ -115,6 +119,10 @@ pub fn run() {
             //    With ad blocking on, creation waits for the compiled rule
             //    list (instant from WebKit's cache; a few seconds on the very
             //    first launch) so it is attached before the sites load.
+            // Newest verified rule bundle from an earlier launch, before any
+            // column webview takes its document-start script from it.
+            rules::init(&handle);
+
             let deck = load_deck(&handle).map_err(|e| e.to_string())?;
             let adblock_enabled = deck.adblock;
             app.state::<adblock::AdblockState>().set_enabled(adblock_enabled);
@@ -142,6 +150,9 @@ pub fn run() {
             // 5. Scheduled / queued posts run on their own thread; posters are
             //    child webviews of this same window.
             posts::start_scheduler(handle.clone());
+
+            // 5. Signed rule updates: a check after launch, then daily.
+            rules::start(handle.clone());
 
             Ok(())
         })

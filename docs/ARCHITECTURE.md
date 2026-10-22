@@ -105,8 +105,8 @@ Consequences worth knowing:
 | Shell CSP | `default-src 'self'`, no remote scripts, `frame-src 'none'`. |
 | Shell prototype | `Object.freeze(Object.prototype)` as a document-start script on the shell webview only (`lib.rs`). Tauri's `app.security.freezePrototype` is off: it would reach every webview, and Facebook's mobile runtime assigns to inherited `Object.prototype` members (`URI.prototype.valueOf`, a module's `exports.constructor`), which throws under a frozen prototype and stalled sign-in. |
 | Navigation | `platforms.rs::NavPolicy` — each column may only navigate within its platform's hosts (+ login/redirector/embed hosts, + exact URL prefixes for embedded captcha frames such as reCAPTCHA). Any other `http(s)` URL is blocked and opened in the system browser (`open` crate); non-web schemes (app deep links such as `barcelona://`, which the mobile sites fire on load) are blocked and dropped. The policy runs for iframes too, so a third-party embed on a site (Facebook's `fbsbx.com` pixels, the Google-hosted "Continue with Google" button on the X and LinkedIn login pages) must be a passthrough host or it bounces to the browser on every page load. |
-| Injection sources | Compiled into the binary with `include_str!`. The shell only ever sends a *platform id*; script text never crosses IPC. |
-| Ad blocking | Filter lists are compiled in too and turned into a WebKit content rule list enforced in the network layer (`adblock.rs`). No list is fetched at runtime; the shell only sends a boolean. |
+| Injection sources | Compiled into the binary with `include_str!`, or a newer bundle that verified against the public key compiled in (`rules.rs`, docs/RULES.md). The shell only ever sends a *platform id*; script text never crosses IPC. |
+| Ad blocking | Filter lists travel the same way and are turned into a WebKit content rule list enforced in the network layer (`adblock.rs`). Lists are never fetched on their own; the shell only sends a boolean. |
 
 ## 4. Session persistence
 
@@ -168,10 +168,12 @@ blocks the caller until the main thread has built the webview, and calling it
 | `set_column_width { width }` | persist slider |
 | `snapshot_column { id }` | JPEG of the column (raw bytes) for the drag ghost; empty where unsupported |
 | `get_adblock` / `set_adblock { enabled }` | bundled content blocker status / global toggle (docs/ADBLOCK.md) |
+| `get_rules` / `refresh_rules` | rule set in force / check the update URL now (docs/RULES.md) |
 
 Rust → shell events: `deck://page-load` `{ id, url, state }` (progress line
 and current path in each header). `deck://adblock` carries the content
-blocker status (`{ enabled, state, rules, lists, message? }`).
+blocker status (`{ enabled, state, rules, lists, message? }`); `deck://rules`
+the rule-set status after every update check.
 
 ## 7. Persistence format (`deck.json`)
 

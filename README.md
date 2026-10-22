@@ -44,6 +44,10 @@ client, embedded as a native WebKit view and stripped down to its timeline.
   compiled by WebKit itself into a content rule list (`WKContentRuleList` /
   `WebKitUserContentFilter`), enforced in the network layer of every column.
   One top-bar button toggles it; see [docs/ADBLOCK.md](docs/ADBLOCK.md).
+* **Rules update without a release.** The stripping rules and filter lists
+  are also fetched as a signed bundle, verified against a key compiled into
+  the app, so a site redesign is fixed by a data push; see
+  [docs/RULES.md](docs/RULES.md).
 * **Sessions persist natively.** WebKit's cookie jar, localStorage and caches
   live in the app's data directory. Every column has its own cookie jar, so
   a second column of the same platform is a second account.
@@ -214,25 +218,27 @@ embedded web views for apps holding the browser entitlement.
 │   ├── Info.plist             # usage strings merged into the app bundle
 │   ├── capabilities/default.json   # IPC grant for the shell webview ONLY
 │   ├── build.rs               # declares commands → generated allow-* perms
-│   ├── injections/            # per-platform CSS/JS, compiled in via include_str!
-│   ├── adblock/               # bundled EasyList + EasyPrivacy (include_str!)
+│   ├── injections/            # per-platform CSS/JS, compiled in + signed updates (docs/RULES.md)
+│   ├── adblock/               # bundled EasyList + EasyPrivacy, same
 │   └── src/
 │       ├── lib.rs             #   window + shell + column restore
 │       ├── platforms.rs       #   catalogue, UAs, host allow-lists, nav policy
 │       ├── columns.rs         #   deck state, persistence, webview lifecycle
 │       ├── commands.rs        #   IPC commands (all async)
 │       ├── posts.rs           #   crosspost queue, scheduler thread, poster flow
+│       ├── rules.rs           #   rule set in force; fetch + verify signed bundles
 │       ├── adblock/           #   content-blocker: list conversion + macOS/Linux backends
 │       └── injection.rs       #   assembles the document-start script
 ├── scripts/
 │   ├── wt.sh                  # git worktree manager
 │   ├── update-filters.sh      # refreshes src-tauri/adblock/*.txt
+│   ├── rules-pack.sh          # builds + signs a rule bundle (docs/RULES.md)
 │   ├── release-mac.sh         # signed, notarized, universal macOS dmg (docs/RELEASING.md)
 │   ├── setup-git.sh           # installs hooks (core.hooksPath)
 │   └── git-hooks/             # prepare-commit-msg, commit-msg, pre-commit
 ├── mcp/trackstar-server/      # MCP server for the Trackstar project tracker
 ├── .mcp.json                  # Claude Code project-scope MCP config
-└── docs/                      # ARCHITECTURE, INJECTIONS, ADBLOCK, CROSSPOST, WORKTREES, MCP, RELEASING
+└── docs/                      # ARCHITECTURE, INJECTIONS, ADBLOCK, CROSSPOST, WORKTREES, MCP, RELEASING, RULES
 ```
 
 ## Git workflow
