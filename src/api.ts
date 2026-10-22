@@ -56,7 +56,7 @@ export interface PlatformInfo {
   hosts: string[];
   accent: string;
   charLimit: number;
-  /** false → no share-intent URL; the platform is column-only (Facebook). */
+  /** false → the poster has no recipe for this platform yet; it is column-only. */
   crosspost: boolean;
 }
 
