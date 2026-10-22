@@ -542,7 +542,7 @@ fn post_to_target<R: Runtime>(
 
     let mut builder = WebviewBuilder::new(&label, WebviewUrl::External(url))
         .user_agent(target.user_agent.as_str())
-        .initialization_script(injection::build_poster_script(target.platform, text, media))
+        .initialization_script(injection::build_poster_script(target.platform, text, media, &label))
         .focused(false)
         // Stay on the platform; never bounce the user's browser from a poster.
         .on_navigation(move |u| policy.allows(u));
