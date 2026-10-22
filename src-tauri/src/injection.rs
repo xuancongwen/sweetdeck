@@ -44,9 +44,11 @@ pub fn set_nav_script(visible: bool) -> String {
 
 /// Document-start script for a *poster* webview (see `posts.rs`). It carries
 /// the text so the page-side script can verify the composer was pre-filled,
-/// and the attachments' names, types and sizes — the bytes follow over
-/// `Webview::eval` once the composer is open.
-pub fn build_poster_script(platform: Platform, text: &str, media: &[MediaAttachment]) -> String {
+/// the attachments' names, types and sizes (the bytes follow over
+/// `Webview::eval` once the composer is open), and an `id` unique to this
+/// attempt: the script keys its "already clicked Post" marker on it so a page
+/// navigation after posting does not restart the flow and post twice.
+pub fn build_poster_script(platform: Platform, text: &str, media: &[MediaAttachment], id: &str) -> String {
     let media: Vec<serde_json::Value> = media
         .iter()
         .map(|m| serde_json::json!({ "name": m.name, "type": m.mime, "size": m.size }))
@@ -56,6 +58,7 @@ pub fn build_poster_script(platform: Platform, text: &str, media: &[MediaAttachm
         "platform": platform,
         "text": text,
         "media": media,
+        "id": id,
     });
     format!("(() => {{\n\"use strict\";\nconst SD_CONFIG = {config};\n{POSTER_JS}\n}})();")
 }

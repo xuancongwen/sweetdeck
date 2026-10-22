@@ -4,7 +4,13 @@
  * Loaded (instead of the column cleaners) into a hidden "poster" webview
  * that was navigated to the platform's poster URL — the share-intent URL
  * with the text pre-filled where the site has one, its home feed otherwise.
- * `SD_CONFIG = { mode: "poster", platform, text, media }`.
+ * `SD_CONFIG = { mode: "poster", platform, text, media, id }`.
+ *
+ * This script runs again in every document the webview loads. Sites that
+ * navigate after Post (Facebook returns to the feed) would otherwise start
+ * the flow over and post twice, so the moment Post is clicked a marker keyed
+ * on `id` goes into sessionStorage; a later document that finds it resumes
+ * in the "posting" state and only waits for confirmation.
  *
  * State machine, polled by Rust through `window.__sdPoster.status`:
  *   waiting  → composer not found yet (or still loading / being filled),
@@ -37,8 +43,8 @@
  * Optional hooks, for sites whose URL cannot pre-fill the text:
  *   open()       bring the composer up (click "What's on your mind?"…);
  *                called every few seconds while composer() is null
- *   fill(el, t)  put the text into the editor; retried a few times until
- *                composer() contains it
+ *   fill(el, t, attempt)  put the text into the editor; called again with
+ *                attempt 2, 3 if composer() does not hold exactly the text
  * Optional hooks for media (generic defaults are used when absent):
  *   fileInput(c) the composer's <input type="file">, or null to drop instead
  *   attached(c)  how many attachment previews the composer shows
@@ -87,11 +93,19 @@
   };
 
   const norm = (s) => (s || "").replace(/\s+/g, " ").trim();
-  const expected = norm(CFG.text).slice(0, 40);
+  const fullText = norm(CFG.text).toLowerCase();
+  const expected = fullText.slice(0, 40);
+  const editorText = (el) => norm("value" in el && typeof el.value === "string" ? el.value : el.textContent).toLowerCase();
+  // Intent-filled composers only need to contain the start of the text (the
+  // site may add to it). A composer the adapter typed into must hold exactly
+  // the text, so a retry that appended instead of replacing is caught and
+  // redone rather than posted twice over. Case-insensitive: phone editors
+  // auto-capitalise the first word.
   const hasText = (el) => {
     if (!el) return false;
-    const v = "value" in el && typeof el.value === "string" ? el.value : el.textContent;
-    return norm(v).includes(expected);
+    const v = editorText(el);
+    if (!site.fill) return v.includes(expected);
+    return v.startsWith(fullText) && v.length <= fullText.length + 2;
   };
   const byText = (selector, re) =>
     Array.from(document.querySelectorAll(selector)).find((el) => re.test(norm(el.textContent)));
@@ -104,13 +118,19 @@
     target.click();
   };
 
-  /* Type `text` into an editor the way a keyboard would. For contenteditable
-   * editors `execCommand("insertText")` makes WebKit fire the same
-   * `beforeinput`/`input` events as typing, which Lexical, Draft.js and
-   * TipTap all handle; a synthetic `beforeinput` is the fallback. Plain
-   * textareas get the native value setter plus an `input` event so React
-   * notices. */
-  const typeInto = (el, text) => {
+  /* Type `text` into an editor the way a keyboard would. Exactly ONE
+   * insertion per call: editors like Lexical apply input asynchronously, so
+   * checking the DOM right after an insert and "falling back" to a second
+   * strategy inserts the text twice. The loop re-checks on later ticks and
+   * calls again with a higher `attempt` if nothing landed; the whole content
+   * is selected first so a retry replaces rather than appends.
+   *   attempt 1  execCommand("insertText"): WebKit fires the same
+   *              beforeinput/input events as typing (Lexical, Draft.js, TipTap)
+   *   attempt 2  a synthetic beforeinput, for editors that ignore execCommand
+   *   attempt 3  raw textContent + input event, last resort
+   * Textareas get the native value setter plus an `input` event so React
+   * notices; setting the value replaces, so every attempt is the same. */
+  const typeInto = (el, text, attempt) => {
     el.focus();
     if (el.tagName === "TEXTAREA" || el.tagName === "INPUT") {
       const proto = Object.getPrototypeOf(el);
@@ -125,19 +145,20 @@
     range.selectNodeContents(el);
     sel.removeAllRanges();
     sel.addRange(range);
-    let ok = false;
-    try {
-      ok = document.execCommand("insertText", false, text);
-    } catch (_) {
-      ok = false;
+    if (attempt <= 1) {
+      try {
+        document.execCommand("insertText", false, text);
+      } catch (_) {
+        /* retried with the next strategy */
+      }
+      return;
     }
-    if (ok && hasText(el)) return;
-    const ev = new InputEvent("beforeinput", { inputType: "insertText", data: text, bubbles: true, cancelable: true });
-    const handled = !el.dispatchEvent(ev); // a framework that handles beforeinput cancels it
-    if (!handled && !hasText(el)) {
-      el.textContent = text;
-      el.dispatchEvent(new InputEvent("input", { inputType: "insertText", data: text, bubbles: true }));
+    if (attempt === 2) {
+      el.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: text, bubbles: true, cancelable: true }));
+      return;
     }
+    el.textContent = text;
+    el.dispatchEvent(new InputEvent("input", { inputType: "insertText", data: text, bubbles: true }));
   };
 
   /* ---- media helpers ----------------------------------------------------- */
@@ -292,6 +313,25 @@
   const UPLOAD_TIMEOUT = 60_000 + perMb * 2_000; // the site must show the previews / finish uploading
   let clickedAt = 0;
   let openedAt = 0;
+  const CLICKED_KEY = "__sdPoster:" + CFG.id;
+  const clickedBefore = () => {
+    try {
+      return sessionStorage.getItem(CLICKED_KEY) === "1";
+    } catch (_) {
+      return false;
+    }
+  };
+  const rememberClick = () => {
+    try {
+      sessionStorage.setItem(CLICKED_KEY, "1");
+    } catch (_) {
+      /* no storage: a navigation could restart the flow, nothing better to do */
+    }
+  };
+  if (clickedBefore()) {
+    clickedAt = Date.now();
+    set("posting", "resumed after navigation");
+  }
   let filledAt = 0;
   let fills = 0;
   let composerAt = 0;
@@ -334,9 +374,11 @@
           }
           const btn = site.submit();
           if (enabled(btn)) {
-            btn.click();
+            // Mark before clicking: the click may navigate away at once.
+            rememberClick();
             clickedAt = now;
             set("posting", "clicked post");
+            btn.click();
             return;
           }
         } else if (c && site.fill) {
@@ -347,7 +389,7 @@
           if (now - filledAt > FILL_EVERY && fills < MAX_FILLS) {
             fills++;
             filledAt = now;
-            site.fill(c, CFG.text);
+            site.fill(c, CFG.text, fills);
           }
         } else if (c && expected && now - status.since > 8_000 && norm(c.value ?? c.textContent) === "") {
           return set("error", "composer opened but the text did not pre-fill");
