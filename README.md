@@ -44,8 +44,8 @@ client, embedded as a native WebKit view and stripped down to its timeline.
   `WebKitUserContentFilter`), enforced in the network layer of every column.
   One top-bar button toggles it; see [docs/ADBLOCK.md](docs/ADBLOCK.md).
 * **Sessions persist natively.** WebKit's cookie jar, localStorage and caches
-  live in the app's data directory. Named *profiles* give a column its own
-  cookie jar for multi-account use.
+  live in the app's data directory. Every column has its own cookie jar, so
+  a second column of the same platform is a second account.
 * **Locked-down IPC.** Only the shell webview holds a capability; the remote
   column webviews cannot call a single Tauri command.
 
@@ -57,7 +57,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and
 | Platform | Needs |
 | --- | --- |
 | Linux | `webkit2gtk-4.1`, `libsoup3`, `gtk3` (Arch: `webkit2gtk-4.1`; Debian/Ubuntu: `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev`) |
-| macOS | Xcode command-line tools; macOS 12+ (named profiles need macOS 14+) |
+| macOS | Xcode command-line tools; macOS 12+ (per-column cookie jars need macOS 14+) |
 | Both | Rust stable ≥ 1.80, Node ≥ 20 |
 
 ## Quick start
@@ -84,8 +84,8 @@ cd src-tauri && cargo check && cargo clippy
 
 ## Using the deck
 
-* **Add column** (⌘/Ctrl+N): pick a platform, optionally edit the start URL
-  and choose a *profile*. Columns show the site's
+* **Add column** (⌘/Ctrl+N): pick a platform. Each column starts on the
+  platform's home page with its own login. Columns show the site's
   **mobile** web version by default; pick *Desktop site* per column if you
   need a feature the phone version lacks.
 * **Column header**: ⌂ home · ← back · ↻ reload · ☰ show/hide the site's own
@@ -133,7 +133,7 @@ What SweetDeck does to keep this working:
   password or one-time-code field, and sites cannot cancel paste into one.
 * Nothing intercepts the managers' shortcuts: the shell binds only ⌘N, ⌘⇧N
   and Shift+←/→, and only while the shell itself is focused.
-* Sessions persist per column profile, so you log in once per account.
+* Sessions persist per column, so you log in once per account.
 
 **Signed build for 1Password Universal Autofill.** 1Password refuses to fill
 into apps whose code signature is *ad-hoc* — which is what `tauri dev` and an
