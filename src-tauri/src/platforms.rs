@@ -74,9 +74,11 @@ pub struct PlatformSpec {
     /// a `google.com` link in a post still opens in the browser.
     pub passthrough_prefixes: &'static [&'static str],
     pub accent: &'static str,
-    /// User agent new columns of this platform start with. Mobile for the
-    /// sites whose phone version is lighter and single-column; desktop where
-    /// the phone version is an app wall (TikTok).
+    /// User agent new columns of this platform start with. Desktop wherever
+    /// the site's own responsive layout already fits a column (X, Threads,
+    /// Instagram, TikTok); mobile where the desktop site is fixed-width and
+    /// only the phone site re-flows (Facebook, LinkedIn). Either can be
+    /// switched per column from its header.
     pub user_agent: UserAgentKind,
     pub css: &'static str,
     pub js: &'static str,
@@ -219,14 +221,27 @@ impl Platform {
             Platform::X => PlatformSpec {
                 id: self,
                 name: "X",
+                // x.com serves one responsive app to every browser; below
+                // ~500 px it is a single column with a bottom tab bar. The
+                // desktop UA gets it without the "Get the X app" bar.
                 default_url: "https://x.com/home",
                 hosts: &["x.com", "twitter.com"],
                 // accounts.google.com: the "Continue with Google" button on the
                 // login page is a Google-hosted iframe (`/gsi/button`).
-                passthrough_hosts: &["t.co", "twimg.com", "accounts.google.com"],
+                // arkoselabs.com: X's login challenge (Arkose "FunCaptcha")
+                // is an iframe; blocked, the attempt fails and repeated
+                // failures trip X's "limited your login attempts" throttle.
+                // appleid.apple.com: "Continue with Apple" frame.
+                passthrough_hosts: &[
+                    "t.co",
+                    "twimg.com",
+                    "accounts.google.com",
+                    "arkoselabs.com",
+                    "appleid.apple.com",
+                ],
                 passthrough_prefixes: &[],
                 accent: "#e7e9ea",
-                user_agent: UserAgentKind::Mobile,
+                user_agent: UserAgentKind::Desktop,
                 css: include_str!("../injections/x.css"),
                 js: include_str!("../injections/x.js"),
             },
@@ -234,22 +249,27 @@ impl Platform {
                 id: self,
                 name: "Threads",
                 // threads.net now redirects to threads.com; both are allowed.
+                // The phone site is an app wall ("Open in app", App Store
+                // link, a returning login prompt); the desktop site is a
+                // responsive web app that collapses its sidebar to a rail at
+                // column width, so columns use the desktop UA.
                 default_url: "https://www.threads.com/",
                 hosts: &["threads.com", "threads.net"],
                 // Threads sign-in goes through Instagram / Meta accounts.
                 passthrough_hosts: &["instagram.com", "facebook.com", "accountscenter.instagram.com"],
                 passthrough_prefixes: RECAPTCHA_FRAMES,
                 accent: "#f3f5f7",
-                user_agent: UserAgentKind::Mobile,
+                user_agent: UserAgentKind::Desktop,
                 css: include_str!("../injections/threads.css"),
                 js: include_str!("../injections/threads.js"),
             },
             Platform::Facebook => PlatformSpec {
                 id: self,
                 name: "Facebook",
-                // With the (default) iPhone UA, www.facebook.com serves the
-                // mobile web app; m.facebook.com redirects there and is covered
-                // by the facebook.com host entry.
+                // The desktop site is not responsive (fixed three-pane
+                // layout), so columns keep the iPhone UA: www.facebook.com
+                // then serves the mobile web app; m.facebook.com redirects
+                // there and is covered by the facebook.com host entry.
                 default_url: "https://www.facebook.com/",
                 hosts: &["facebook.com", "fb.com"],
                 // fbsbx.com: Facebook's sandboxed content domain. The mobile
@@ -266,6 +286,10 @@ impl Platform {
             Platform::Linkedin => PlatformSpec {
                 id: self,
                 name: "LinkedIn",
+                // The desktop feed is a fixed-width layout (~1130 px) that
+                // scrolls sideways in a column; the phone site re-flows, so
+                // columns keep the iPhone UA. Posters use desktop (see
+                // `poster_user_agent`).
                 default_url: "https://www.linkedin.com/feed/",
                 hosts: &["linkedin.com"],
                 // accounts.google.com: "Continue with Google" iframe on the login page.
@@ -288,8 +312,10 @@ impl Platform {
             Platform::Instagram => PlatformSpec {
                 id: self,
                 name: "Instagram",
-                // With the (default) iPhone UA, www.instagram.com serves the
-                // mobile web app: top bar, bottom tabs, stories tray, feed.
+                // www.instagram.com is one responsive app: at column width
+                // it drops the sidebar for a top bar and bottom tabs, the
+                // same layout the phone site has, minus the "Use the app"
+                // interstitials the iPhone UA invites. Desktop UA by default.
                 default_url: "https://www.instagram.com/",
                 hosts: &["instagram.com"],
                 // facebook.com / meta.com: "Log in with Facebook", Accounts
@@ -307,7 +333,7 @@ impl Platform {
                 ],
                 passthrough_prefixes: RECAPTCHA_FRAMES,
                 accent: "#e1306c",
-                user_agent: UserAgentKind::Mobile,
+                user_agent: UserAgentKind::Desktop,
                 css: include_str!("../injections/instagram.css"),
                 js: include_str!("../injections/instagram.js"),
             },

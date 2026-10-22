@@ -22,7 +22,11 @@ export interface ColumnConfig {
    * from older decks may still share the app-wide "default" store.
    */
   profile: string;
-  /** "mobile" by default: columns show the site's mobile web version. */
+  /**
+   * Which version of the site the column shows. The platform picks the
+   * default (desktop where the site re-flows to column width, mobile where
+   * only the phone site does); the header button switches it.
+   */
   userAgent: UserAgentKind;
 }
 
@@ -118,7 +122,8 @@ export type ColumnAction =
   | { type: "reload" }
   | { type: "home" }
   | { type: "back" }
-  | { type: "devtools" };
+  | { type: "devtools" }
+  | { type: "set_user_agent"; kind: UserAgentKind };
 
 export interface PageLoadEvent {
   id: string;

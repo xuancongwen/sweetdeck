@@ -61,6 +61,13 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design and
 | macOS | Xcode command-line tools; macOS 12+ (per-column cookie jars need macOS 14+) |
 | Both | Rust stable ≥ 1.80, Node ≥ 20 |
 
+On Wayland the app starts WebKit with `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+Without it, compositors with explicit sync (Hyprland, NVIDIA's EGL) close the
+connection as soon as the window maps, with `Error 71 (Protocol error)
+dispatching to Wayland display` (`wp_linux_drm_syncobj_surface_v1: Missing
+acquire timeline`). Set the variable yourself to take control of it, e.g.
+`WEBKIT_DISABLE_DMABUF_RENDERER=0 npm run app:dev` to try the GPU path.
+
 ## Quick start
 
 ```bash
@@ -86,10 +93,12 @@ cd src-tauri && cargo check && cargo clippy
 ## Using the deck
 
 * **Add column** (⌘/Ctrl+N): pick a platform. Each column starts on the
-  platform's home page with its own login. Columns show the site's
-  **mobile** web version by default; pick *Desktop site* per column if you
-  need a feature the phone version lacks.
-* **Column header**: ⌂ home · ← back · ↻ reload · ✕ remove (asks first: the
+  platform's home page with its own login. Each platform starts on the
+  version of its site that fits a column best (desktop for X, Threads,
+  Instagram and TikTok, whose sites re-flow; phone for Facebook and LinkedIn,
+  whose desktop sites don't). The 📱/🖥 button in the column header switches
+  it in place; the login stays.
+* **Column header**: 🖥/📱 site version · ⌂ home · ← back · ↻ reload · ✕ remove (asks first: the
   column's login goes with it). To move a column, drag its header (the ⠿ grip marks it):
   the whole column lifts and follows the pointer, the others slide aside, and
   it drops into the dashed slot. Esc cancels.

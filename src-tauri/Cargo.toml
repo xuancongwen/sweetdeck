@@ -52,6 +52,7 @@ objc2-web-kit = { version = "0.3", features = [
 objc2-app-kit = { version = "0.3", features = ["NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphics"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
 webkit2gtk = { version = "2.0", features = ["v2_24"] }
 webkit2gtk-sys = { version = "2.0", features = ["v2_24"] }
 

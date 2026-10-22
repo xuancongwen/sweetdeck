@@ -47,9 +47,22 @@ The shell is ordinary HTML/CSS: a horizontally scrolling flex container of
 `.column__viewport`. `src/layout.ts` observes resize/scroll, measures every
 viewport with `getBoundingClientRect()` (CSS pixels relative to the window's
 client area = Tauri's *logical* coordinates) and sends one
-`set_column_bounds` IPC per animation frame. Rust applies
-`Webview::set_position` + `set_size`, and `hide()`s columns that have scrolled
-fully out of view.
+`set_column_bounds` IPC per animation frame. Rust applies the bounds through
+`src-tauri/src/layer/` and `hide()`s columns that have scrolled fully out of
+view.
+
+`layer` exists because the two desktop backends differ:
+
+* **macOS:** Tauri positions child webviews itself; `layer::place` is
+  `Webview::set_position` + `set_size`.
+* **Linux:** tauri-runtime-wry packs every child webview into the window's
+  vertical `GtkBox` and `set_position` / `set_size` are no-ops, which stacks
+  the shell and the columns as full-width strips. `layer/linux.rs` moves the
+  shell into a `GtkOverlay` that fills the box, hangs a pass-through
+  `GtkFixed` above it, and reparents each column and poster webview into that
+  fixed on creation (`layer::adopt_child`). Placement is then
+  `gtk_fixed_move` + `set_size_request`. `main.rs` also starts WebKit with
+  `WEBKIT_DISABLE_DMABUF_RENDERER=1` on Wayland; see the README.
 
 Consequences worth knowing:
 
@@ -110,17 +123,24 @@ Consequences worth knowing:
 
 ## 5. User agents
 
-Every column renders the **mobile** version of its site when the site offers
-one: `UserAgentKind::Mobile` (iPhone Safari) is the default for new columns
-and for poster webviews. A deck column is phone-sized, the phone versions are
-lighter and already single-column, and Facebook and LinkedIn in particular
-serve a materially different, simpler app to phones. The extra "open in app"
-prompts this invites are removed by the injections (`common.js` plus the
-per-site cleaners).
+Each platform picks the version of its site that lays out best at column
+width (`PlatformSpec::user_agent`), relying on the site's own responsive
+rules rather than on CSS of ours:
 
-`UserAgentKind::Desktop` (macOS Safari) stays selectable per column in the
-Add dialog for a site feature that only the desktop version has. The site
-rules in `src-tauri/injections/` cover both layouts.
+| Platform | Default | Why |
+| --- | --- | --- |
+| X, Threads, Instagram, TikTok | `Desktop` (macOS Safari) | One responsive app; at ~560 px it already collapses to a single column. The phone version of each is an app wall ("Open in app", App Store links, returning login prompts). |
+| Facebook, LinkedIn | `Mobile` (iPhone Safari) | The desktop sites are fixed-width three-pane layouts; only the phone sites re-flow. |
+
+The desktop string claims Safari on a Mac on every OS: that is what the
+engine is, and a Linux or Chrome string gets served code paths WebKit may not
+have. The "Get the Mac app" style prompts this invites are removed by the
+injections (`common.js` plus the per-site cleaners), which cover both layouts.
+
+A column's header button (📱/🖥) switches it. The user agent is fixed when a
+webview is built, so `column_action { set_user_agent }` closes the webview
+and spawns it again with the same profile; the login carries over. The Add
+dialog preselects the platform default (`PlatformInfo::default_user_agent`).
 
 `deck.json` v1 stored the old `desktop` default in every column; loading a
 v1 file switches all columns to `mobile` and rewrites it as v2

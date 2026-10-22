@@ -50,7 +50,7 @@ use tauri::{
 use tauri_plugin_notification::NotificationExt;
 
 use crate::{
-    adblock,
+    adblock, layer,
     columns::{apply_profile, main_window, new_column_id, DeckError, SHELL_WEBVIEW},
     injection,
     media::{self, MediaAttachment},
@@ -781,9 +781,11 @@ fn post_to_target<R: Runtime>(
     let position = if show { LogicalPosition::new(0.0, 44.0) } else { PARKED };
 
     let window = main_window(app).map_err(|e| fail(e.to_string()))?;
+    let size = LogicalSize::new(520.0, 860.0);
     let webview = window
-        .add_child(builder, position, LogicalSize::new(520.0, 860.0))
+        .add_child(builder, position, size)
         .map_err(|e| fail(e.to_string()))?;
+    layer::adopt_child(&webview, position, size);
     adblock::attach(app, &webview);
 
     let outcome = poll_poster(app, &webview, media);

@@ -110,7 +110,8 @@ bottom tabs, feed); both layouts are covered.
 
 ## Instagram (instagram.com) — `instagram.css`, `instagram.js`
 
-Columns use the iPhone UA, so `www.instagram.com` serves the mobile web app
+Columns use the desktop UA; at column width `www.instagram.com` re-flows to
+the same layout as its mobile web app
 (top bar, bottom tabs, stories tray, feed). It shares Threads' stack —
 obfuscated, rotating class names — so the rules use ARIA roles, element
 types and the same geometry/text heuristics as Threads. Crossposting to it

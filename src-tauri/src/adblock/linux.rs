@@ -11,7 +11,7 @@ use tauri::webview::PlatformWebview;
 use webkit2gtk::{
     gio,
     glib::{self, translate::*},
-    prelude::*,
+    WebViewExt,
 };
 use webkit2gtk_sys as ffi;
 

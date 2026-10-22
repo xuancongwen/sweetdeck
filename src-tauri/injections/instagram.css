@@ -1,9 +1,9 @@
 /* ==========================================================================
- * SweetDeck — Instagram (instagram.com, mobile web)
+ * SweetDeck — Instagram (instagram.com)
  *
- * Columns use the iPhone user agent, so www.instagram.com serves its mobile
- * web app: a top bar (wordmark, notifications, messages), a bottom tab bar,
- * a stories tray and the feed. Like Threads (same Meta stack) it ships
+ * Columns use the desktop user agent; at column width www.instagram.com
+ * re-flows to the layout its mobile web app has: a top bar (wordmark,
+ * notifications, messages), a bottom tab bar, a stories tray and the feed. Like Threads (same Meta stack) it ships
  * obfuscated, rotating class names; only ARIA roles, `aria-label`s, element
  * types (`article`, `canvas` story rings) and link targets are stable, and
  * instagram.js adds text and geometry heuristics for the rest. Verify with

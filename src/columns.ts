@@ -12,14 +12,18 @@
  *
  * The gesture itself is pure DOM, Finder-style: native views always paint
  * above the shell, so a ghost dragged across them would vanish behind them.
- * When a drag begins every column is snapshotted (`snapshot_column`), the
- * picture is laid over its viewport and the live view hidden (`is-frozen`,
- * see layout.ts). The dragged column turns into a dashed slot, a ghost built
- * from its snapshot follows the pointer, and the other columns slide aside
- * with a FLIP transform. On release the ghost settles into the slot, the
- * order is persisted and the live views come back.
+ * When a drag begins every column is snapshotted (`snapshot_column`; a
+ * labelled card where the platform has no snapshot, i.e. Linux), the picture
+ * is laid over its viewport and the live view hidden (`is-frozen`, see
+ * layout.ts). The dragged column turns into a dashed slot and a compact
+ * ghost (its header) follows the pointer. The other columns slide aside with
+ * a transform only: nothing moves in the DOM until release, because moving
+ * the captured header's section re-inserts it and WebKit drops the pointer
+ * capture with it, which ended the drag at the first slot change. On release
+ * the DOM is reordered in one go, the ghost settles into its slot, the order
+ * is persisted and the live views come back.
  */
-import { api, type ColumnConfig, type Platform, type PlatformInfo } from "./api";
+import { api, type ColumnConfig, type Platform, type PlatformInfo, type UserAgentKind } from "./api";
 import { RemoveColumnDialog } from "./confirm";
 import type { LayoutEngine } from "./layout";
 
@@ -83,6 +87,7 @@ export class ColumnManager {
 
     section.querySelector<HTMLElement>('[data-role="title"]')!.textContent = col.title;
     section.querySelector<HTMLElement>('[data-role="url"]')!.textContent = prettyUrl(col.url);
+    syncUaButton(section, col.userAgent);
 
     section.querySelector(".column__actions")!.addEventListener("click", (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-action]");
@@ -128,6 +133,24 @@ export class ColumnManager {
       case "reload":
         await api.columnAction(id, { type: "reload" });
         break;
+      case "ua": {
+        const col = this.columns[idx];
+        const kind: UserAgentKind = col.userAgent === "mobile" ? "desktop" : "mobile";
+        const section = this.sectionFor(id);
+        const btn = section?.querySelector<HTMLButtonElement>('[data-role="ua"]');
+        if (btn) btn.disabled = true;
+        try {
+          await api.columnAction(id, { type: "set_user_agent", kind });
+          col.userAgent = kind;
+          if (section) syncUaButton(section, kind);
+          // The column's webview was recreated and parked; send its bounds again.
+          this.layout.invalidate();
+          this.layout.schedule();
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+        break;
+      }
       case "remove": {
         const col = this.columns[idx];
         const name = this.platforms.get(col.platform)?.name ?? PLATFORM_LABEL[col.platform];
@@ -183,6 +206,7 @@ export class ColumnManager {
       origin: { left: 0, top: 0 },
       ghost: null,
       order0: [],
+      target: 0,
       urls: [],
     };
     try {
@@ -228,6 +252,7 @@ export class ColumnManager {
   private beginDrag(d: DragState): void {
     d.active = true;
     d.order0 = this.domOrder();
+    d.target = Math.max(0, d.order0.indexOf(d.section.dataset.id!));
     const rect = d.section.getBoundingClientRect();
     d.origin = { left: rect.left, top: rect.top };
 
@@ -263,18 +288,7 @@ export class ColumnManager {
     }
     if (url) d.urls.push(url);
 
-    if (section === d.section) {
-      // The dragged column's picture goes into the ghost.
-      const img = d.ghost?.querySelector("img");
-      if (img && url) {
-        img.onload = () => {
-          d.ghost?.classList.add("has-image");
-          img.style.opacity = "1";
-        };
-        img.src = url;
-      }
-      return;
-    }
+    if (section === d.section) return; // The ghost is its header alone.
     if (url) {
       const img = document.createElement("img");
       img.className = "column__snapshot";
@@ -285,8 +299,13 @@ export class ColumnManager {
       await img.decode().catch(() => undefined);
       if (this.drag !== d) return;
       section.querySelector('[data-role="viewport"]')?.appendChild(img);
+    } else {
+      const card = document.createElement("div");
+      card.className = "column__frozen-label";
+      card.textContent = section.querySelector('[data-role="title"]')?.textContent ?? "";
+      section.querySelector('[data-role="viewport"]')?.appendChild(card);
     }
-    // With the picture in place (or none available) the live view can go.
+    // With the picture (or card) in place the live view can go.
     section.classList.add("is-frozen");
     this.layout.flush();
   }
@@ -297,7 +316,7 @@ export class ColumnManager {
     ghost.style.left = `${rect.left}px`;
     ghost.style.top = `${rect.top}px`;
     ghost.style.width = `${rect.width}px`;
-    ghost.style.height = `${rect.height}px`;
+    ghost.style.height = `${GHOST_HEIGHT}px`;
 
     const header = section.querySelector(".column__header")!.cloneNode(true) as HTMLElement;
     header.querySelector(".column__actions")?.remove();
@@ -306,13 +325,10 @@ export class ColumnManager {
 
     const body = document.createElement("div");
     body.className = "drag-ghost__body";
-    const img = document.createElement("img");
-    img.alt = "";
-    img.draggable = false;
     const label = document.createElement("div");
     label.className = "drag-ghost__label";
     label.textContent = section.querySelector('[data-role="title"]')?.textContent ?? "";
-    body.append(img, label);
+    body.append(label);
     ghost.appendChild(body);
     return ghost;
   }
@@ -353,14 +369,29 @@ export class ColumnManager {
     window.removeEventListener("keydown", this.onDragKey, true);
     if (!d.active) return;
 
-    if (cancel) this.shiftFrom(() => this.applyOrder(d.order0));
+    // Make the order real in one DOM pass. The neighbours already sit at
+    // their final positions visually (transforms), so clearing the transforms
+    // in the same frame as the move shows no jump.
+    const id = d.section.dataset.id!;
+    const after = cancel ? d.order0 : [...d.order0.filter((x) => x !== id)];
+    if (!cancel) after.splice(d.target, 0, id);
+    const scrollLeft = this.deckEl.scrollLeft;
+    this.applyOrder(after);
+    if (this.deckEl.scrollLeft !== scrollLeft) this.deckEl.scrollLeft = scrollLeft;
+    for (const s of this.deckEl.querySelectorAll<HTMLElement>(".column")) {
+      s.classList.add("no-transition");
+      s.style.transform = "";
+    }
+    void this.deckEl.offsetWidth;
+    for (const s of this.deckEl.querySelectorAll<HTMLElement>(".column.no-transition")) {
+      s.classList.remove("no-transition");
+    }
 
     // Sync the model and persist before the animation so a quick quit cannot lose it.
     const before = this.columns.map((c) => c.id);
-    const after = this.domOrder();
-    if (!cancel && !(after.length === before.length && after.every((id, i) => id === before[i]))) {
+    if (!cancel && !(after.length === before.length && after.every((x, i) => x === before[i]))) {
       const byId = new Map(this.columns.map((c) => [c.id, c]));
-      this.columns = after.map((id) => byId.get(id)!).filter(Boolean);
+      this.columns = after.map((x) => byId.get(x)!).filter(Boolean);
       void api.reorderColumns(after).catch((err) => console.error("[columns] reorder", err));
     }
 
@@ -389,7 +420,7 @@ export class ColumnManager {
       this.settleFrames(SETTLE_MS + 100);
       // Leave the pictures up until the native views are back on screen.
       setTimeout(() => {
-        this.deckEl.querySelectorAll(".column__snapshot").forEach((img) => img.remove());
+        this.deckEl.querySelectorAll(".column__snapshot, .column__frozen-label").forEach((el) => el.remove());
         for (const url of d.urls) URL.revokeObjectURL(url);
         document.body.classList.remove("is-reordering");
       }, UNFREEZE_DELAY);
@@ -423,50 +454,52 @@ export class ColumnManager {
     requestAnimationFrame(tick);
   }
 
-  /** Move the dragged section so that it sits where `x` falls among the others. */
+  /**
+   * Open the slot where `x` falls among the other columns. The DOM is left
+   * alone; the columns between the lifted one's place and the target slide
+   * one stride over with a transform (the transition in style.css animates
+   * it), and `endDrag` makes the order real.
+   */
   private placeDragged(x: number): void {
     const d = this.drag;
     if (!d) return;
     const all = [...this.deckEl.querySelectorAll<HTMLElement>(".column")];
+    const origin = all.indexOf(d.section);
     const others = all.filter((s) => s !== d.section);
-    let index = 0;
-    for (const s of others) {
-      // Layout position, so an in-flight slide cannot flip the decision back.
-      if (x > this.layoutLeft(s) + s.offsetWidth / 2) index++;
+    // The column under the pointer is the drop slot: the lifted column takes
+    // its place and it slides aside. Layout boxes, not visual ones, so a
+    // column mid-slide cannot flip the decision back and forth. Over the
+    // lifted column's own box the target is its origin; past either end it
+    // is the end; in a gap between columns nothing changes.
+    let target = d.target;
+    const hit = all.findIndex((s) => {
+      const left = this.layoutLeft(s);
+      return x >= left && x < left + s.offsetWidth;
+    });
+    if (hit >= 0) target = hit;
+    else if (all.length && x < this.layoutLeft(all[0])) target = 0;
+    else if (all.length && x >= this.layoutLeft(all[all.length - 1]) + all[all.length - 1].offsetWidth) {
+      target = others.length;
     }
-    if (all.indexOf(d.section) === index) return;
-    const anchor = others[index] ?? null;
-    this.shiftFrom(() => this.deckEl.insertBefore(d.section, anchor));
+    if (target === d.target) return;
+    d.target = target;
+    const stride = all.length > 1 ? all[1].offsetLeft - all[0].offsetLeft : d.section.offsetWidth;
+    // The dashed well slides to the target too, so there is one gap, not two.
+    d.section.style.transform = target === origin ? "" : `translateX(${(target - origin) * stride}px)`;
+    others.forEach((s, j) => {
+      // j: index among the others; its DOM index is j (left of the lifted
+      // column) or j + 1 (right of it). After the drop it is j or j + 1
+      // depending on the target. The difference is the slide.
+      const now = j < origin ? j : j + 1;
+      const then = j < target ? j : j + 1;
+      const shift = then - now;
+      s.style.transform = shift === 0 ? "" : `translateX(${shift * stride}px)`;
+    });
   }
 
   /** Viewport x of a column's layout box, ignoring any transform on it. */
   private layoutLeft(s: HTMLElement): number {
     return this.deckEl.getBoundingClientRect().left + s.offsetLeft - this.deckEl.scrollLeft;
-  }
-
-  /**
-   * Run a DOM reorder and let every column that changed place slide from
-   * where it was to where it is (FLIP). A column already mid-slide keeps its
-   * current visual position as the starting point, so quick back-and-forth
-   * never jumps.
-   */
-  private shiftFrom(reorder: () => void): void {
-    const cols = [...this.deckEl.querySelectorAll<HTMLElement>(".column")];
-    const before = new Map(cols.map((s) => [s, s.offsetLeft]));
-    // Moving a node must not move the viewport (scroll anchoring / snapping).
-    const scrollLeft = this.deckEl.scrollLeft;
-    reorder();
-    if (this.deckEl.scrollLeft !== scrollLeft) this.deckEl.scrollLeft = scrollLeft;
-    for (const s of cols) {
-      if (s.classList.contains("is-dragging")) continue;
-      const dx = (before.get(s) ?? s.offsetLeft) - s.offsetLeft + currentTranslateX(s);
-      if (dx === 0) continue;
-      s.classList.add("no-transition");
-      s.style.transform = `translateX(${dx}px)`;
-      void s.offsetWidth; // commit the start position
-      s.classList.remove("no-transition");
-      s.style.transform = "";
-    }
   }
 
   private applyOrder(order: string[]): void {
@@ -505,8 +538,10 @@ interface DragState {
   /** Where the column sat when lifted; the ghost is positioned relative to it. */
   origin: { left: number; top: number };
   ghost: HTMLElement | null;
-  /** DOM order at lift time, restored on Esc. */
+  /** DOM order at lift time; the DOM keeps it until release. */
   order0: string[];
+  /** Where the column will land: its index among the others. */
+  target: number;
   /** Object URLs of the snapshots, revoked when the drag is over. */
   urls: string[];
 }
@@ -518,16 +553,14 @@ const AUTOSCROLL_EDGE = 48;
 const AUTOSCROLL_STEP = 14;
 /** The lifted column is drawn slightly larger, like a picked-up file. */
 const GHOST_SCALE = 1.02;
+/** The ghost is the column's header plus a name card, not the whole column:
+ *  a small repaint per frame, which matters where the shell is composited in
+ *  software (Linux, see main.rs). */
+const GHOST_HEIGHT = 96;
 /** Must match the `.drag-ghost.is-settling` transition in style.css. */
 const SETTLE_MS = 200;
 /** How long the pictures stay after the native views were asked to show. */
 const UNFREEZE_DELAY = 120;
-
-function currentTranslateX(el: HTMLElement): number {
-  const t = getComputedStyle(el).transform;
-  if (!t || t === "none") return 0;
-  return new DOMMatrixReadOnly(t).m41;
-}
 
 function prettyUrl(raw: string): string {
   try {
@@ -537,4 +570,13 @@ function prettyUrl(raw: string): string {
   } catch {
     return raw;
   }
+}
+
+/** The header button shows the current version and names the one it switches to. */
+function syncUaButton(section: HTMLElement, kind: UserAgentKind): void {
+  const btn = section.querySelector<HTMLButtonElement>('[data-role="ua"]');
+  if (!btn) return;
+  const mobile = kind === "mobile";
+  btn.textContent = mobile ? "📱" : "🖥";
+  btn.title = mobile ? "Phone site — switch to the desktop site" : "Desktop site — switch to the phone site";
 }

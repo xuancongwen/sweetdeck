@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Runtime, State};
 
 use crate::{
+    layer,
     adblock::{self, AdblockState, AdblockStatus},
     columns::{
         column_webview, column_webviews, main_window, new_column_id, save_deck, spawn_column,
@@ -63,6 +64,10 @@ pub enum ColumnAction {
     Home,
     Back,
     Devtools,
+    /// Switch between the phone and desktop site. The user agent is fixed
+    /// when a webview is built, so the column's webview is recreated; the
+    /// login survives because the profile (cookie jar) is unchanged.
+    SetUserAgent { kind: UserAgentKind },
 }
 
 #[tauri::command]
@@ -163,12 +168,12 @@ pub async fn set_column_bounds<R: Runtime>(
     for b in bounds {
         let Ok(webview) = column_webview(&app, &b.id) else { continue };
         if b.visible && !globally_hidden {
-            webview
-                .set_position(LogicalPosition::new(b.x, b.y + inset_top))
-                .map_err(err)?;
-            webview
-                .set_size(LogicalSize::new(b.width.max(1.0), b.height.max(1.0)))
-                .map_err(err)?;
+            layer::place(
+                &webview,
+                LogicalPosition::new(b.x, b.y + inset_top),
+                LogicalSize::new(b.width.max(1.0), b.height.max(1.0)),
+            )
+            .map_err(err)?;
             webview.show().map_err(err)?;
         } else {
             webview.hide().map_err(err)?;
@@ -257,6 +262,25 @@ pub async fn column_action<R: Runtime>(
             // selectors can be tuned against the live sites in release builds too.
             webview.open_devtools();
             Ok(())
+        }
+        ColumnAction::SetUserAgent { kind } => {
+            let (col, deck) = {
+                let mut deck = state.deck.lock().map_err(err)?;
+                let col = deck
+                    .columns
+                    .iter_mut()
+                    .find(|c| c.id == id)
+                    .ok_or("unknown column")?;
+                col.user_agent = kind;
+                (col.clone(), deck.clone())
+            };
+            webview.close().map_err(err)?;
+            let window = main_window(&app).map_err(err)?;
+            let fresh = spawn_column(&app, &window, &col).map_err(err)?;
+            if state.hidden() {
+                let _ = fresh.hide();
+            }
+            save_deck(&app, &deck).map_err(err)
         }
         ColumnAction::Home => {
             let home = {
