@@ -10,7 +10,7 @@ universal macOS dmg from `scripts/release-mac.sh`, and whatever
 with Tauri's own names:
 
 - `SweetDeck_<version>_universal.dmg`
-- `SweetDeck_<version>_x64-setup.exe`, `SweetDeck_<version>_x64_en-US.msi`
+- `SweetDeck_<version>_x64-setup.exe` (NSIS; also buildable on Linux with cargo-xwin)
 - `sweetdeck_<version>_amd64.AppImage`, `sweetdeck_<version>_amd64.deb`,
   `sweetdeck-<version>-1.x86_64.rpm`
 
