@@ -113,6 +113,7 @@ export class ComposeDialog {
   private readonly mediaHint = document.getElementById("compose-media-hint") as HTMLElement;
   private readonly fileInput = document.getElementById("compose-file") as HTMLInputElement;
   private readonly attachBtn = document.getElementById("compose-attach") as HTMLButtonElement;
+  private readonly dropzone = document.getElementById("compose-dropzone") as HTMLElement;
   private readonly platforms: Map<string, PlatformInfo>;
   private options: TargetOption[] = [];
   private media: Attached[] = [];
@@ -148,21 +149,36 @@ export class ComposeDialog {
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-remove]");
       if (btn) void this.remove(btn.dataset.remove!);
     });
-    // Tauri's native drag-drop handler delivers drops as paths and swallows the
-    // HTML5 drop; the HTML5 handlers below cover a build where it is off.
-    void api.onDrop(({ paths }) => {
-      if (this.dialog.open) void this.addPaths(paths);
+    // While composing, the whole window is the drop area: the columns are
+    // hidden behind the modal, so a file dragged anywhere over SweetDeck
+    // raises the overlay and lands in the post wherever it is let go.
+    // Tauri's native drag-drop handler delivers drags and drops as paths and
+    // swallows the HTML5 events; the HTML5 handlers on the document cover a
+    // build where it is off.
+    void api.onDragDrop((ev) => {
+      if (!this.dialog.open) return;
+      if (ev.type === "drop") {
+        this.setDropping(false);
+        void this.addPaths(ev.paths);
+      } else {
+        this.setDropping(ev.type !== "leave");
+      }
     });
     for (const type of ["dragenter", "dragover"] as const) {
-      this.dialog.addEventListener(type, (e) => {
+      document.addEventListener(type, (e) => {
+        if (!this.dialog.open) return;
         e.preventDefault();
-        this.attachmentsEl.classList.add("is-dropping");
+        this.setDropping(true);
       });
     }
-    this.dialog.addEventListener("dragleave", () => this.attachmentsEl.classList.remove("is-dropping"));
-    this.dialog.addEventListener("drop", (e) => {
+    document.addEventListener("dragleave", (e) => {
+      // Leaving a child fires dragleave too; only the window edge counts.
+      if (e.relatedTarget === null) this.setDropping(false);
+    });
+    document.addEventListener("drop", (e) => {
+      if (!this.dialog.open) return;
       e.preventDefault();
-      this.attachmentsEl.classList.remove("is-dropping");
+      this.setDropping(false);
       void this.addFiles([...(e.dataTransfer?.files ?? [])]);
     });
     // Closing the dialog any way (Cancel, Esc, a successful post) tidies up:
@@ -172,6 +188,7 @@ export class ComposeDialog {
 
   async open(): Promise<void> {
     this.options = targetsFromColumns(this.columns(), this.platforms);
+    this.setDropping(false);
     this.renderTargets();
     this.when.value = "";
     this.when.min = toLocalInput(Date.now() + 60_000);
@@ -256,6 +273,11 @@ export class ComposeDialog {
   }
 
   // ---- attachments --------------------------------------------------------
+
+  private setDropping(on: boolean): void {
+    this.dropzone.hidden = !on;
+    this.attachmentsEl.classList.toggle("is-dropping", on);
+  }
 
   private async addFiles(files: File[]): Promise<void> {
     const errors: string[] = [];

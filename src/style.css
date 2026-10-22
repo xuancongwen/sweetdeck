@@ -565,6 +565,36 @@ body.is-reordering .column {
 /* Compose attachments */
 .attachments { display: flex; flex-direction: column; gap: 8px; border-radius: 8px; }
 .attachments.is-dropping { outline: 2px dashed var(--accent); outline-offset: 4px; }
+/* Fixed inside the modal dialog, so it sits in the top layer above the backdrop
+   and covers the whole window. No pointer events: the drop lands on the page. */
+.dropzone {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(11, 13, 16, 0.75);
+  pointer-events: none;
+}
+.dropzone[hidden] { display: none; }
+.dropzone::before {
+  content: "";
+  position: absolute;
+  inset: 16px;
+  border: 3px dashed var(--accent);
+  border-radius: 16px;
+}
+.dropzone__card {
+  padding: 18px 28px;
+  border-radius: 12px;
+  background: var(--bg-elev);
+  border: 1px solid var(--accent);
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
 .attachments__list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .attachments__list:empty { display: none; }
 .attachments__bar { display: flex; align-items: center; gap: 10px; }
