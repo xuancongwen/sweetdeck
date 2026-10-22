@@ -2,8 +2,8 @@
  * Crossposting UI: the Compose dialog (one text → many targets, now or
  * scheduled) and the Posts dialog (queue + history, live-updated by Rust).
  *
- * Targets are derived from the columns on the deck: every distinct
- * platform · profile is a logged-in session the poster webview can reuse.
+ * Targets are derived from the columns on the deck: every column is a
+ * logged-in session (its own cookie jar) the poster webview can reuse.
  * No column → no target.
  */
 import {
@@ -26,17 +26,22 @@ interface TargetOption {
 
 function targetsFromColumns(columns: readonly ColumnConfig[], platforms: Map<string, PlatformInfo>): TargetOption[] {
   const out = new Map<string, TargetOption>();
+  const perPlatform = new Map<string, number>();
   for (const col of columns) {
     const info = platforms.get(col.platform);
     if (!info || !info.crosspost) continue;
     const target: PostTarget = { platform: col.platform, profile: col.profile, userAgent: col.userAgent };
+    // Columns from older decks may share the "default" jar; they are one target.
     const key = `${col.platform}|${col.profile}`;
     if (out.has(key)) continue;
+    const n = (perPlatform.get(col.platform) ?? 0) + 1;
+    perPlatform.set(col.platform, n);
     out.set(key, {
       key,
       target,
       name: info.name,
-      meta: [info.hosts[0], col.profile !== "default" ? col.profile : null].filter(Boolean).join(" · "),
+      // Two X columns are two accounts; number them in deck order so they can be told apart.
+      meta: n > 1 ? `${info.hosts[0]} · column ${n}` : info.hosts[0],
       accent: info.accent,
       limit: info.charLimit,
     });
@@ -245,7 +250,7 @@ export class PostsDialog {
         const li = document.createElement("li");
         li.className = "post__target";
         li.dataset.state = r.state;
-        li.textContent = `${r.target.platform}${r.target.profile !== "default" ? ` · ${r.target.profile}` : ""} — ${r.state}${r.message ? `: ${r.message}` : ""}`;
+        li.textContent = `${r.target.platform} — ${r.state}${r.message ? `: ${r.message}` : ""}`;
         return li;
       }),
     );

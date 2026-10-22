@@ -1,6 +1,10 @@
 /**
  * "Add column" dialog.
  *
+ * Only two choices: the platform and how it renders. The column starts at the
+ * platform's home page and gets its own cookie jar, so adding a second column
+ * of the same platform is how you sign into a second account.
+ *
  * Native child webviews always paint above the shell, so an HTML modal cannot
  * visually cover them. We therefore hide every column webview while the dialog
  * is open and show them again when it closes.
@@ -11,10 +15,8 @@ export class AddColumnDialog {
   private readonly dialog = document.getElementById("add-dialog") as HTMLDialogElement;
   private readonly form = document.getElementById("add-form") as HTMLFormElement;
   private readonly list = document.getElementById("platform-list") as HTMLElement;
-  private readonly urlInput = document.getElementById("url-input") as HTMLInputElement;
-  private readonly urlHint = document.getElementById("url-hint") as HTMLElement;
-  private readonly profileInput = document.getElementById("profile-input") as HTMLInputElement;
   private readonly uaSelect = document.getElementById("ua-select") as HTMLSelectElement;
+  private readonly submitBtn = document.getElementById("add-submit") as HTMLButtonElement;
   private platforms: PlatformInfo[] = [];
   private selected: Platform = "x";
 
@@ -50,39 +52,32 @@ export class AddColumnDialog {
     this.form.reset();
     this.select(this.selected);
     this.dialog.showModal();
-    this.urlInput.focus();
-    this.urlInput.select();
+    this.submitBtn.focus();
   }
 
   private select(id: Platform): void {
+    if (!this.platforms.some((p) => p.id === id)) return;
     this.selected = id;
-    const info = this.platforms.find((p) => p.id === id);
-    if (!info) return;
     for (const radio of this.list.querySelectorAll<HTMLInputElement>('input[name="platform"]')) {
       radio.checked = radio.value === id;
       radio.toggleAttribute("checked", radio.value === id); // survives form.reset()
     }
-    this.urlInput.value = info.defaultUrl;
-    this.urlHint.textContent = `Must stay on ${info.hosts.join(", ")}. Links to other sites open in your browser.`;
   }
 
   private async submit(e: Event): Promise<void> {
     e.preventDefault();
     const req: NewColumn = {
       platform: this.selected,
-      url: this.urlInput.value.trim() || undefined,
-      profile: this.profileInput.value.trim() || "default",
       userAgent: this.uaSelect.value as UserAgentKind,
     };
-    const submitBtn = document.getElementById("add-submit") as HTMLButtonElement;
-    submitBtn.disabled = true;
+    this.submitBtn.disabled = true;
     try {
       await this.onSubmit(req);
       this.dialog.close();
     } catch (err) {
       alert(`Could not add column:\n${String(err)}`);
     } finally {
-      submitBtn.disabled = false;
+      this.submitBtn.disabled = false;
     }
   }
 

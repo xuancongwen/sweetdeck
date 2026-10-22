@@ -17,7 +17,10 @@ export interface ColumnConfig {
   /** Start / "home" URL for the column. */
   url: string;
   title: string;
-  /** Cookie-jar name. "default" shares the app-wide store. */
+  /**
+   * Cookie-jar name. New columns get their own jar (the column id); columns
+   * from older decks may still share the app-wide "default" store.
+   */
   profile: string;
   /** "mobile" by default: columns show the site's mobile web version. */
   userAgent: UserAgentKind;
@@ -73,8 +76,6 @@ export interface ShellViewport {
 
 export interface NewColumn {
   platform: Platform;
-  url?: string;
-  profile?: string;
   userAgent?: UserAgentKind;
 }
 

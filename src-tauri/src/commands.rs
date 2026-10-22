@@ -14,7 +14,7 @@ use crate::{
         ColumnConfig, Deck, DeckState, SHELL_WEBVIEW,
     },
     injection,
-    platforms::{validate_home_url, Platform, PlatformInfo, UserAgentKind},
+    platforms::{Platform, PlatformInfo, UserAgentKind},
     posts::{self, NewPost, PostStore, ScheduledPost},
     snapshot,
 };
@@ -29,8 +29,6 @@ fn err<E: std::fmt::Display>(e: E) -> String {
 #[serde(rename_all = "camelCase")]
 pub struct NewColumn {
     pub platform: Platform,
-    pub url: Option<String>,
-    pub profile: Option<String>,
     pub user_agent: Option<UserAgentKind>,
 }
 
@@ -84,28 +82,18 @@ pub async fn add_column<R: Runtime>(
     state: State<'_, DeckState>,
     req: NewColumn,
 ) -> CmdResult<ColumnConfig> {
-    let home = validate_home_url(req.platform, req.url.as_deref())?;
-    let profile = req
-        .profile
-        .map(|p| p.trim().to_string())
-        .filter(|p| !p.is_empty())
-        .unwrap_or_else(|| "default".into());
-    if !profile
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-        || profile.len() > 32
-    {
-        return Err("profile names may only contain letters, digits, `-` and `_`".into());
-    }
-
     let spec = req.platform.spec();
+    let id = new_column_id();
 
+    // Every column starts on the platform's home page and owns its cookie
+    // jar: the profile is the column id, so two columns of the same platform
+    // are two independent logins. Nothing for the user to configure.
     let col = ColumnConfig {
-        id: new_column_id(),
+        profile: id.clone(),
+        id,
         platform: req.platform,
-        url: home.to_string(),
+        url: spec.default_url.to_string(),
         title: spec.name.to_string(),
-        profile,
         user_agent: req.user_agent.unwrap_or_default(),
         nav_visible: false,
     };

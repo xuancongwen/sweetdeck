@@ -40,8 +40,8 @@ cookies. It has no IPC capability; Rust reads its status by evaluating
 
 ## Targets
 
-The Compose dialog offers one target per distinct *platform · profile*
-among your columns. That is deliberate: a target is a
+The Compose dialog offers one target per column (each column is its own
+login). That is deliberate: a target is a
 logged-in session, and columns are where you log in. Add a column, log in,
 and it becomes available for posting. Platforms whose `PlatformInfo.crosspost`
 is `false` (Facebook) never appear as targets.

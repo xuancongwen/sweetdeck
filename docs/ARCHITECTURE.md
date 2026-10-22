@@ -102,7 +102,8 @@ Consequences worth knowing:
   wry builds a persistent `WebsiteDataManager` there with a text cookie store
   (`<dir>/cookies`). Nothing to configure: logins survive restarts.
 * **macOS (WKWebView):** the default persistent `WKWebsiteDataStore`.
-* **Profiles:** a column with `profile != "default"` gets
+* **Profiles:** every new column gets `profile = <column id>`, i.e. its own
+  cookie jar; a column with `profile != "default"` gets
   `data_directory(<local-data>/profiles/<name>)` on Linux and
   `data_store_identifier(hash(name))` on macOS ≥ 14, i.e. an isolated cookie
   jar — two X accounts in two columns.
@@ -138,7 +139,7 @@ blocks the caller until the main thread has built the webview, and calling it
 | --- | --- |
 | `get_deck` | persisted layout (`deck.json`) |
 | `list_platforms` | catalogue for the dialog |
-| `add_column { req }` | validate URL/profile → spawn webview → persist |
+| `add_column { req }` | platform + render mode → home URL, own profile → spawn webview → persist |
 | `remove_column { id }` | close webview → persist |
 | `reorder_columns { ids }` | persist new order |
 | `set_column_bounds { bounds[] }` | hot path, once per frame |
@@ -160,7 +161,7 @@ blocker status (`{ enabled, state, rules, lists, message? }`).
   "columnWidth": 420,
   "columns": [
     { "id": "m2k9x1", "platform": "x", "url": "https://x.com/home",
-      "title": "X", "profile": "default", "userAgent": "mobile", "navVisible": false }
+      "title": "X", "profile": "m2k9x1", "userAgent": "mobile", "navVisible": false }
   ]
 }
 ```
