@@ -42,9 +42,7 @@
 
     // 3. Fixed/sticky boxes: messaging dock, app prompts, mobile "start a
     //    post" FAB (SweetDeck has its own composer)
-    for (const el of doc.querySelectorAll("body *:not([data-sd-hidden])")) {
-      const pos = getComputedStyle(el).position;
-      if (pos !== "fixed" && pos !== "sticky") continue;
+    for (const el of SD.fixedBoxes(doc)) {
       const label = (el.getAttribute("aria-label") || "").trim();
       if (/^messaging/i.test(label)) {
         SD.hide(el, "messaging");

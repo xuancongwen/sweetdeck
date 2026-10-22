@@ -59,9 +59,7 @@
     }
 
     // 3. Fixed/sticky prompts whose visible text is an app CTA
-    for (const el of doc.querySelectorAll("body *:not([data-sd-hidden])")) {
-      const pos = getComputedStyle(el).position;
-      if (pos !== "fixed" && pos !== "sticky") continue;
+    for (const el of SD.fixedBoxes(doc)) {
       const text = (el.innerText || "").trim();
       if (text.length < 40 && PROMO_TEXT.test(text)) SD.hide(el, "promo");
     }
