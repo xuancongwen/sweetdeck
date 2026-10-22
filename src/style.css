@@ -37,7 +37,7 @@ html, body {
 
 body {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto auto 1fr; /* top bar, deck scrollbar, deck */
 }
 
 /* ---------------------------------------------------------------- top bar */
@@ -108,6 +108,80 @@ body {
 }
 .btn:disabled { opacity: 0.5; cursor: default; }
 
+/* --------------------------------------------------------- deck scrollbar */
+
+/* A minimap of the column strip: one tinted segment per column, and a thumb
+   (an accent frame) over the part that is on screen. Deliberately loud — the
+   point is that it cannot be missed. Geometry is set by src/scrollbar.ts. */
+.deckbar {
+  height: 28px;
+  padding: 4px 12px;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+  outline: none;
+}
+.deckbar:focus-visible .deckbar__track { box-shadow: 0 0 0 1px var(--accent); }
+
+.deckbar__track {
+  position: relative;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.deckbar__segments { position: absolute; inset: 0; }
+.deckbar__segment {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--accent) 55%, var(--text));
+  background: color-mix(in srgb, var(--accent) 18%, var(--bg-elev-2));
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.deckbar__segment:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 38%, var(--bg-elev-2));
+}
+
+.deckbar__thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  border-radius: 8px;
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+  cursor: grab;
+  will-change: transform;
+}
+.deckbar__thumb:hover { background: color-mix(in srgb, var(--accent) 32%, transparent); }
+.deckbar.is-scrubbing .deckbar__thumb,
+.deckbar.is-scrubbing .deckbar__thumb:hover {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+  cursor: grabbing;
+}
+body:has(.deckbar.is-scrubbing) { cursor: grabbing; }
+/* Everything fits: the frame spans the whole map and there is nothing to drag. */
+.deckbar:not(.is-overflowing) .deckbar__thumb {
+  opacity: 0.35;
+  box-shadow: none;
+  cursor: default;
+  pointer-events: none;
+}
+
 /* ------------------------------------------------------------------- deck */
 
 .deck {
@@ -125,28 +199,14 @@ body {
   scroll-snap-type: x proximity;
 }
 
-/* macOS draws overlay scrollbars that only appear while scrolling, and wheel
-   events over the native column webviews never reach the shell, so the deck's
-   scrollbar was effectively invisible. Styling the WebKit scrollbar parts
-   switches to a classic, always-visible scrollbar. (Do not set the standard
-   `scrollbar-color`/`scrollbar-width` here: on recent WebKit they disable
-   these pseudo-element rules and bring back the overlay behaviour.) */
-.deck::-webkit-scrollbar {
-  height: 10px;
-  background: var(--bg);
-}
-.deck::-webkit-scrollbar-track {
-  background: var(--bg-elev);
-  border-top: 1px solid var(--border);
-}
-.deck::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 5px;
-  border: 2px solid var(--bg-elev);
-  min-width: 48px;
-}
-.deck::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
-.deck::-webkit-scrollbar-thumb:active { background: var(--accent); }
+/* The deck's own scrollbar is hidden: macOS draws it as an overlay that only
+   appears while scrolling (which wheel gestures over the native webviews
+   never trigger), and it sits at the bottom edge where nobody looks. The
+   `.deckbar` under the top bar is the one visible scroll control. Hiding the
+   WebKit scrollbar parts is what makes the track take no layout space; the
+   element stays a scroll container (`overflow-x: scroll`) for scrollLeft /
+   scrollBy / scrollIntoView. */
+.deck::-webkit-scrollbar { display: none; }
 
 .deck__empty {
   position: absolute;

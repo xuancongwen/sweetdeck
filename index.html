@@ -20,8 +20,6 @@
       </div>
 
       <div class="topbar__center">
-        <button class="btn btn--icon" id="scroll-left" title="Scroll columns left (Shift+←)">◀</button>
-        <button class="btn btn--icon" id="scroll-right" title="Scroll columns right (Shift+→)">▶</button>
         <label class="topbar__width" title="Column width">
           <span>Width</span>
           <input type="range" id="column-width" min="320" max="640" step="10" value="420" />
@@ -38,6 +36,18 @@
         <button class="btn btn--primary" id="add-column">＋ Add column</button>
       </div>
     </header>
+
+    <!-- Deck scrollbar: a minimap of the columns with a thumb framing the
+         visible part. Drag the thumb, click a column, wheel, or ←/→ when
+         focused. Driven by src/scrollbar.ts; replaces the deck's own
+         scrollbar, which macOS hides and which sits under the webviews. -->
+    <div class="deckbar" id="deckbar" role="scrollbar" aria-controls="deck" aria-orientation="horizontal"
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" title="Scroll the deck (Shift+←/→)">
+      <div class="deckbar__track" data-role="track">
+        <div class="deckbar__segments" data-role="segments"></div>
+        <div class="deckbar__thumb" data-role="thumb"></div>
+      </div>
+    </div>
 
     <main class="deck" id="deck" aria-label="Columns">
       <div class="deck__empty" id="deck-empty" hidden>
