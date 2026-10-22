@@ -141,6 +141,27 @@ export class ColumnManager {
     }
   }
 
+  /**
+   * Apply an order decided elsewhere (a tab drag in the deck nav): DOM,
+   * model and Rust, in that order. Ids that are not columns are ignored and
+   * columns missing from `order` keep their relative order at the end.
+   */
+  reorder(order: string[]): void {
+    if (this.drag) return;
+    const before = this.columns.map((c) => c.id);
+    const known = new Set(before);
+    const full = [...order.filter((id) => known.has(id)), ...before.filter((id) => !order.includes(id))];
+    if (full.every((id, i) => id === before[i])) return;
+    // Moving nodes must not move the viewport (scroll anchoring / snapping).
+    const scrollLeft = this.deckEl.scrollLeft;
+    this.applyOrder(full);
+    if (this.deckEl.scrollLeft !== scrollLeft) this.deckEl.scrollLeft = scrollLeft;
+    const byId = new Map(this.columns.map((c) => [c.id, c]));
+    this.columns = full.map((id) => byId.get(id)!);
+    void api.reorderColumns(full).catch((err) => console.error("[columns] reorder", err));
+    this.layout.flush();
+  }
+
   // ------------------------------------------------------------ drag reorder
 
   private onPointerDown(e: PointerEvent, section: HTMLElement): void {
