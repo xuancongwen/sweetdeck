@@ -256,6 +256,20 @@ embedded web views for apps holding the browser entitlement.
 client (Claude Code, Claude Desktop, …) so tasks can be queried, created,
 updated and closed as milestones land. See [docs/MCP.md](docs/MCP.md).
 
+## Website and rule updates
+
+The website at <https://casa.samwen.com/sweetdeck/> is `site/`, including the
+terms per network (`terms.html`). `scripts/publish-site.sh` copies it into
+`public/sweetdeck/` of the `casa-labs` checkout (`CASA_LABS_REPO`, default
+`../casa-labs`), commits and pushes; run it after changing any of those
+files, then deploy that site (`deploy/deploy.sh` there). It leaves
+`public/sweetdeck/rules/` and `public/sweetdeck/downloads/` alone.
+
+Site-stripping rules and filter lists reach installed copies the same way:
+`scripts/publish-rules.sh` builds and signs a bundle and publishes it to
+`public/sweetdeck/rules/`, served at <https://casa.samwen.com/sweetdeck/rules/>.
+See [docs/RULES.md](docs/RULES.md).
+
 ## Known limitations
 
 * Native child webviews always paint **above** the shell; HTML overlays cannot
