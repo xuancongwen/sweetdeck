@@ -281,6 +281,11 @@ pub fn spawn_column<R: Runtime>(
         .initialization_script(injection::build_init_script(col))
         .zoom_hotkeys_enabled(true)
         .focused(false)
+        // A file dropped on a column goes to the site's own UI (an image into
+        // its composer, say) instead of being swallowed by Tauri's handler.
+        // While the Compose dialog is up the columns are hidden, so drops
+        // anywhere in the window reach the shell.
+        .disable_drag_drop_handler()
         .on_navigation(move |url| {
             if policy.allows(url) {
                 return true;

@@ -28,7 +28,6 @@
     "allow-retry-post",
     "allow-delete-post",
     "allow-stage-media",
-    "allow-stage-media-paths",
     "allow-discard-media"
   ]
 }

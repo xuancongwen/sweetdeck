@@ -13,11 +13,7 @@
 //! would otherwise discover the problem minutes or days later, in a hidden
 //! webview, with no way to ask.
 
-use std::{
-    collections::HashSet,
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{collections::HashSet, fs, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Runtime};
@@ -81,20 +77,6 @@ fn extension_for(mime: &str) -> Option<&'static str> {
     })
 }
 
-/// The reverse mapping, for files that arrive as paths (drag and drop).
-pub fn mime_for_path(path: &Path) -> Option<&'static str> {
-    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
-    Some(match ext.as_str() {
-        "jpg" | "jpeg" => "image/jpeg",
-        "png" => "image/png",
-        "webp" => "image/webp",
-        "gif" => "image/gif",
-        "mp4" | "m4v" => "video/mp4",
-        "mov" => "video/quicktime",
-        _ => return None,
-    })
-}
-
 fn kind_for(mime: &str) -> MediaKind {
     if mime == "image/gif" {
         MediaKind::Gif
@@ -149,21 +131,6 @@ pub fn stage<R: Runtime>(
     let path = media_dir(app).map_err(|e| e.to_string())?.join(&file);
     fs::write(&path, bytes).map_err(|e| format!("could not store `{name}`: {e}"))?;
     Ok(MediaAttachment { id, name, mime: mime.to_string(), kind, size: bytes.len() as u64, file })
-}
-
-/// Copies a file the user dropped onto the window.
-pub fn stage_path<R: Runtime>(app: &AppHandle<R>, src: &Path) -> Result<MediaAttachment, String> {
-    let name = clean_name(src.file_name().and_then(|n| n.to_str()).unwrap_or("file"));
-    let mime = mime_for_path(src).ok_or_else(|| {
-        format!("`{name}`: unsupported type — use JPEG, PNG, WebP, GIF, MP4 or MOV")
-    })?;
-    let size = fs::metadata(src).map_err(|e| format!("`{name}`: {e}"))?.len();
-    let (kind, ext) = describe(&name, mime, size)?;
-    let id = new_column_id();
-    let file = format!("{id}.{ext}");
-    let dest = media_dir(app).map_err(|e| e.to_string())?.join(&file);
-    fs::copy(src, &dest).map_err(|e| format!("could not copy `{name}`: {e}"))?;
-    Ok(MediaAttachment { id, name, mime: mime.to_string(), kind, size, file })
 }
 
 /// Re-checks an attachment the shell sends back with a post: the shell is the

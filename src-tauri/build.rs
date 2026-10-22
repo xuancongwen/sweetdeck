@@ -24,7 +24,6 @@ fn main() {
             "retry_post",
             "delete_post",
             "stage_media",
-            "stage_media_paths",
             "discard_media",
         ])),
     )
