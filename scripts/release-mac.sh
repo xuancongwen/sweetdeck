@@ -13,14 +13,19 @@
 #                           to the only Developer ID Application identity in the
 #                           keychain. On CI, APPLE_CERTIFICATE (base64 .p12) +
 #                           APPLE_CERTIFICATE_PASSWORD let the Tauri CLI import it.
+#   SIGNING_IDENTITY        accepted as an alias (same name as in other projects).
 #   Notarization, one of:
+#     NOTARY_PROFILE            name of a notarytool keychain profile, made once with
+#                               xcrun notarytool store-credentials <name> --apple-id … --team-id … --password …
+#                               (keeps the app-specific password in the keychain, not in a file)
 #     APPLE_ID + APPLE_PASSWORD (app-specific password) + APPLE_TEAM_ID
 #     APPLE_API_ISSUER + APPLE_API_KEY + APPLE_API_KEY_PATH (App Store Connect key)
 #
-# The Tauri CLI signs the .app, notarizes it, staples the ticket and signs the
-# .dmg. This script adds the toolchain selection for the universal build, the
-# version check, notarizing + stapling the .dmg itself, and the final
-# Gatekeeper assessment.
+# The Tauri CLI signs the .app and the .dmg and, given the APPLE_* variables,
+# notarizes and staples the .app before the dmg is built. This script adds the
+# toolchain selection for the universal build, the version check, notarization
+# through a keychain profile (which the Tauri CLI cannot use), notarizing +
+# stapling the .dmg, and the final Gatekeeper assessment.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -99,6 +104,9 @@ pick_toolchain || die "no Rust toolchain has the std for: $targets
 say "toolchain: $(rustc --version) (${RUSTUP_TOOLCHAIN:-cargo on PATH}) → $triple"
 
 # ---------------------------------------------------------------- signing identity
+if [ -z "${APPLE_SIGNING_IDENTITY:-}" ] && [ -n "${SIGNING_IDENTITY:-}" ]; then
+  export APPLE_SIGNING_IDENTITY="$SIGNING_IDENTITY"
+fi
 if [ -z "${APPLE_SIGNING_IDENTITY:-}" ] && [ -z "${APPLE_CERTIFICATE:-}" ]; then
   ids=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p')
   n=$(printf '%s\n' "$ids" | grep -c . || true)
@@ -117,19 +125,24 @@ fi
 
 # ---------------------------------------------------------------- notarization creds
 notary_args=()
+notarize_app_here=0   # 1: this script notarizes the .app (the Tauri CLI did not)
 if [ "$notarize" = 1 ]; then
-  if [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
+  if [ -n "${NOTARY_PROFILE:-}" ]; then
+    notary_args=(--keychain-profile "$NOTARY_PROFILE")
+    notarize_app_here=1
+  elif [ -n "${APPLE_ID:-}" ] && [ -n "${APPLE_PASSWORD:-}" ] && [ -n "${APPLE_TEAM_ID:-}" ]; then
     notary_args=(--apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID")
   elif [ -n "${APPLE_API_ISSUER:-}" ] && [ -n "${APPLE_API_KEY:-}" ] && [ -n "${APPLE_API_KEY_PATH:-}" ]; then
     notary_args=(--key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER")
   else
-    warn "no notarization credentials (APPLE_ID/APPLE_PASSWORD/APPLE_TEAM_ID or APPLE_API_*): signing only"
+    warn "no notarization credentials (NOTARY_PROFILE, APPLE_ID/APPLE_PASSWORD/APPLE_TEAM_ID or APPLE_API_*): signing only"
     warn "Gatekeeper on other Macs will refuse an un-notarized build; see docs/RELEASING.md"
     notarize=0
   fi
 fi
-if [ "$notarize" = 0 ]; then
-  # The Tauri CLI notarizes whenever these are set; keep it in step with --skip-notarize.
+if [ "$notarize" = 0 ] || [ "$notarize_app_here" = 1 ]; then
+  # The Tauri CLI notarizes whenever these are set; keep it in step with
+  # --skip-notarize, and let the keychain profile win when both are present.
   unset APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID APPLE_API_ISSUER APPLE_API_KEY APPLE_API_KEY_PATH
 fi
 
@@ -151,9 +164,14 @@ if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
     codesign --sign "$APPLE_SIGNING_IDENTITY" --timestamp "$dmg"
   fi
   if [ "$notarize" = 1 ]; then
+    # Notarizing the dmg covers the .app inside it; Apple issues tickets for
+    # every nested code object. Both get stapled so Gatekeeper needs no
+    # network: the dmg for the download, the .app for a direct copy.
     say "notarizing dmg (this waits for Apple, usually 1–5 minutes)"
-    xcrun notarytool submit "$dmg" --wait "${notary_args[@]}"
+    xcrun notarytool submit "$dmg" --wait "${notary_args[@]}" | tee "$bundle/notarization.log"
+    grep -q 'status: Accepted' "$bundle/notarization.log" || die "notarization failed; run: xcrun notarytool log <id> ${notary_args[*]}"
     xcrun stapler staple "$dmg"
+    [ "$notarize_app_here" = 0 ] || xcrun stapler staple "$app"
   fi
 fi
 

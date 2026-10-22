@@ -58,31 +58,37 @@ rejects it everywhere else.
 
 ### 3. Notarization credentials
 
-Either an app-specific password for your Apple ID:
+You need an app-specific password for your Apple ID
+(<https://account.apple.com> → Sign-In and Security → App-Specific Passwords →
+*Generate*) and your Team ID, the 10-character code in the identity name
+above. Store them once in the keychain as a notarytool profile, so no password
+ever sits in a file:
 
-1. <https://account.apple.com> → Sign-In and Security → App-Specific Passwords → *Generate*.
-2. Team ID: the 10-character code in the identity name above.
+```bash
+xcrun notarytool store-credentials sweetdeck \
+  --apple-id you@example.com --team-id TEAMID --password xxxx-xxxx-xxxx-xxxx
+```
 
-or an App Store Connect API key (Users and Access → Integrations → App Store
-Connect API → *Team* key with the *Developer* role; download the `.p8` once).
-
-Put them in `.env.release` in the repo root. It is gitignored (`.env.*`):
+Then `.env.release` in the repo root (gitignored via `.env.*`) only names
+things:
 
 ```bash
 # .env.release
-APPLE_SIGNING_IDENTITY="Developer ID Application: Your Name (TEAMID)"   # optional
-
-# either
-APPLE_ID="you@example.com"
-APPLE_PASSWORD="abcd-efgh-ijkl-mnop"        # app-specific password
-APPLE_TEAM_ID="TEAMID"
-# or
-APPLE_API_ISSUER="12345678-aaaa-bbbb-cccc-1234567890ab"
-APPLE_API_KEY="ABC123DEF4"
-APPLE_API_KEY_PATH="$HOME/.private_keys/AuthKey_ABC123DEF4.p8"
+SIGNING_IDENTITY='Developer ID Application: Your Name (TEAMID)'
+NOTARY_PROFILE=sweetdeck
 ```
 
-Keep the `.p12`/`.p8` and passwords out of the repo and out of shell history.
+A profile created for another app of the same team works as well; the
+profile is tied to the Apple ID and team, not to an app.
+
+The script also accepts the variables the Tauri CLI reads directly, which is
+what CI uses: `APPLE_ID` + `APPLE_PASSWORD` + `APPLE_TEAM_ID`, or an App Store
+Connect API key as `APPLE_API_ISSUER` + `APPLE_API_KEY` + `APPLE_API_KEY_PATH`
+(Users and Access → Integrations → App Store Connect API → *Team* key with the
+*Developer* role; download the `.p8` once). With those, the Tauri CLI
+notarizes and staples the `.app` before the dmg is built. With a keychain
+profile the script notarizes the finished dmg instead (which covers the app
+inside it) and staples both the dmg and the `.app`.
 
 ## What the script does
 
@@ -91,14 +97,15 @@ Keep the `.p12`/`.p8` and passwords out of the repo and out of shell history.
 2. Selects a toolchain with the needed targets.
 3. Runs `tauri build --target universal-apple-darwin`. The Tauri CLI builds
    both halves, `lipo`s them, signs the `.app` with the hardened runtime,
-   submits it to Apple's notary service, staples the ticket, builds the dmg
-   and signs it. `src-tauri/tauri.macos.conf.json` is merged into
+   builds the dmg and signs it (and, with `APPLE_*` credentials, notarizes
+   and staples the `.app` in between). `src-tauri/tauri.macos.conf.json` is merged into
    `tauri.conf.json` on macOS and restricts the targets to `app` + `dmg`;
    `src-tauri/Info.plist` adds the camera/microphone/location usage strings
    the embedded sites may trigger (macOS kills an app that reaches for the
    camera without one).
-4. Notarizes and staples the `.dmg` as well, so Gatekeeper is satisfied
-   before the user even mounts it.
+4. Notarizes the `.dmg` (with a keychain profile this is the submission that
+   covers the app too) and staples the `.dmg` and the `.app`, so Gatekeeper is
+   satisfied before the user even mounts it and without a network round trip.
 5. Verifies: `codesign --verify --deep --strict`, `stapler validate`,
    `spctl --assess` for the app and the dmg.
 
