@@ -329,7 +329,18 @@ Cargo's registry, the npm cache, linuxdeploy and the container's
 `node_modules` live in named volumes (`sweetdeck-linux-*`), so the second
 build is incremental. The container is x86_64; on an Apple Silicon Mac it
 runs under emulation (turn on Rosetta in Docker Desktop's settings) and a
-cold build takes a while. Without Docker, `npm run app:build` on a Linux
+cold build takes a while (about 20 minutes of compiling on an M-series Mac,
+with the image already built).
+
+Rosetta cannot execute static-pie binaries, and the AppImage runtime that
+wraps linuxdeploy's `appimage` plugin is one: the symptom is
+`failed to run linuxdeploy` and, with `--verbose`, `subprocess
+linuxdeploy-plugin-appimage.AppImage --plugin-api-version failed with exit
+code 2`. `linux-build.sh` unpacks that plugin once into the cache volume
+(`unsquashfs`) and leaves a wrapper script under the file name the bundler
+looks for, so the bundler neither downloads nor executes the AppImage. The
+same would apply to any other static-pie tool the bundler ever adds; the
+`--verbose` flag of `tauri build` is what shows linuxdeploy's own output. Without Docker, `npm run app:build` on a Linux
 machine yields the same three packages in `target/release/bundle/` (the
 AppImage step needs `patchelf`).
 
@@ -345,9 +356,12 @@ Microsoft's SDK and CRT downloaded once to `~/.cache/cargo-xwin`) and
 packs the NSIS installer with `makensis`. One-time setup on the Mac:
 
 ```bash
-brew install llvm nsis            # clang-cl, lld-link, llvm-rc; makensis
+brew install llvm lld nsis        # clang-cl, llvm-lib, llvm-rc; lld-link; makensis
 cargo install cargo-xwin
 ```
+
+Homebrew ships `lld` as a formula of its own (the `llvm` bottle has no
+`lld-link`), and both are keg-only; the script puts them on `PATH` itself.
 
 On Linux install clang, lld and llvm from the distribution, plus NSIS
 (`apt install nsis`; on Arch it is in the AUR, or unpack Debian's `nsis`
@@ -379,3 +393,28 @@ scripts/publish-site.sh                   # stages all five files, refuses on a 
 A Linux machine can run everything except the first one: nothing but a Mac
 builds the Mac version (the SDK, `hdiutil` and the notarization tooling
 exist only there).
+
+### Checklist for this Mac
+
+What the three scripts expect to find, and how to put it there:
+
+| Need | Check | Install |
+| --- | --- | --- |
+| `.env.release` with the signing identity, notary profile, updater key **and both Polar ids** | `grep -c SWEETDECK_ .env.release` → 2 | copy the block from [One-time setup](#3-notarization-credentials); the ids are in [LICENSING.md](LICENSING.md) |
+| a current `stable-aarch64-apple-darwin` toolchain with both Apple targets (the Mac and Windows scripts pin the newest stable toolchain; the `rustup default` on this Mac is an old Intel one and is left alone) | `rustup run stable-aarch64-apple-darwin cargo --version`, `rustup target list --installed --toolchain stable-aarch64-apple-darwin` | `rustup toolchain install stable-aarch64-apple-darwin && rustup target add x86_64-apple-darwin --toolchain stable-aarch64-apple-darwin`; `rustup update` when crates start asking for a newer edition |
+| Developer ID cert in the login keychain | `security find-identity -v -p codesigning` | Xcode → Settings → Accounts |
+| Docker Desktop **running** | `docker info` | `open -a Docker`, wait for the whale |
+| `cargo-xwin` | `command -v cargo-xwin` | `cargo install cargo-xwin` |
+| `clang-cl`, `lld-link`, `llvm-lib`, `llvm-rc`, `makensis` | `scripts/release-windows.sh` says which is missing | `brew install llvm lld nsis` |
+| `../casa-labs` checkout, clean | `git -C ../casa-labs status` | `git clone git@github.com:xuancongwen/casa-labs.git ../casa-labs` |
+
+Every release script warns when a Polar id is missing. Do not ship such a
+build: `grep -ac buy.polar.sh SweetDeck.app/Contents/MacOS/sweetdeck` must
+print a number above 0 (one per architecture slice) for a build that can
+sell; the same grep works on the Linux binary and the Windows installer.
+
+Run the scripts one after another, not in parallel: all three run
+`npm run build` into the same `dist/`, and a bundle made while another
+script is rewriting it is corrupt. A full round on an M-series Mac is
+roughly 10 minutes for the Mac (half of it notarization), 5 for Windows
+and, with the Docker image already built, 15–25 for Linux under emulation.

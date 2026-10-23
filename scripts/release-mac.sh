@@ -81,6 +81,12 @@ if [ "$ver_pkg" != "$ver_cfg" ] || [ "$ver_pkg" != "$ver_crate" ]; then
 fi
 version="$ver_pkg"
 
+# The Polar ids are compiled in (docs/LICENSING.md); without them the build
+# cannot check license keys and hides the Buy button. Same check as
+# release_check_polar in scripts/release-common.sh.
+[ -n "${SWEETDECK_POLAR_ORG_ID:-}" ] || warn "SWEETDECK_POLAR_ORG_ID is not set: this build cannot validate license keys"
+[ -n "${SWEETDECK_CHECKOUT_URL:-}" ] || warn "SWEETDECK_CHECKOUT_URL is not set: the Buy button will be hidden"
+
 # ---------------------------------------------------------------- toolchain
 # A universal build needs a toolchain with the std library for both targets.
 # Homebrew's rust only ships its host; rustup toolchains can hold both.
