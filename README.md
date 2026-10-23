@@ -90,13 +90,15 @@ npm run app:build
 ```
 
 They land in `src-tauri/target/release/bundle/` (or `$CARGO_TARGET_DIR`).
-Each platform's installers are built on that platform. On a `v*` tag the
-[Linux/Windows release workflow](.github/workflows/release.yml) and the
-[macOS one](.github/workflows/release-macos.yml) build them and attach
+On a `v*` tag the [Linux/Windows release workflow](.github/workflows/release.yml)
+and the [macOS one](.github/workflows/release-macos.yml) build them and attach
 them to the draft GitHub release for that tag.
 
-To ship to other Macs, the build has to be signed with a Developer ID,
-notarized and universal. `scripts/release-mac.sh` does all of it; see
+A release can also be built entirely from one Mac: `scripts/release-mac.sh`
+(signed, notarized, universal dmg), `scripts/release-linux.sh` (AppImage, deb,
+rpm in a Docker container) and `scripts/release-windows.sh` (the NSIS
+installer, cross-compiled with cargo-xwin). Linux hosts can run the latter
+two as well; nothing but a Mac builds the Mac version. See
 [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Distribution notes

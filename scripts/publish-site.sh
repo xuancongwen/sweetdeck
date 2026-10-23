@@ -12,9 +12,11 @@
 #
 #   src-tauri/target/universal-apple-darwin/release/bundle/dmg/SweetDeck_<version>_universal.dmg
 #     (scripts/release-mac.sh)
-#   src-tauri/target/release/bundle/{appimage,deb,rpm,nsis,msi}/*   (npm run app:build on that OS)
+#   src-tauri/target/linux/release/bundle/{appimage,deb,rpm}/*          (scripts/release-linux.sh)
+#   src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*       (scripts/release-windows.sh)
+#   src-tauri/target/release/bundle/{appimage,deb,rpm,nsis,msi}/*       (npm run app:build on that OS)
 #
-# Windows and Linux builds made elsewhere are dropped into site/downloads/ by hand. In the
+# Builds made on other machines are dropped into site/downloads/ by hand. In the
 # casa-labs checkout the binaries live untracked in public/sweetdeck/downloads/ (gitignored
 # there): the deploy builds from public/ and uploads them, but git never carries them.
 #
@@ -48,11 +50,13 @@ stage() { # stage <path>: copy a build artifact if it exists and is newer than t
   fi
 }
 stage "src-tauri/target/universal-apple-darwin/release/bundle/dmg/SweetDeck_${version}_universal.dmg"
-for f in src-tauri/target/release/bundle/appimage/*_"$version"_*.AppImage \
-         src-tauri/target/release/bundle/deb/*_"$version"_*.deb \
-         src-tauri/target/release/bundle/rpm/*-"$version"-*.rpm \
-         src-tauri/target/release/bundle/nsis/*_"$version"_*-setup.exe \
-         src-tauri/target/release/bundle/msi/*_"$version"_*.msi; do
+# target/release/bundle: a native `npm run app:build`. target/<dir>/release/bundle: the
+# release scripts (linux/ from release-linux.sh, x86_64-pc-windows-msvc/ from release-windows.sh).
+for f in src-tauri/target/{,*/}release/bundle/appimage/*_"$version"_*.AppImage \
+         src-tauri/target/{,*/}release/bundle/deb/*_"$version"_*.deb \
+         src-tauri/target/{,*/}release/bundle/rpm/*-"$version"-*.rpm \
+         src-tauri/target/{,*/}release/bundle/nsis/*_"$version"_*-setup.exe \
+         src-tauri/target/{,*/}release/bundle/msi/*_"$version"_*.msi; do
   stage "$f"
 done
 

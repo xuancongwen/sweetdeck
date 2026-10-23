@@ -158,8 +158,10 @@ The download cards on casa.samwen.com/sweetdeck link to
 `downloads/<file>` next to the site, not to GitHub, so a release is not done
 until the binaries are there too. `scripts/publish-site.sh` does both: it
 stages the current version's artifacts from the local build output into
-`site/downloads/` (the universal dmg from `scripts/release-mac.sh`; drop
-Windows and Linux builds from other machines in by hand), copies the site and
+`site/downloads/` (the universal dmg from `scripts/release-mac.sh`, the
+Linux packages from `scripts/release-linux.sh`, the Windows installer from
+`scripts/release-windows.sh`; builds from other machines go in by hand),
+copies the site and
 the binaries into the casa-labs checkout, and **refuses to publish while any
 file the page links to is missing**. `--allow-missing` overrides that for a
 page-only update. Then deploy the CASA Labs site:
@@ -291,9 +293,89 @@ inflated version number at an older build.
 ## Linux and Windows
 
 Neither needs the signing dance (the updater key is still required, see
-above). `npm run app:build` on a Linux box yields
-the AppImage, deb and rpm (the AppImage step needs `patchelf`); on Windows,
-with the Visual Studio Build Tools installed, the NSIS `-setup.exe` and the
-`.msi`. The [Linux/Windows release workflow](../.github/workflows/release.yml)
-builds both on the same `v*` tag and attaches them to the draft release next
-to the macOS dmg. They are unsigned; see the README's distribution notes.
+above), and neither needs its own machine: both build from the Mac, or from
+a Linux box. They are unsigned; see the README's distribution notes. The
+[Linux/Windows release workflow](../.github/workflows/release.yml) builds the
+same artifacts on a `v*` tag and attaches them to the draft release next to
+the macOS dmg.
+
+Both scripts read `.env.release` like the Mac script, check that the three
+version numbers agree, warn when the Polar licensing values are missing and
+refuse to run without `TAURI_SIGNING_PRIVATE_KEY`, because the installers
+double as the updater artifacts and get a `.sig` each. `--no-updater` builds
+them without signatures, for a machine without the key; such a build is fine
+for the website but the in-app updater never offers it.
+
+### Linux: `scripts/release-linux.sh`
+
+```bash
+scripts/release-linux.sh                  # AppImage, deb, rpm
+scripts/release-linux.sh --rebuild-image  # refresh the toolchain image first
+```
+
+Needs Docker (Docker Desktop on the Mac). The first run builds an Ubuntu
+22.04 image from `scripts/docker/Dockerfile.linux`: WebKitGTK, GTK, the
+GStreamer plugins the AppImage bundles, Node 22 and stable Rust, the same
+baseline as the CI runner, so the packages run on anything at least that
+old. Then `scripts/docker/linux-build.sh` runs inside it with the repository
+mounted and writes to
+
+```
+src-tauri/target/linux/release/bundle/{appimage,deb,rpm}/
+```
+
+a directory of its own, so the Mac's native `target/release` is left alone.
+Cargo's registry, the npm cache, linuxdeploy and the container's
+`node_modules` live in named volumes (`sweetdeck-linux-*`), so the second
+build is incremental. The container is x86_64; on an Apple Silicon Mac it
+runs under emulation (turn on Rosetta in Docker Desktop's settings) and a
+cold build takes a while. Without Docker, `npm run app:build` on a Linux
+machine yields the same three packages in `target/release/bundle/` (the
+AppImage step needs `patchelf`).
+
+### Windows: `scripts/release-windows.sh`
+
+```bash
+scripts/release-windows.sh                # SweetDeck_<version>_x64-setup.exe
+```
+
+Cross-compiles for `x86_64-pc-windows-msvc` with
+[cargo-xwin](https://github.com/rust-cross/cargo-xwin) (clang + lld, with
+Microsoft's SDK and CRT downloaded once to `~/.cache/cargo-xwin`) and
+packs the NSIS installer with `makensis`. One-time setup on the Mac:
+
+```bash
+brew install llvm nsis            # clang-cl, lld-link, llvm-rc; makensis
+cargo install cargo-xwin
+```
+
+On Linux install clang, lld and llvm from the distribution, plus NSIS
+(`apt install nsis`; on Arch it is in the AUR, or unpack Debian's `nsis`
+and `nsis-common` packages under `~/.local` and wrap `makensis` with
+`NSISDIR` pointing at them). The script adds the `x86_64-pc-windows-msvc`
+rustup target itself. Output:
+
+```
+src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/
+```
+
+**No MSI.** WiX runs only on Windows, and the NSIS installer is the one the
+website and the updater use (`windows-x86_64-nsis`). The `msi` target stays
+in `tauri.conf.json` for a build on a real Windows machine, but nothing
+depends on it.
+
+### One machine, every platform
+
+From the Mac, a complete release is three commands plus the publish:
+
+```bash
+scripts/release-mac.sh
+scripts/release-linux.sh
+scripts/release-windows.sh
+scripts/publish-site.sh                   # stages all five files, refuses on a dead link
+(cd ../casa-labs && deploy/deploy.sh)
+```
+
+A Linux machine can run everything except the first one: nothing but a Mac
+builds the Mac version (the SDK, `hdiutil` and the notarization tooling
+exist only there).
