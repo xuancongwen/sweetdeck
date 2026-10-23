@@ -21,9 +21,7 @@
   <div class="nav__inner">
     <a class="nav__brand" href="#top"><img src="assets/icon.png" alt="" width="24" height="24" /> SweetDeck</a>
     <nav class="nav__links" aria-label="Sections">
-      <a href="#platforms">Platforms</a>
       <a href="#features">Features</a>
-      <a href="#compose">Compose</a>
       <a href="#download" class="nav__cta">Download</a>
     </nav>
   </div>
@@ -35,10 +33,8 @@
   <section class="hero">
     <div class="wrap">
       <h1 class="hero__title">Every feed.<br />One window.</h1>
-      <p class="hero__sub">The classic deck for X, Threads, Facebook, LinkedIn, Instagram and TikTok.<br class="br-wide" />
-        The real sites, side by side. No APIs. No server.</p>
       <div class="hero__cta">
-        <a class="btn btn--primary" href="https://buy.polar.sh/polar_cl_6jFUqJsxCdJr5qwhBnX3pQbB9Mz5PwotToi4e2ps2Su" rel="noopener" data-umami-event="Checkout">Get SweetDeck</a>
+        <a class="btn btn--primary" href="https://buy.polar.sh/polar_cl_6jFUqJsxCdJr5qwhBnX3pQbB9Mz5PwotToi4e2ps2Su" rel="noopener" data-umami-event="Checkout">Buy</a>
         <a class="btn btn--ghost" href="#download">Downloads</a>
       </div>
       <p class="hero__price">$10, one-time. <strong>The first 20 copies are free</strong> with code <code class="code">FIRST20FREE</code>.</p>
@@ -93,27 +89,28 @@
     </div>
   </section>
 
-  <!-- ======================================================= platforms -->
-  <section class="section section--light" id="platforms">
-    <div class="wrap">
-      <h2 class="h2">Six platforms. Zero APIs.</h2>
-      <p class="lede">Each column is the platform's own website in a native WebKit view, stripped down to its timeline. You log in like you always do. Nothing is proxied, nothing is rewritten, and nothing needs a developer key.</p>
-      <ul class="platforms" aria-label="Supported platforms">
-        <li><span class="plogo plogo--x">𝕏</span>X</li>
-        <li><span class="plogo plogo--threads">@</span>Threads</li>
-        <li><span class="plogo plogo--facebook">f</span>Facebook</li>
-        <li><span class="plogo plogo--linkedin">in</span>LinkedIn</li>
-        <li><span class="plogo plogo--instagram">◎</span>Instagram</li>
-        <li><span class="plogo plogo--tiktok">♪</span>TikTok</li>
-      </ul>
-    </div>
-  </section>
-
   <!-- ======================================================== features -->
   <section class="section section--gray" id="features">
     <div class="wrap">
       <h2 class="h2">Built like a deck should be.</h2>
       <div class="bento">
+
+        <article class="card card--wide">
+          <div class="card__text">
+            <h3>Six platforms. Zero APIs.</h3>
+            <p>Each column is the platform's own website in a native web view, stripped down to its timeline. You log in like you always do. Nothing is proxied, nothing is rewritten, and nothing needs a developer key.</p>
+          </div>
+          <div class="card__media">
+            <ul class="platforms" aria-label="Supported platforms">
+              <li><span class="plogo plogo--x">𝕏</span>X</li>
+              <li><span class="plogo plogo--threads">@</span>Threads</li>
+              <li><span class="plogo plogo--facebook">f</span>Facebook</li>
+              <li><span class="plogo plogo--linkedin">in</span>LinkedIn</li>
+              <li><span class="plogo plogo--instagram">◎</span>Instagram</li>
+              <li><span class="plogo plogo--tiktok">♪</span>TikTok</li>
+            </ul>
+          </div>
+        </article>
 
         <article class="card card--wide">
           <div class="card__text">
@@ -197,55 +194,33 @@
           </div>
         </article>
 
-      </div>
-    </div>
-  </section>
-
-  <!-- ========================================================= compose -->
-  <section class="section section--dark" id="compose">
-    <div class="wrap wrap--split">
-      <div class="split__text">
-        <h2 class="h2">Write once.<br />Post everywhere.</h2>
-        <p class="lede lede--left">Compose a post and send it to any set of your columns, now or at a scheduled time. SweetDeck opens each platform's own composer in your logged-in session and presses Post, exactly as you would.</p>
-        <ul class="ticks">
-          <li>Different text per platform, if you want it</li>
-          <li>Photos and videos, with each site's limits checked up front</li>
-          <li>Schedule for later; a local queue sends it when due</li>
-          <li>Dry run against every column before a real post goes out</li>
-        </ul>
-      </div>
-      <div class="split__media">
-        <div class="dlg" aria-label="Compose dialog">
-          <h4>Compose</h4>
-          <label class="dlg__label">Text</label>
-          <div class="dlg__textarea">Shipping SweetDeck 1.0 today: one window for every feed, and a Compose button that posts to all of them.<span class="caret"></span></div>
-          <div class="dlg__hint">119 / 280 · X</div>
-          <label class="dlg__label">Post to</label>
-          <div class="chips">
-            <span class="chip is-on"><i></i><em class="badge badge--x">X</em>@samwen</span>
-            <span class="chip is-on"><i></i><em class="badge badge--threads">Threads</em>@samwen</span>
-            <span class="chip is-on"><i></i><em class="badge badge--linkedin">LinkedIn</em>Sam Wen</span>
-            <span class="chip"><i></i><em class="badge badge--facebook">Facebook</em>Sam Wen</span>
-            <span class="chip chip--muted"><i></i><em class="badge badge--instagram">Instagram</em>media only</span>
+        <article class="card card--wide">
+          <div class="card__text">
+            <h3>Write once. Post everywhere.</h3>
+            <p>Compose a post and send it to any set of your columns, now or at a scheduled time. SweetDeck opens each platform's own composer in your logged-in session and presses Post, exactly as you would. Different text per platform if you want it, media checked against each site's limits, and a dry run before anything goes out.</p>
           </div>
-          <div class="dlg__row">
-            <span class="dlg__when">🕒 Post at <b>Tomorrow, 9:00</b></span>
-            <span class="dlg__btns"><span class="abtn">Dry run</span><span class="abtn">Cancel</span><span class="abtn abtn--primary">Schedule</span></span>
+          <div class="card__media">
+            <div class="dlg" aria-label="Compose dialog">
+              <h4>Compose</h4>
+              <label class="dlg__label">Text</label>
+              <div class="dlg__textarea">Shipping SweetDeck 1.0 today: one window for every feed, and a Compose button that posts to all of them.<span class="caret"></span></div>
+              <div class="dlg__hint">119 / 280 · X</div>
+              <label class="dlg__label">Post to</label>
+              <div class="chips">
+                <span class="chip is-on"><i></i><em class="badge badge--x">X</em>@samwen</span>
+                <span class="chip is-on"><i></i><em class="badge badge--threads">Threads</em>@samwen</span>
+                <span class="chip is-on"><i></i><em class="badge badge--linkedin">LinkedIn</em>Sam Wen</span>
+                <span class="chip"><i></i><em class="badge badge--facebook">Facebook</em>Sam Wen</span>
+                <span class="chip chip--muted"><i></i><em class="badge badge--instagram">Instagram</em>media only</span>
+              </div>
+              <div class="dlg__row">
+                <span class="dlg__when">🕒 Post at <b>Tomorrow, 9:00</b></span>
+                <span class="dlg__btns"><span class="abtn">Dry run</span><span class="abtn">Cancel</span><span class="abtn abtn--primary">Schedule</span></span>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-    </div>
-  </section>
+        </article>
 
-  <!-- ========================================================= privacy -->
-  <section class="section section--light" id="privacy">
-    <div class="wrap">
-      <h2 class="h2">Nothing in between.</h2>
-      <p class="lede">No OAuth app sits between you and your accounts. SweetDeck has no server: your sessions live only in the web engine's data store in the app's folder on your disk, nothing about your accounts is sent to us, and the column views cannot call a single command in the app.</p>
-      <div class="trio">
-        <div><b>No API keys</b><span>The sites, as they are</span></div>
-        <div><b>No server</b><span>Everything runs locally</span></div>
-        <div><b>No reach-in</b><span>Columns are sandboxed from the app</span></div>
       </div>
     </div>
   </section>
@@ -254,7 +229,7 @@
   <section class="section section--dark section--download" id="download">
     <div class="wrap">
       <img class="download__icon" src="assets/icon.png" alt="" width="128" height="128" />
-      <h2 class="h2">Get SweetDeck.</h2>
+      <h2 class="h2">Download SweetDeck.</h2>
       <p class="lede">Version 1.0 for macOS, Windows and Linux. Buy once, get a license key by email, download below.</p>
 
       <div class="pricing">
@@ -269,24 +244,21 @@
         </div>
       </div>
       <div class="hero__cta hero__cta--section">
-        <a class="btn btn--primary" href="https://buy.polar.sh/polar_cl_6jFUqJsxCdJr5qwhBnX3pQbB9Mz5PwotToi4e2ps2Su" rel="noopener" data-umami-event="Checkout">Get SweetDeck</a>
+        <a class="btn btn--primary" href="https://buy.polar.sh/polar_cl_6jFUqJsxCdJr5qwhBnX3pQbB9Mz5PwotToi4e2ps2Su" rel="noopener" data-umami-event="Checkout">Buy</a>
       </div>
 
       <div class="downloads">
-        <a class="dl" href="downloads/SweetDeck_1.0.0_universal.dmg" data-umami-event="Download" data-umami-event-os="macOS">
-          <b>macOS</b><span>Universal · macOS 12 or later · signed and notarized</span><i>Download .dmg</i>
+        <a class="dl" href="downloads/SweetDeck_1.0.0_universal.dmg" data-umami-event="Download" data-umami-event-os="macOS" data-umami-event-file="dmg">
+          <b>macOS</b><span>macOS 12 or later · Apple silicon and Intel</span><i>Download .dmg</i>
         </a>
-        <div class="dl dl--multi">
-          <b>Windows</b><span>Windows 10 or later · x64 · WebView2</span>
-          <span class="dl__links"><a href="downloads/SweetDeck_1.0.0_x64-setup.exe" data-umami-event="Download" data-umami-event-os="Windows" data-umami-event-file="exe">Download installer</a></span>
-        </div>
-        <div class="dl dl--multi">
-          <b>Linux</b><span>WebKitGTK 4.1 · x86_64</span>
-          <span class="dl__links"><a href="downloads/sweetdeck_1.0.0_amd64.AppImage" data-umami-event="Download" data-umami-event-os="Linux" data-umami-event-file="appimage">AppImage</a><a href="downloads/sweetdeck_1.0.0_amd64.deb" data-umami-event="Download" data-umami-event-os="Linux" data-umami-event-file="deb">.deb</a><a href="downloads/sweetdeck-1.0.0-1.x86_64.rpm" data-umami-event="Download" data-umami-event-os="Linux" data-umami-event-file="rpm">.rpm</a></span>
-        </div>
+        <a class="dl" href="downloads/SweetDeck_1.0.0_x64-setup.exe" data-umami-event="Download" data-umami-event-os="Windows" data-umami-event-file="exe">
+          <b>Windows</b><span>Windows 10 or later · x64</span><i>Download .exe</i>
+        </a>
+        <a class="dl" href="downloads/SweetDeck_1.0.0_amd64.AppImage" data-umami-event="Download" data-umami-event-os="Linux" data-umami-event-file="appimage">
+          <b>Linux</b><span>x86_64 · Ubuntu 22.04, Debian 12, Fedora 36 or newer</span><i>Download .AppImage</i>
+        </a>
       </div>
       <p class="terms-note"><strong>SweetDeck is a browser.</strong> Using a third-party client may violate each network's terms of service; you are responsible for your accounts. 30-day refunds, no questions, and a full refund at any time if a network bans an account you used with it. <a href="terms.html">Read the terms per network</a>.</p>
-      <p class="fine">On Linux, SweetDeck needs <code>webkit2gtk-4.1</code>, <code>libsoup3</code> and <code>gtk3</code>. On Windows it uses the WebView2 runtime that ships with Windows 10 and 11. Ad blocking is not yet available on Windows.</p>
     </div>
   </section>
 
