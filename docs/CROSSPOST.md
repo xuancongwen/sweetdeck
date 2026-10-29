@@ -26,7 +26,7 @@ Compose dialog ──create_post──▶ posts.json (pending)
 | X | `https://x.com/intent/post?text=…` | `[data-testid="tweetButton"]` |
 | Threads | `https://www.threads.com/intent/post?text=…` | dialog button labelled *Post* |
 | LinkedIn | `https://www.linkedin.com/feed/?shareActive=true&text=…` | `.share-actions__primary-action` or the share-box button labelled *Post* |
-| Facebook | `https://www.facebook.com/` (no text intent exists; `sharer.php?u=` only shares a link) | the poster taps *What's on your mind?*, types the text with `insertText`, then clicks the button labelled *Post* |
+| Facebook | `https://www.facebook.com/` (desktop site; no text intent exists, `sharer.php?u=` only shares a link) | the poster taps *What's on your mind?*, which opens the *Create post* dialog, types the text with `insertText`, hands any files to the dialog's file input, then clicks the button labelled *Post* |
 | Instagram | `https://www.instagram.com/` (desktop site; media-first) | *Create* → the dialog's file input takes the files → *Next*, *Next* → caption typed into *Write a caption…* → *Share* |
 | TikTok | `https://www.tiktok.com/upload` (desktop site; media-first, redirects to TikTok Studio) | the uploader's file input takes the video → caption (Draft.js, pre-filled with the file name) replaced → *Post*, once the upload has finished and the button enables |
 

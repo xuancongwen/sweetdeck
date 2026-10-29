@@ -114,7 +114,52 @@
   const norm = (s) => (s || "").replace(/\s+/g, " ").trim();
   const fullText = norm(CFG.text).toLowerCase();
   const expected = fullText.slice(0, 40);
-  const editorText = (el) => norm("value" in el && typeof el.value === "string" ? el.value : el.textContent).toLowerCase();
+  /* Lexical (Facebook, Instagram, Threads) keeps the text in its own editor
+   * state and renders the DOM from it; the site posts that state, not the
+   * DOM. Text that only reaches the DOM (an insert the editor did not see,
+   * e.g. in the hidden poster window where the page has no focus) looks
+   * right on screen and goes out as an empty caption. So for Lexical the
+   * editor state is what is checked and what is written. */
+  const lexicalOf = (el) => {
+    const root = el && (el.__lexicalEditor ? el : el.closest && el.closest('[data-lexical-editor="true"]'));
+    const ed = root && root.__lexicalEditor;
+    return ed && typeof ed.getEditorState === "function" ? ed : null;
+  };
+  const lexicalText = (ed) => {
+    const walk = (n) => (typeof n.text === "string" ? n.text : "") + (n.children || []).map(walk).join("");
+    try {
+      return ed.getEditorState().toJSON().root.children.map(walk).join("\n");
+    } catch (_) {
+      return null;
+    }
+  };
+  // One paragraph per line, blank lines as empty paragraphs: the shape the
+  // sites' own editors produce, so line breaks survive (insertText drops them).
+  const setLexical = (ed, text) => {
+    const para = (line) => ({
+      children: line ? [{ detail: 0, format: 0, mode: "normal", style: "", text: line, type: "text", version: 1 }] : [],
+      direction: null,
+      format: "",
+      indent: 0,
+      textFormat: 0,
+      textStyle: "",
+      type: "paragraph",
+      version: 1,
+    });
+    try {
+      const root = { children: text.replace(/\r\n?/g, "\n").split("\n").map(para), direction: null, format: "", indent: 0, type: "root", version: 1 };
+      ed.setEditorState(ed.parseEditorState({ root }));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
+  const editorText = (el) => {
+    const ed = lexicalOf(el);
+    const model = ed ? lexicalText(ed) : null;
+    const raw = model !== null ? model : "value" in el && typeof el.value === "string" ? el.value : el.textContent;
+    return norm(raw).toLowerCase();
+  };
   // Intent-filled composers only need to contain the start of the text (the
   // site may add to it). A composer the adapter typed into must hold exactly
   // the text, so a retry that appended instead of replacing is caught and
@@ -147,6 +192,9 @@
    * strategy inserts the text twice. The loop re-checks on later ticks and
    * calls again with a higher `attempt` if nothing landed; the whole content
    * is selected first so a retry replaces rather than appends.
+   * A Lexical editor gets its state set directly on attempt 1 (no focus or
+   * selection needed, line breaks kept); the ladder below is the fallback,
+   * minus attempt 3, which would only ever change Lexical's DOM.
    *   attempt 1  execCommand("insertText"): WebKit fires the same
    *              beforeinput/input events as typing (Lexical, Draft.js, TipTap)
    *   attempt 2  a synthetic beforeinput, for editors that ignore execCommand
@@ -163,12 +211,14 @@
       el.dispatchEvent(new Event("input", { bubbles: true }));
       return;
     }
+    const ed = lexicalOf(el);
+    if (ed && attempt <= 1 && setLexical(ed, text)) return;
     const sel = window.getSelection();
     const range = document.createRange();
     range.selectNodeContents(el);
     sel.removeAllRanges();
     sel.addRange(range);
-    if (attempt <= 1) {
+    if (attempt <= 1 || (ed && attempt >= 3)) {
       try {
         document.execCommand("insertText", false, text);
       } catch (_) {
@@ -196,7 +246,7 @@
   // Composers preview picked files client-side, from blob:/data: URLs — the
   // one signal that is the same on every site.
   const previewsIn = (root) =>
-    root.querySelectorAll('img[src^="blob:"], img[src^="data:"], video[src^="blob:"], video source[src^="blob:"]').length;
+    root.querySelectorAll('img[src^="blob:"], img[src^="data:"]:not([src^="data:image/svg"]), video[src^="blob:"], video source[src^="blob:"]').length;
 
   // Some sites build their file input on demand and open the native picker
   // on it in the same breath (LinkedIn's "Upload from computer"). No picker
@@ -286,6 +336,9 @@
         location.pathname.startsWith("/login") ||
         (!!byText('a[href*="/login"], div[role="button"], button', /^log in$/i) && !document.querySelector('[role="dialog"] [contenteditable="true"]')),
       composer: () => document.querySelector('[role="dialog"] [contenteditable="true"], form [contenteditable="true"]'),
+      // The intent pre-fills the text; if it is missing from the editor
+      // state (or an attachment cleared it) it is set again before Post.
+      fill: typeInto,
       submit: () => byText('[role="dialog"] div[role="button"], [role="dialog"] button', /^post$/i),
       done: () => !document.querySelector('[role="dialog"] [contenteditable="true"]'),
       error: () => {
@@ -295,10 +348,12 @@
     },
     facebook: {
       // No text share intent exists, so the poster starts on the home feed,
-      // taps the composer entry and types. With the (default) iPhone UA the
-      // composer is a full page; with the desktop UA it is a dialog over the
-      // feed. Both use a Lexical contenteditable labelled "What's on your
-      // mind…"; comment boxes on the feed are labelled differently.
+      // taps the composer entry and types. The poster runs as desktop Safari
+      // (`Platform::poster_user_agent`): the composer is the "Create post"
+      // dialog over the feed (/post/create), with its own file input and
+      // blob: previews. The iPhone site's composer never showed attachments. The
+      // editor is a Lexical contenteditable labelled "What's on your mind…";
+      // comment boxes on the feed are labelled differently.
       loggedOut: () =>
         /^\/(login|checkpoint|recover|r\.php)/.test(location.pathname) ||
         !!document.querySelector('#login_form, form[action*="/login"] input[name="pass"], input[name="pass"][type="password"]'),

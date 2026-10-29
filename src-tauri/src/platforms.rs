@@ -204,12 +204,16 @@ impl Platform {
     /// User agent the *poster* webview uses for the platform, when it must
     /// differ from the column's. Instagram's and TikTok's upload wizards only
     /// exist on their desktop sites (the mobile web pages hand off to the
-    /// app), and LinkedIn's share URL only opens a composer on its desktop
-    /// site, so those posters run as desktop Safari whatever the column is.
+    /// app), LinkedIn's share URL only opens a composer on its desktop site,
+    /// and Facebook's mobile composer never shows attached photos (the
+    /// desktop "Create post" dialog does), so those posters run as desktop
+    /// Safari whatever the column is.
     /// The cookie jar is per profile, not per UA, so the login carries over.
     pub fn poster_user_agent(self) -> Option<UserAgentKind> {
         match self {
-            Platform::Instagram | Platform::Tiktok | Platform::Linkedin => Some(UserAgentKind::Desktop),
+            Platform::Instagram | Platform::Tiktok | Platform::Linkedin | Platform::Facebook => {
+                Some(UserAgentKind::Desktop)
+            }
             _ => None,
         }
     }
@@ -541,6 +545,7 @@ mod tests {
         assert_eq!(poster_url(Platform::Tiktok, "hi").unwrap().as_str(), "https://www.tiktok.com/upload");
         assert!(Platform::X.poster_user_agent().is_none());
         assert_eq!(Platform::Linkedin.poster_user_agent(), Some(UserAgentKind::Desktop));
+        assert_eq!(Platform::Facebook.poster_user_agent(), Some(UserAgentKind::Desktop));
         assert!(!Platform::X.media_limits().required);
         assert_eq!(Platform::Tiktok.spec().user_agent, UserAgentKind::Desktop);
         assert!(allows(Platform::Tiktok, "https://www.tiktok.com/tiktokstudio/upload"));
