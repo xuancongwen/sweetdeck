@@ -23,14 +23,50 @@ tiktok-cookie-banner {
   display: none !important;
 }
 
-/* ---- Feed takes the full column ---------------------------------------- */
-[data-e2e="recommend-list-item-container"],
-[data-e2e="feed-video"],
-main,
-main > div {
-  max-width: none !important;
+/* ---- Feed fits the column ---------------------------------------------- */
+/* The desktop layout is a 72px navigation rail plus a main area with a
+ * 420px minimum, and the player is sized from the viewport *height*
+ * (9:16 of 100vh), so in a tall column it is wider than the space next to
+ * the rail and gets clipped. Let main shrink to what is left of the rail,
+ * size the player from the width instead (height-limited only when the
+ * column is short), and float the like/comment/share bar over the video's
+ * right edge, phone style, instead of beside it. */
+main[id^="main-content"] {
+  min-width: 0 !important;
+  width: calc(100vw - 72px) !important;
+}
+
+[data-e2e="recommend-list-item-container"] {
   width: 100% !important;
-  margin: 0 !important;
+  box-sizing: border-box !important;
+  padding: 16px 8px !important;
+}
+
+/* The row holding the player and the action bar */
+[data-e2e="recommend-list-item-container"] > div {
+  position: relative !important;
+  width: 100% !important;
+  gap: 0 !important;
+  justify-content: center !important;
+}
+
+[data-e2e="feed-video"] {
+  flex: none !important;
+  min-width: 0 !important;
+  width: min(100%, calc((100vh - 32px) * 9 / 16)) !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: 9 / 16 !important;
+}
+
+/* Action bar (avatar, like, comment, save, share) */
+[data-e2e="feed-video"] + section {
+  position: absolute !important;
+  right: 4px !important;
+  bottom: 16px !important;
+  z-index: 5 !important;
 }
 
 /* ---- Cosmetics --------------------------------------------------------- */

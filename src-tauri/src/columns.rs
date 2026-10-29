@@ -27,7 +27,7 @@ pub type DeckError = Box<dyn std::error::Error + Send + Sync>;
 pub const MAIN_WINDOW: &str = "main";
 pub const SHELL_WEBVIEW: &str = "shell";
 const DECK_FILE: &str = "deck.json";
-const DECK_VERSION: u32 = 3;
+const DECK_VERSION: u32 = 4;
 const DEFAULT_COLUMN_WIDTH: u32 = 420;
 
 /// Webviews are created off-screen; the shell lays them out on its first frame.
@@ -159,6 +159,9 @@ pub fn load_deck<R: Runtime>(app: &AppHandle<R>) -> Result<Deck, DeckError> {
 /// * v2 → v3: Bluesky and Mastodon columns are gone. They are dropped while
 ///   the file is read (see `lenient_columns`); the version bump only makes
 ///   sure the pruned list is written back.
+/// * v3 → v4: TikTok columns render the desktop site. The mobile site is an
+///   app wall (see the platform spec), so every TikTok column still on the
+///   mobile user agent is switched; the column's 📱/🖥 button opts back in.
 fn migrate(deck: &mut Deck) -> bool {
     if deck.version >= DECK_VERSION {
         return false;
@@ -166,6 +169,13 @@ fn migrate(deck: &mut Deck) -> bool {
     if deck.version < 2 {
         for col in &mut deck.columns {
             col.user_agent = UserAgentKind::Mobile;
+        }
+    }
+    if deck.version < 4 {
+        for col in &mut deck.columns {
+            if col.platform == Platform::Tiktok {
+                col.user_agent = UserAgentKind::Desktop;
+            }
         }
     }
     deck.version = DECK_VERSION;
@@ -443,5 +453,22 @@ mod tests {
         assert_eq!(ids, ["a", "d"]);
         assert!(migrate(&mut deck));
         assert_eq!(deck.version, DECK_VERSION);
+    }
+
+    #[test]
+    fn v3_tiktok_columns_move_to_the_desktop_site() {
+        let raw = r#"{
+            "version": 3, "columnWidth": 420, "adblock": true,
+            "columns": [
+                { "id": "a", "platform": "tiktok", "url": "https://www.tiktok.com/foryou", "title": "TikTok", "userAgent": "mobile" },
+                { "id": "b", "platform": "facebook", "url": "https://www.facebook.com/", "title": "Facebook", "userAgent": "mobile" }
+            ]
+        }"#;
+        let mut deck: Deck = serde_json::from_str(raw).unwrap();
+        assert!(migrate(&mut deck));
+        assert_eq!(deck.version, DECK_VERSION);
+        assert_eq!(deck.columns[0].user_agent, UserAgentKind::Desktop);
+        assert_eq!(deck.columns[1].user_agent, UserAgentKind::Mobile);
+        assert!(!migrate(&mut deck));
     }
 }
