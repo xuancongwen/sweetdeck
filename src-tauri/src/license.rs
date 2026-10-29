@@ -1,9 +1,8 @@
 //! SweetDeck Pro licensing through Polar license keys.
 //!
-//! Pro gates two actions: posting to more than one column at once, and
-//! scheduling a post. Everything else is free — columns, ad blocking,
-//! posting to a single column right now, retries and target checks. The
-//! check sits in the `create_post` command. A key is bought on Polar (the merchant
+//! Pro gates one action: scheduling a post for later. Everything else is
+//! free — columns, ad blocking, posting right now to any number of columns,
+//! retries and target checks. The check sits in the `create_post` command. A key is bought on Polar (the merchant
 //! of record) and entered in the shell's Pro dialog. The app talks to Polar's
 //! *customer-portal* license-key endpoints, which take no credentials by
 //! design (they exist for desktop clients) — only the organization id and
@@ -227,7 +226,7 @@ pub fn require_pro<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     if is_pro(app) {
         Ok(())
     } else {
-        Err("Posting to several columns at once and scheduling are part of SweetDeck Pro. Open ★ Upgrade in the top bar to enter a license key.".into())
+        Err("Scheduling posts is part of SweetDeck Pro. Open ★ Upgrade in the top bar to enter a license key.".into())
     }
 }
 

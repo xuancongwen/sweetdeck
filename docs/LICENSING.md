@@ -1,8 +1,7 @@
 # SweetDeck Pro licensing (Polar)
 
-SweetDeck is sold directly: the Mac and Linux builds are free, and
-**SweetDeck Pro** unlocks exactly two things — posting to more than one
-column at once (crossposting) and scheduling a post. Keys are sold through
+SweetDeck is sold directly: the builds are free, and **SweetDeck Pro**
+unlocks exactly one thing — scheduling a post for later. Keys are sold through
 [Polar](https://polar.sh), which is the merchant of record (it collects VAT /
 sales tax and issues the receipts). The app never talks to anything but
 Polar's public license-key endpoints; there is no SweetDeck server.
@@ -11,14 +10,13 @@ Polar's public license-key endpoints; there is no SweetDeck server.
 
 | Free | Pro |
 | --- | --- |
-| Columns, logins, ad & tracker blocking, reordering, site switching, Compose to **one** column **now**, Edit, Post again, Retry, Check targets, the Posts history | A post to **two or more** columns at once; a post with a **scheduled time** |
+| Columns, logins, ad & tracker blocking, reordering, site switching, Compose to **any number** of columns **now** (crossposting), Edit, Post again, Retry, Check targets, the Posts history | A post with a **scheduled time** |
 
 The gate is `license::require_pro` in `src-tauri/src/license.rs`, called from
-the `create_post` command when the request names more than one distinct
-target or carries a time. Compose mirrors it (`src/compose.ts`): on the free
-tier a hint appears as soon as a second column is ticked or a time is set,
-and Post now / Schedule open the Pro dialog over the draft instead of posting.
-Posts already in the queue are sent regardless of the tier. To move the line,
+the `create_post` command when the request carries a time. Compose mirrors it
+(`src/compose.ts`): on the free tier a hint appears as soon as a time is set,
+and Schedule opens the Pro dialog over the draft instead of posting. Posts
+already in the queue are sent regardless of the tier. To move the line,
 change the condition in `create_post` and the matching one in Compose's
 `submit`; nothing else knows about tiers.
 
@@ -103,9 +101,9 @@ the gate is a business rule, not a security boundary.
 * The dialog (`src/license.ts`, markup in `index.html`) shows the state,
   takes a key, and offers *Buy SweetDeck Pro*, *Re-check* and *Remove from
   this computer*.
-* Compose always opens. On the free tier, Post now with several columns
-  ticked, or Schedule, opens the Pro dialog over the draft with a one-line
-  reason; the draft survives. The backend refuses the same two cases.
+* Compose always opens. On the free tier, Schedule opens the Pro dialog over
+  the draft with a one-line reason; the draft survives. The backend refuses
+  the same case.
 
 Status flows one way: Rust computes `LicenseStatus` (`get_license`, and the
 `deck://license` event after every check) and the shell renders it.

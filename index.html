@@ -151,7 +151,7 @@
           <small class="field__hint">From your receipt email or Polar customer portal. A key works on a limited number of computers; <em>Remove from this computer</em> frees a slot.</small>
         </label>
 
-        <p class="field__hint">Pro unlocks posting to several columns at once and scheduling. Posting to one column right now, and everything else, is free.</p>
+        <p class="field__hint">Pro unlocks scheduled posts. Posting right now, to any number of columns, and everything else, is free.</p>
         <p class="dialog__text license__error" id="license-error" hidden></p>
 
         <div class="dialog__actions">
@@ -204,8 +204,8 @@
             <button type="submit" class="btn btn--primary" id="compose-now">Post now</button>
           </div>
         </div>
-        <!-- Free tier, once several targets are ticked or a time is set (src/compose.ts) -->
-        <p class="field__hint compose__pro" id="compose-pro" hidden>★ Posting to more than one column at once and scheduling are SweetDeck Pro. <button type="button" class="linkbtn" id="compose-upgrade">Unlock</button></p>
+        <!-- Free tier, once a time is set (src/compose.ts) -->
+        <p class="field__hint compose__pro" id="compose-pro" hidden>★ Scheduling posts is SweetDeck Pro. Post now stays free. <button type="button" class="linkbtn" id="compose-upgrade">Unlock</button></p>
         <small class="field__hint">Posts go out through the matching column's logged-in session. Scheduled posts need SweetDeck to be running at that time; anything missed is sent at the next launch.</small>
       </form>
     </dialog>

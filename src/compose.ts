@@ -29,7 +29,7 @@ export interface ProGate {
   upsell(reason: string): Promise<void>;
 }
 
-const PRO_HINT = "Posting to more than one column at once and scheduling are part of SweetDeck Pro.";
+const PRO_HINT = "Scheduling posts is part of SweetDeck Pro.";
 
 interface TargetOption {
   key: string;
@@ -165,7 +165,7 @@ export class ComposeDialog {
   private readonly dropzone = document.getElementById("compose-dropzone") as HTMLElement;
   private readonly postBtn = document.getElementById("compose-now") as HTMLButtonElement;
   private readonly scheduleBtn = document.getElementById("compose-schedule") as HTMLButtonElement;
-  /** "★ … is SweetDeck Pro" line, shown on the free tier once the form asks for Pro. */
+  /** "★ Scheduling is SweetDeck Pro" line, shown on the free tier once a time is set. */
   private readonly proHint: HTMLElement;
   private readonly platforms: Map<string, PlatformInfo>;
   private options: TargetOption[] = [];
@@ -182,7 +182,7 @@ export class ComposeDialog {
   constructor(
     platforms: PlatformInfo[],
     private readonly columns: () => readonly ColumnConfig[],
-    /** SweetDeck Pro: whether crossposting / scheduling is unlocked, and the upsell. */
+    /** SweetDeck Pro: whether scheduling is unlocked, and the upsell. */
     private readonly gate: ProGate,
   ) {
     this.proHint = document.getElementById("compose-pro") as HTMLElement;
@@ -510,9 +510,9 @@ export class ComposeDialog {
 
   /**
    * Post now / Schedule are enabled only while every requirement is met. On
-   * the free tier the buttons stay live when the form asks for Pro (several
-   * targets, or a time): the hint says so and `submit` opens the upsell
-   * instead of posting, so the draft is never lost.
+   * the free tier Schedule stays live once a time is set: the hint says it
+   * is Pro and `submit` opens the upsell instead of posting, so the draft is
+   * never lost.
    */
   private refreshButtons(): void {
     const why = this.blocker();
@@ -522,7 +522,7 @@ export class ComposeDialog {
     this.scheduleBtn.disabled = why !== null || !whenOk;
     const pro = this.gate.pro();
     this.scheduleBtn.title = why ?? (whenOk ? (pro ? "" : "Scheduling is part of SweetDeck Pro") : "Pick a time under Schedule for");
-    this.proHint.hidden = pro || !(this.selected().length > 1 || this.when.value !== "");
+    this.proHint.hidden = pro || this.when.value === "";
   }
 
   /** Re-evaluates the Pro hint after the license changed. */
@@ -661,14 +661,10 @@ export class ComposeDialog {
       if (Number.isNaN(scheduledAt) || scheduledAt < Date.now() - 60_000) return void alert("Pick a time in the future.");
     }
 
-    // The Pro line: several columns at once, or a time. Rust refuses the
-    // same two cases; this keeps the draft open under the Pro dialog.
-    if (!this.gate.pro() && (targets.length > 1 || schedule)) {
-      return void this.gate.upsell(
-        targets.length > 1
-          ? "Posting to several columns at once is part of SweetDeck Pro. Untick all but one column to post for free."
-          : "Scheduling posts is part of SweetDeck Pro. Post now stays free.",
-      );
+    // The Pro line: a scheduled time. Rust refuses the same case; this
+    // keeps the draft open under the Pro dialog.
+    if (!this.gate.pro() && schedule) {
+      return void this.gate.upsell("Scheduling posts is part of SweetDeck Pro. Post now stays free.");
     }
 
     const buttons = this.form.querySelectorAll<HTMLButtonElement>("button");

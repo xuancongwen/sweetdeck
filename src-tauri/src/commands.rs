@@ -374,10 +374,9 @@ pub async fn list_posts(store: State<'_, PostStore>) -> CmdResult<Vec<ScheduledP
 
 #[tauri::command]
 pub async fn create_post<R: Runtime>(app: AppHandle<R>, req: NewPost) -> CmdResult<ScheduledPost> {
-    // Pro gates two things: more than one column at once, and a time.
-    // Posting to a single column right now is free.
-    let distinct = req.targets.iter().map(PostTarget::key).collect::<std::collections::HashSet<_>>().len();
-    if distinct > 1 || req.scheduled_at.is_some() {
+    // Pro gates one thing: a scheduled time. Posting right now, to any
+    // number of columns, is free.
+    if req.scheduled_at.is_some() {
         license::require_pro(&app)?;
     }
     posts::create(&app, req)

@@ -2,8 +2,8 @@
  * SweetDeck Pro: license status and the dialog that enters, checks and
  * removes a Polar license key.
  *
- * Pro gates crossposting (Compose, scheduling, re-posting, retries and target
- * checks); columns are free. The backend decides (`get_license`, pushed
+ * Pro gates scheduled posts only; columns and posting now, to any number of
+ * columns, are free. The backend decides (`get_license`, pushed
  * updates on `deck://license`); this class only renders the status and
  * routes the buttons. Like every modal here, the native column webviews are
  * hidden while the dialog is open.
@@ -11,7 +11,7 @@
 import { api, type LicenseStatus } from "./api";
 
 /** Shown at the top of the dialog when a Pro feature opened it. */
-export const PRO_REASON = "Posting to more than one column at once and scheduling are part of SweetDeck Pro.";
+export const PRO_REASON = "Scheduling posts is part of SweetDeck Pro.";
 
 const FREE: LicenseStatus = {
   pro: false,
@@ -91,7 +91,7 @@ export class LicenseDialog {
     this.topBtn.classList.toggle("is-failed", s.state === "invalid" || s.state === "lapsed");
     this.topBtn.title = s.pro
       ? "SweetDeck Pro is active. Click for license details."
-      : "Unlock posting to several columns at once and scheduling. Click to enter or buy a license key.";
+      : "Unlock scheduled posts. Click to enter or buy a license key.";
 
     const d = describe(s);
     this.badge.textContent = d.badge;
