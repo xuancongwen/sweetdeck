@@ -221,8 +221,12 @@
     }
   };
   const trappedInput = () => (trapped && trapped.isConnected ? trapped : null);
+  // The last dialog that is actually showing. Pages keep closed dialogs in
+  // the DOM (LinkedIn's feed ads each carry "Ad options" <dialog>s after the
+  // compose dialog), so the last one in document order is often hidden.
   const topDialog = () => {
-    const dialogs = document.querySelectorAll('dialog, [data-testid="dialog"], [role="dialog"], .artdeco-modal');
+    const dialogs = Array.from(document.querySelectorAll('dialog, [data-testid="dialog"], [role="dialog"], .artdeco-modal'))
+      .filter((d) => (d.tagName === "DIALOG" ? d.open : visible(d)));
     return dialogs[dialogs.length - 1] || null;
   };
 
