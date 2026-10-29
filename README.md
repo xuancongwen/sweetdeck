@@ -244,9 +244,7 @@ embedded web views for apps holding the browser entitlement.
 │   ├── release-mac.sh         # signed, notarized, universal macOS dmg (docs/RELEASING.md)
 │   ├── setup-git.sh           # installs hooks (core.hooksPath)
 │   └── git-hooks/             # prepare-commit-msg, commit-msg, pre-commit
-├── mcp/trackstar-server/      # MCP server for the Trackstar project tracker
-├── .mcp.json                  # Claude Code project-scope MCP config
-└── docs/                      # ARCHITECTURE, INJECTIONS, ADBLOCK, CROSSPOST, WORKTREES, MCP, RELEASING, RULES
+└── docs/                      # ARCHITECTURE, INJECTIONS, ADBLOCK, CROSSPOST, WORKTREES, RELEASING, RULES
 ```
 
 ## Git workflow
@@ -258,11 +256,10 @@ embedded web views for apps holding the browser entitlement.
 * Parallel work happens in **git worktrees**, not by branch switching. See
   [docs/WORKTREES.md](docs/WORKTREES.md) and `scripts/wt.sh --help`.
 
-## Project tracking (Trackstar via MCP)
+## Project tracking
 
-`mcp/trackstar-server` exposes a self-hosted Trackstar instance to any MCP
-client (Claude Code, Claude Desktop, …) so tasks can be queried, created,
-updated and closed as milestones land. See [docs/MCP.md](docs/MCP.md).
+Work is tracked in the Trackstar project `sweetdeck`, reached through the
+claude.ai Trackstar connector.
 
 ## Website and rule updates
 

@@ -11,7 +11,6 @@
     "tauri": "tauri",
     "app:dev": "tauri dev",
     "app:build": "tauri build",
-    "mcp:build": "npm --prefix mcp/trackstar-server run build",
     "setup": "bash scripts/setup-git.sh"
   },
   "dependencies": {

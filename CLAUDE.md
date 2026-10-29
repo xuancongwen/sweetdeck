@@ -7,7 +7,7 @@
 
 ## Workflow
 - Parallel tasks live in git worktrees managed by `scripts/wt.sh` (see docs/WORKTREES.md); do not switch branches in `main/`.
-- Track work in the Trackstar project `sweetdeck` (via MCP): start → finish stories as milestones land; leave a closing comment with the commit.
+- Track work in the Trackstar project `sweetdeck` (via the claude.ai Trackstar connector): start → finish stories as milestones land; leave a closing comment with the commit.
 
 ## Code
 - Backend: Tauri v2 + Rust (`src-tauri/`). Multi-webview via the `unstable` feature; all IPC commands are `async`.
