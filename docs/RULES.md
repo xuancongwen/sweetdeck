@@ -58,10 +58,9 @@ npx tauri signer generate -w ~/.tauri/sweetdeck-rules.key
 scripts/update-filters.sh          # optional: fresh EasyList / EasyPrivacy
 scripts/rules-pack.sh              # → rules-dist/, bumps src-tauri/rules.version
 git add src-tauri/injections src-tauri/adblock src-tauri/rules.version && git commit -m "Rules: …"
-scripts/publish-rules.sh         # the two steps above plus: copies rules-dist/ into the
-                                 # casa-labs checkout, commits and pushes it there
-(cd ../casa-labs && deploy/deploy.sh)   # goes live at https://casa.samwen.com/sweetdeck/rules/
-git commit -m "Rules: publish <version>" src-tauri/rules.version
+scripts/publish-rules.sh         # packs and signs again, copies rules-dist/ into site/rules/,
+                                 # commits it with src-tauri/rules.version, pushes master;
+                                 # the Pages workflow puts it live at https://xuancongwen.github.io/sweetdeck/rules/
 ```
 
 `rules-pack.sh` refuses to sign with a key whose public half differs from
@@ -88,21 +87,19 @@ file fetched.
 
 ### Hosting
 
-The bundle lives in the CASA Labs site (`git@github.com:xuancongwen/casa-labs.git`,
-checked out next to this repository or at `CASA_LABS_REPO`) under
-`public/sweetdeck/rules/`, the same way Bellow publishes its site and
-appcast. Vite copies `public/` into that site's build verbatim, and
-`deploy/deploy.sh` there uploads the build to the nginx host behind
-casa.samwen.com with an atomic switch-over. nginx serves everything outside
-`/assets/` as `no-cache`, so the manifest is revalidated on every check and a
-new bundle is seen within one daily check of the deploy.
+The bundle is committed in this repository under `site/rules/` and served
+by GitHub Pages with the website (https://xuancongwen.github.io/sweetdeck/rules/; the Pages workflow deploys
+`site/` on every push to master that touches it). Only signed output is
+committed; the key never leaves the machine that signs. Pages caches for
+about ten minutes, well inside the daily check.
 
-`scripts/publish-rules.sh` refuses to run when the casa-labs checkout has
-changes outside `public/sweetdeck/`, and warns when the rule sources here
-are uncommitted (the casa-labs commit names this repository's commit).
-`scripts/publish-site.sh` publishes the marketing site (`site/`) to
-`public/sweetdeck/` the same way and leaves `rules/` and `downloads/`
-alone.
+`scripts/publish-rules.sh` runs only on master, refuses while the rule
+sources have uncommitted changes (so every bundle matches a commit) and
+commits the bundle together with `src-tauri/rules.version`.
+
+Copies of 1.0.x fetch from the old host, casa.samwen.com/sweetdeck/rules/.
+When that host goes away they keep their last verified bundle (see *Floor*
+above) until they update to 1.1.0 or later, which the in-app updater offers.
 
 ## Threat model
 

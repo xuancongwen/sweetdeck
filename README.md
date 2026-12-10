@@ -264,17 +264,15 @@ claude.ai Trackstar connector.
 
 ## Website and rule updates
 
-The website at <https://casa.samwen.com/sweetdeck/> is `site/`, including the
-terms per network (`terms.html`). `scripts/publish-site.sh` copies it into
-`public/sweetdeck/` of the `casa-labs` checkout (`CASA_LABS_REPO`, default
-`../casa-labs`), commits and pushes; run it after changing any of those
-files, then deploy that site (`deploy/deploy.sh` there). It leaves
-`public/sweetdeck/rules/` and `public/sweetdeck/downloads/` alone.
+The website at <https://xuancongwen.github.io/sweetdeck/> is `site/`, including the terms per network
+(`terms.html`), served by GitHub Pages: the [Pages workflow](.github/workflows/pages.yml)
+deploys it whenever something under `site/` lands on master. Its download
+links point at the newest published GitHub release, so a release needs no
+change there.
 
 Site-stripping rules and filter lists reach installed copies the same way:
-`scripts/publish-rules.sh` builds and signs a bundle and publishes it to
-`public/sweetdeck/rules/`, served at <https://casa.samwen.com/sweetdeck/rules/>.
-See [docs/RULES.md](docs/RULES.md).
+`scripts/publish-rules.sh` builds and signs a bundle and commits it to
+`site/rules/`, served at <https://xuancongwen.github.io/sweetdeck/rules/>. See [docs/RULES.md](docs/RULES.md).
 
 ## Known limitations
 
@@ -297,7 +295,7 @@ See [docs/RULES.md](docs/RULES.md).
 
 SweetDeck is free, with every feature unlocked: no license keys, no paid
 tier, no account. Ready-made builds for macOS, Windows and Linux are on the
-[website](https://casa.samwen.com/sweetdeck/) and the GitHub releases; the
+[website](https://xuancongwen.github.io/sweetdeck/) and the GitHub releases; the
 source is all here under the MIT license.
 
 ## Accounts and terms

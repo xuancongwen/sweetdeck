@@ -1,12 +1,13 @@
 # SweetDeck marketing site
 
 A single static page: `index.html`, `site.css`, `site.js` and `assets/`.
-No build step and no CI: open `index.html` in a browser to check it, then
-`scripts/publish-site.sh` copies the folder into the CASA Labs site checkout,
-which serves it at casa.samwen.com/sweetdeck/. The download cards link to
-the files of the GitHub release (docs/RELEASING.md); the script refuses to
-publish while a linked file is not on a published release, so the site and
-the builds move together. Bump the version in those links with each release.
+No build step: open `index.html` in a browser to check it. GitHub Pages
+serves the folder at https://xuancongwen.github.io/sweetdeck/; the Pages workflow
+(`.github/workflows/pages.yml`) deploys it whenever something under `site/`
+lands on master. `rules/` is the signed rule bundle (docs/RULES.md), written
+by `scripts/publish-rules.sh`; never edit it by hand. The download cards link
+to `releases/latest/download/<file>` on GitHub, which always serves the newest
+published release, so a release needs no change here.
 
 ## Imagery
 

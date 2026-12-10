@@ -137,7 +137,6 @@ start it.
 
 ```bash
 # bump the version in package.json, src-tauri/tauri.conf.json, src-tauri/Cargo.toml
-# and the three download links in site/index.html
 npm run build && (cd src-tauri && cargo check)      # Cargo.lock picks up the version
 git commit -am "Release 1.2.0" && git push
 gh workflow run release.yml --ref master            # or Actions tab → Release → Run workflow
@@ -160,8 +159,7 @@ Then:
 2. Publish the draft (`gh release edit v1.2.0 --draft=false`, or the
    release page). Publishing creates the tag and runs the *Updater manifest*
    workflow, which attaches `latest.json`; installed copies start offering
-   the update.
-3. Publish the website (below).
+   the update, and the website's download links serve the new files.
 
 ### GitHub Actions secrets
 
@@ -185,24 +183,17 @@ staples the dmg.
 
 ## The website
 
-The download cards on casa.samwen.com/sweetdeck link straight to the files
-on the GitHub release
-(`github.com/xuancongwen/sweetdeck/releases/download/v<version>/<file>`), so
-GitHub serves the downloads and the site carries no binaries. SweetDeck is
-free: the page has no price, checkout or account, only those links.
-`scripts/publish-site.sh` copies `site/` into the casa-labs checkout, commits
-and pushes it, and **refuses while any linked file is not on a published
-release** (a draft's files 404 for everyone else); `--allow-missing`
-overrides that for a page-only update. Then deploy the CASA Labs site:
+The website is `site/`, served by GitHub Pages at
+<https://xuancongwen.github.io/sweetdeck/> and deployed by the *Pages*
+workflow whenever something under `site/` lands on master. SweetDeck is free:
+the page has no price, checkout or account, only download links.
 
-```bash
-scripts/publish-site.sh                     # site → ../casa-labs, committed and pushed
-(cd ../casa-labs && deploy/deploy.sh)       # live
-```
-
-Older pages linked to `downloads/<file>` on the site itself; those files stay
-in `public/sweetdeck/downloads/` over there (untracked) and the script
-leaves them alone.
+Those links go to `releases/latest/download/SweetDeck_universal.dmg`,
+`…/SweetDeck_x64-setup.exe` and `…/SweetDeck_amd64.AppImage`: the Release
+workflow uploads a copy of each installer under that versionless name, and
+`latest` always resolves to the newest published release. So publishing a
+release updates the downloads too, and the site needs no edit. Before the
+first release is published those links 404.
 
 ## Checking a build on another Mac
 
@@ -401,9 +392,13 @@ gh release create v$v --draft --title "SweetDeck $v" \
   "$mac/macos/SweetDeck.app.tar.gz.sig#SweetDeck_${v}_universal.app.tar.gz.sig" \
   src-tauri/target/linux/release/bundle/{appimage,deb,rpm}/* \
   src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*_${v}_*
+# the versionless copies the website links to
+t=$(mktemp -d)
+cp $mac/dmg/SweetDeck_${v}_universal.dmg $t/SweetDeck_universal.dmg
+cp src-tauri/target/linux/release/bundle/appimage/SweetDeck_${v}_amd64.AppImage $t/SweetDeck_amd64.AppImage
+cp src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/SweetDeck_${v}_x64-setup.exe $t/SweetDeck_x64-setup.exe
+gh release upload v$v $t/*
 gh release edit v$v --draft=false         # after checking the downloads
-scripts/publish-site.sh                   # refuses on a dead download link
-(cd ../casa-labs && deploy/deploy.sh)
 ```
 
 (A `#name` after a path sets the uploaded file's name: the updater manifest
@@ -425,7 +420,6 @@ What the three local scripts expect to find, and how to put it there:
 | Docker Desktop **running** | `docker info` | `open -a Docker`, wait for the whale |
 | `cargo-xwin` | `command -v cargo-xwin` | `cargo install cargo-xwin` |
 | `clang-cl`, `lld-link`, `llvm-lib`, `llvm-rc`, `makensis` | `scripts/release-windows.sh` says which is missing | `brew install llvm lld nsis` |
-| `../casa-labs` checkout, clean | `git -C ../casa-labs status` | `git clone git@github.com:xuancongwen/casa-labs.git ../casa-labs` |
 
 Run the scripts one after another, not in parallel: all three run
 `npm run build` into the same `dist/`, and a bundle made while another

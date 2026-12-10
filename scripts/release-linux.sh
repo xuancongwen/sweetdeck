@@ -15,7 +15,7 @@
 # The image (scripts/docker/Dockerfile.linux) is Ubuntu 22.04 with WebKitGTK,
 # Node 22 and stable Rust, like the GitHub release workflow; the build itself
 # is scripts/docker/linux-build.sh. The repository is bind-mounted, so the
-# packages land in the usual place for scripts/publish-site.sh to pick up:
+# packages land here, ready for `gh release upload` (docs/RELEASING.md):
 #
 #   src-tauri/target/linux/release/bundle/{appimage,deb,rpm}/
 #

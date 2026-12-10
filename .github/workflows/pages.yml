@@ -1,0 +1,45 @@
+# Publishes site/ to GitHub Pages: https://xuancongwen.github.io/sweetdeck/
+# That is the website (index.html, terms.html) and the signed rule bundle
+# under rules/ (plugins.rules.url in tauri.conf.json; scripts/publish-rules.sh
+# commits it there). Runs when anything under site/ lands on master, or by
+# hand. Free on a public repository.
+#
+# The download cards link to releases/latest/download/<file>, so a release
+# needs no change here: the links serve the newest published release.
+name: Pages
+
+on:
+  push:
+    branches: [master]
+    paths: ["site/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage the site
+        # README.md and og.html (the source of assets/og.png) are for us, not visitors.
+        run: |
+          mkdir -p "$RUNNER_TEMP/pages"
+          rsync -a --exclude 'README.md' --exclude 'og.html' site/ "$RUNNER_TEMP/pages/"
+          touch "$RUNNER_TEMP/pages/.nojekyll"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/pages
+      - id: deployment
+        uses: actions/deploy-pages@v4

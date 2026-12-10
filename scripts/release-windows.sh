@@ -24,8 +24,8 @@
 #                RUSTUP_TOOLCHAIN for this build only; the default stays as it is)
 #                and the x86_64-pc-windows-msvc target is added to it on first run.
 #
-# Output: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/, where
-# scripts/publish-site.sh finds it. The installer is not Authenticode-signed
+# Output: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/, ready
+# for `gh release upload` (docs/RELEASING.md). The installer is not Authenticode-signed
 # (README, distribution notes): SmartScreen warns on first launch.
 set -euo pipefail
 

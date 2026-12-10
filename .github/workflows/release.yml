@@ -13,11 +13,17 @@
 #               support, so the packages run on anything newer.
 #      windows  the NSIS installer (no MSI: nothing uses it).
 #   Each upload replaces a file of the same name, so re-runs are safe.
+#   The dmg, the exe and the AppImage are also uploaded without the version
+#   in their names (SweetDeck_universal.dmg, SweetDeck_x64-setup.exe,
+#   SweetDeck_amd64.AppImage): the website links to
+#   releases/latest/download/<that name>, which always serves the newest
+#   published release. They carry no .sig, so the updater manifest skips them.
 #
 # Every installer doubles as an updater artifact and gets a .sig from the
 # in-app updater's key. Publish the draft once the downloads open on a clean
 # machine; publishing runs the Updater manifest workflow (latest.json), and
-# installed copies start offering the update. Then scripts/publish-site.sh.
+# installed copies start offering the update, and the website's download
+# links serve it.
 #
 # Repository secrets (scripts/set-release-secrets.sh sets them from the Mac;
 # docs/RELEASING.md explains each one):
@@ -110,6 +116,7 @@ jobs:
           cp "$bundle"/dmg/SweetDeck_"$version"_universal.dmg out/
           cp "$bundle/macos/SweetDeck.app.tar.gz" "out/SweetDeck_${version}_universal.app.tar.gz"
           cp "$bundle/macos/SweetDeck.app.tar.gz.sig" "out/SweetDeck_${version}_universal.app.tar.gz.sig"
+          cp "out/SweetDeck_${version}_universal.dmg" out/SweetDeck_universal.dmg
           gh release upload "$TAG" out/* --clobber
 
   linux:
@@ -143,7 +150,9 @@ jobs:
           set -euo pipefail
           version="${TAG#v}"
           b=src-tauri/target/release/bundle
+          cp "$b"/appimage/SweetDeck_"$version"_amd64.AppImage "$RUNNER_TEMP"/SweetDeck_amd64.AppImage
           gh release upload "$TAG" --clobber \
+            "$RUNNER_TEMP"/SweetDeck_amd64.AppImage \
             "$b"/appimage/SweetDeck_"$version"_amd64.AppImage* \
             "$b"/deb/SweetDeck_"$version"_amd64.deb* \
             "$b"/rpm/SweetDeck-"$version"-1.x86_64.rpm*
@@ -177,5 +186,8 @@ jobs:
         run: |
           set -euo pipefail
           version="${TAG#v}"
+          nsis=src-tauri/target/release/bundle/nsis
+          cp "$nsis"/SweetDeck_"$version"_x64-setup.exe "$RUNNER_TEMP"/SweetDeck_x64-setup.exe
           gh release upload "$TAG" --clobber \
-            src-tauri/target/release/bundle/nsis/SweetDeck_"$version"_x64-setup.exe*
+            "$RUNNER_TEMP"/SweetDeck_x64-setup.exe \
+            "$nsis"/SweetDeck_"$version"_x64-setup.exe*
