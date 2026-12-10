@@ -1,4 +1,9 @@
-# Releasing SweetDeck for macOS
+# Releasing SweetDeck
+
+Releases are built by GitHub Actions, started by hand: see
+[Cutting a release](#cutting-a-release). The rest of this file explains what
+the builds do, the one-time setup behind them and how to build locally when
+GitHub is not an option.
 
 A distributable Mac build is a **universal** (Apple Silicon + Intel) `.app`
 inside a `.dmg`, **code-signed with a Developer ID** certificate, **notarized**
@@ -6,7 +11,7 @@ by Apple and **stapled** with the notarization ticket. Anything less and
 macOS 10.15+ refuses to open it on another Mac ("Apple could not verify
 SweetDeck is free of malware").
 
-Everything is driven by one script:
+One script does it, in CI and on a Mac alike:
 
 ```bash
 scripts/release-mac.sh                  # universal dmg, signed + notarized
@@ -125,58 +130,44 @@ Notarization usually takes one to five minutes. If Apple rejects the upload,
 
 ## Cutting a release
 
+Releases are built on GitHub's machines by the *Release* workflow
+(`.github/workflows/release.yml`). On a public repository the standard
+runners, Mac included, cost nothing, and the workflow only runs when you
+start it.
+
 ```bash
 # bump the version in package.json, src-tauri/tauri.conf.json, src-tauri/Cargo.toml
+# and the three download links in site/index.html
 npm run build && (cd src-tauri && cargo check)      # Cargo.lock picks up the version
-git commit -am "Release 0.2.0"
-git tag v0.2.0 && git push && git push --tags
+git commit -am "Release 1.2.0" && git push
+gh workflow run release.yml --ref master            # or Actions tab → Release → Run workflow
+gh run watch                                        # ~15 minutes, most of it notarization
 ```
 
-Releases are built locally (below) or, optionally, by GitHub Actions, which
-is free on a public repository. The workflows never run by themselves: in
-the Actions tab, *Release (macOS)* → *Run workflow* with "Use workflow from"
-set to the pushed tag runs `.github/workflows/release-macos.yml`, which calls the
-same script on a macOS runner and attaches the dmg plus the updater archive
-(`SweetDeck_<version>_universal.app.tar.gz` and its `.sig`) to a **draft**
-GitHub release. Publish the draft once you have opened the dmg on a clean
-Mac; publishing triggers the *Updater manifest* workflow, which writes
-`latest.json` and installed copies start offering the update. Or build
-locally with the script and upload by hand:
+The workflow creates the **draft** release `v<version>` and builds the three
+platforms side by side: the signed, notarized universal dmg (with
+`scripts/release-mac.sh`) plus the updater archive
+`SweetDeck_<version>_universal.app.tar.gz`; the AppImage, deb and rpm on
+Ubuntu 22.04; the NSIS installer on Windows. Every updater artifact gets its
+`.sig`. If one platform fails, fix it and run the workflow again: it reuses
+the draft and replaces files of the same name. It refuses to touch a version
+that is already published.
 
-```bash
-bundle=src-tauri/target/universal-apple-darwin/release/bundle
-gh release create v0.2.0 --draft --title "SweetDeck v0.2.0" \
-  "$bundle/dmg/SweetDeck_0.2.0_universal.dmg" \
-  "$bundle/macos/SweetDeck.app.tar.gz#SweetDeck_0.2.0_universal.app.tar.gz" \
-  "$bundle/macos/SweetDeck.app.tar.gz.sig#SweetDeck_0.2.0_universal.app.tar.gz.sig"
-```
+Then:
 
-## The website
-
-The download cards on casa.samwen.com/sweetdeck link to
-`downloads/<file>` next to the site, not to GitHub, so a release is not done
-until the binaries are there too. `scripts/publish-site.sh` does both: it
-stages the current version's artifacts from the local build output into
-`site/downloads/` (the universal dmg from `scripts/release-mac.sh`, the
-Linux packages from `scripts/release-linux.sh`, the Windows installer from
-`scripts/release-windows.sh`; builds from other machines go in by hand),
-copies the site and
-the binaries into the casa-labs checkout, and **refuses to publish while any
-file the page links to is missing**. `--allow-missing` overrides that for a
-page-only update. Then deploy the CASA Labs site:
-
-```bash
-scripts/release-mac.sh                      # the dmg
-scripts/publish-site.sh                     # site + binaries → ../casa-labs, committed and pushed
-(cd ../casa-labs && deploy/deploy.sh)       # live
-```
-
-The binaries are never committed: gitignored in `site/downloads/` here and in
-`public/sweetdeck/downloads/` over there. The deploy uploads them from the
-local checkout, so publish from the machine that holds the builds.
+1. Download the dmg, the exe and the AppImage from the draft and open each
+   on a clean machine ([Checking a build on another Mac](#checking-a-build-on-another-mac)).
+2. Publish the draft (`gh release edit v1.2.0 --draft=false`, or the
+   release page). Publishing creates the tag and runs the *Updater manifest*
+   workflow, which attaches `latest.json`; installed copies start offering
+   the update.
+3. Publish the website (below).
 
 ### GitHub Actions secrets
 
+`scripts/set-release-secrets.sh path/to/DeveloperID.p12`, run once on the
+Mac, stores all of them from `.env.release`, the updater key file and a few
+prompts; the values go to GitHub through `gh` only. By hand they are in
 Settings → Secrets and variables → Actions:
 
 | Secret | Value |
@@ -184,13 +175,34 @@ Settings → Secrets and variables → Actions:
 | `APPLE_CERTIFICATE` | the Developer ID Application cert + private key as base64: Keychain Access → right-click the certificate → *Export…* as `.p12` with a password, then `base64 -i cert.p12 \| pbcopy` |
 | `APPLE_CERTIFICATE_PASSWORD` | the `.p12` export password |
 | `APPLE_SIGNING_IDENTITY` | `Developer ID Application: Your Name (TEAMID)` |
-| `APPLE_ID` / `APPLE_PASSWORD` / `APPLE_TEAM_ID` | as in `.env.release` |
-| `TAURI_SIGNING_PRIVATE_KEY` | the *contents* of `~/.tauri/sweetdeck-updater.key` (`cat ~/.tauri/sweetdeck-updater.key \| pbcopy`) |
+| `APPLE_ID` / `APPLE_PASSWORD` / `APPLE_TEAM_ID` | the Apple ID, an app-specific password and the team ID (a notarytool keychain profile cannot be read back, so CI needs the password itself) |
+| `TAURI_SIGNING_PRIVATE_KEY` | the *contents* of `~/.tauri/sweetdeck-updater.key` |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | its password |
 
 The Tauri CLI imports the certificate into a temporary keychain for the
-duration of the build. The workflow has not run yet, and the secrets are not
-set; the first manual run is its test.
+duration of the build and notarizes the `.app`; the script then notarizes and
+staples the dmg.
+
+## The website
+
+The download cards on casa.samwen.com/sweetdeck link straight to the files
+on the GitHub release
+(`github.com/xuancongwen/sweetdeck/releases/download/v<version>/<file>`), so
+GitHub serves the downloads and the site carries no binaries. SweetDeck is
+free: the page has no price, checkout or account, only those links.
+`scripts/publish-site.sh` copies `site/` into the casa-labs checkout, commits
+and pushes it, and **refuses while any linked file is not on a published
+release** (a draft's files 404 for everyone else); `--allow-missing`
+overrides that for a page-only update. Then deploy the CASA Labs site:
+
+```bash
+scripts/publish-site.sh                     # site → ../casa-labs, committed and pushed
+(cd ../casa-labs && deploy/deploy.sh)       # live
+```
+
+Older pages linked to `downloads/<file>` on the site itself; those files stay
+in `public/sweetdeck/downloads/` over there (untracked) and the script
+leaves them alone.
 
 ## Checking a build on another Mac
 
@@ -251,11 +263,11 @@ the same command makes a new pair if it ever has to be replaced (then update
    `TAURI_SIGNING_PRIVATE_KEY` (+ `_PASSWORD`) set, `tauri build` writes a
    `.sig` next to each updater artifact: `macos/SweetDeck.app.tar.gz` on
    macOS; on Linux the AppImage, deb and rpm themselves; on Windows the NSIS
-   `-setup.exe` and the `.msi`. `scripts/release-mac.sh` and both release
-   workflows take care of this (CI reads the key from the two secrets above).
+   `-setup.exe` and the `.msi`. The Release workflow and the local scripts
+   take care of this (CI reads the key from the two secrets above).
 2. **The artifacts and their `.sig` files on the GitHub release**, next to
-   the dmg and installers. The workflows upload them; by hand, see the
-   `gh release create` example above.
+   the dmg and installers. The Release workflow uploads them; by hand,
+   `gh release upload <tag> <files>` (see [Local builds](#linux-and-windows)).
 3. **`latest.json` on the release.** `scripts/updater-manifest.sh <tag>`
    reads the release's assets, pairs each `.sig` with its artifact, maps file
    names to the updater's platform keys (`darwin-aarch64`, `darwin-x86_64`,
@@ -282,17 +294,17 @@ inflated version number at an older build.
   should bring the new version up within a minute. `RUST_LOG=sweetdeck_lib=info,tauri_plugin_updater=debug`
   prints the endpoint, the target it looked for and the outcome.
 * Publishing a release with assets missing (say macOS still building) ships
-  a manifest without that platform; re-run the workflow by hand, or
+  a manifest without that platform; re-run the *Updater manifest* workflow by hand, or
   `scripts/updater-manifest.sh <tag>`, once the assets are complete.
 
 ## Linux and Windows
 
+The Release workflow builds both on GitHub's Linux and Windows machines. The
+scripts below are the local fallback, for when GitHub is not an option.
+
 Neither needs the signing dance (the updater key is still required, see
 above), and neither needs its own machine: both build from the Mac, or from
-a Linux box. They are unsigned; see the README's distribution notes. The
-[Linux/Windows release workflow](../.github/workflows/release.yml) builds the
-same artifacts when run by hand for a `v*` tag and attaches them to the draft release next to
-the macOS dmg.
+a Linux box. They are unsigned; see the README's distribution notes.
 
 Both scripts read `.env.release` like the Mac script, check that the three
 version numbers agree and
@@ -375,15 +387,27 @@ depends on it.
 
 ### One machine, every platform
 
-From the Mac, a complete release is three commands plus the publish:
+Without GitHub Actions, a complete release from the Mac is three builds,
+an upload to a draft release, and the publish:
 
 ```bash
 scripts/release-mac.sh
 scripts/release-linux.sh
 scripts/release-windows.sh
-scripts/publish-site.sh                   # stages all five files, refuses on a dead link
+v=1.2.0; mac=src-tauri/target/universal-apple-darwin/release/bundle
+gh release create v$v --draft --title "SweetDeck $v" \
+  $mac/dmg/SweetDeck_${v}_universal.dmg \
+  "$mac/macos/SweetDeck.app.tar.gz#SweetDeck_${v}_universal.app.tar.gz" \
+  "$mac/macos/SweetDeck.app.tar.gz.sig#SweetDeck_${v}_universal.app.tar.gz.sig" \
+  src-tauri/target/linux/release/bundle/{appimage,deb,rpm}/* \
+  src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*_${v}_*
+gh release edit v$v --draft=false         # after checking the downloads
+scripts/publish-site.sh                   # refuses on a dead download link
 (cd ../casa-labs && deploy/deploy.sh)
 ```
+
+(A `#name` after a path sets the uploaded file's name: the updater manifest
+maps `_universal.app.tar.gz` to both Mac architectures.)
 
 A Linux machine can run everything except the first one: nothing but a Mac
 builds the Mac version (the SDK, `hdiutil` and the notarization tooling
@@ -391,7 +415,7 @@ exist only there).
 
 ### Checklist for this Mac
 
-What the three scripts expect to find, and how to put it there:
+What the three local scripts expect to find, and how to put it there:
 
 | Need | Check | Install |
 | --- | --- | --- |

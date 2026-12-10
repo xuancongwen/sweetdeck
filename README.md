@@ -90,11 +90,12 @@ npm run app:build
 ```
 
 They land in `src-tauri/target/release/bundle/` (or `$CARGO_TARGET_DIR`).
-On a `v*` tag the [Linux/Windows release workflow](.github/workflows/release.yml)
-and the [macOS one](.github/workflows/release-macos.yml) build them and attach
-them to the draft GitHub release for that tag.
+Releases are built by the [Release workflow](.github/workflows/release.yml),
+started by hand (`gh workflow run release.yml`): GitHub's machines build all
+three platforms and attach them to a draft GitHub release, which the website's
+download links point at once it is published.
 
-A release can also be built entirely from one Mac: `scripts/release-mac.sh`
+A release can also be built locally from one Mac: `scripts/release-mac.sh`
 (signed, notarized, universal dmg), `scripts/release-linux.sh` (AppImage, deb,
 rpm in a Docker container) and `scripts/release-windows.sh` (the NSIS
 installer, cross-compiled with cargo-xwin). Linux hosts can run the latter

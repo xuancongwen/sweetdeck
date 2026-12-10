@@ -3,10 +3,10 @@
 A single static page: `index.html`, `site.css`, `site.js` and `assets/`.
 No build step and no CI: open `index.html` in a browser to check it, then
 `scripts/publish-site.sh` copies the folder into the CASA Labs site checkout,
-which serves it at casa.samwen.com/sweetdeck/. Release binaries travel with
-it from `downloads/` (see `downloads/README.md`); the script refuses to
-publish while a linked binary is missing, so the site and the builds move
-together.
+which serves it at casa.samwen.com/sweetdeck/. The download cards link to
+the files of the GitHub release (docs/RELEASING.md); the script refuses to
+publish while a linked file is not on a published release, so the site and
+the builds move together. Bump the version in those links with each release.
 
 ## Imagery
 
@@ -31,6 +31,6 @@ timeline. To use a real capture instead:
 ## Links
 
 The hero's *Download* button scrolls to the download cards, which link to
-files in `downloads/`. SweetDeck is free and open source: there is no
+the release files on GitHub. SweetDeck is free and open source: there is no
 checkout, and the *GitHub* links point at
 `github.com/xuancongwen/sweetdeck`.
