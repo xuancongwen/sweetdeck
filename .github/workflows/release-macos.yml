@@ -1,6 +1,8 @@
 # Builds the signed, notarized, universal macOS DMG and attaches it to a draft
-# GitHub release when a v* tag is pushed. "Run workflow" builds without a
-# release and keeps the DMG as a workflow artifact.
+# GitHub release. Manual only: Actions tab → Run workflow with "Use workflow
+# from" set to a v* tag attaches it to that tag's release; run from a branch it
+# builds without a release and keeps the DMG as a workflow artifact. Pushing a
+# tag runs nothing.
 #
 # Repository secrets (docs/RELEASING.md explains how to produce each one):
 #   APPLE_CERTIFICATE            base64 of the Developer ID Application .p12
@@ -12,8 +14,6 @@
 name: Release (macOS)
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 jobs:

@@ -132,7 +132,10 @@ git commit -am "Release 0.2.0"
 git tag v0.2.0 && git push && git push --tags
 ```
 
-Pushing a `v*` tag runs `.github/workflows/release-macos.yml`, which calls the
+Releases are built locally (below) or, optionally, by GitHub Actions, which
+is free on a public repository. The workflows never run by themselves: in
+the Actions tab, *Release (macOS)* → *Run workflow* with "Use workflow from"
+set to the pushed tag runs `.github/workflows/release-macos.yml`, which calls the
 same script on a macOS runner and attaches the dmg plus the updater archive
 (`SweetDeck_<version>_universal.app.tar.gz` and its `.sig`) to a **draft**
 GitHub release. Publish the draft once you have opened the dmg on a clean
@@ -186,8 +189,8 @@ Settings → Secrets and variables → Actions:
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | its password |
 
 The Tauri CLI imports the certificate into a temporary keychain for the
-duration of the build. The workflow has not run yet; the first tag push is
-its test.
+duration of the build. The workflow has not run yet, and the secrets are not
+set; the first manual run is its test.
 
 ## Checking a build on another Mac
 
@@ -288,7 +291,7 @@ Neither needs the signing dance (the updater key is still required, see
 above), and neither needs its own machine: both build from the Mac, or from
 a Linux box. They are unsigned; see the README's distribution notes. The
 [Linux/Windows release workflow](../.github/workflows/release.yml) builds the
-same artifacts on a `v*` tag and attaches them to the draft release next to
+same artifacts when run by hand for a `v*` tag and attaches them to the draft release next to
 the macOS dmg.
 
 Both scripts read `.env.release` like the Mac script, check that the three

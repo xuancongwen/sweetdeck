@@ -1,7 +1,8 @@
 # Builds the Linux and Windows installers and attaches them to the draft
 # GitHub release for the tag. macOS is built, signed and notarized by
-# release-macos.yml. Trigger: push a tag `v*` (the version should match
-# `src-tauri/tauri.conf.json`), or run it by hand from the Actions tab.
+# release-macos.yml. Manual only: Actions tab → Run workflow, with "Use
+# workflow from" set to the tag (e.g. v1.1.0; it should match
+# `src-tauri/tauri.conf.json`). Pushing a tag runs nothing.
 #
 # These installers are unsigned; Windows SmartScreen warns on first launch
 # until signing is set up (see README, Distribution notes). Their updater
@@ -13,8 +14,6 @@
 name: Release (Linux, Windows)
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
