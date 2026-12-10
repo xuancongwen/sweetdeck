@@ -14,7 +14,6 @@ import { ColumnManager } from "./columns";
 import { ComposeDialog, PostsDialog } from "./compose";
 import { LayoutEngine } from "./layout";
 import { DeckNav } from "./decknav";
-import { LicenseDialog } from "./license";
 import { UpdateBanner } from "./update";
 
 async function boot(): Promise<void> {
@@ -76,12 +75,6 @@ async function boot(): Promise<void> {
     }
   });
 
-  // ---- Pro license ---------------------------------------------------------
-  // Rust owns the state (cached key, daily re-validation); the dialog renders
-  // it and Compose is routed through it below.
-  const license = new LicenseDialog();
-  await license.load();
-
   // ---- updates -------------------------------------------------------------
   // Rust checks on launch and every few hours; the banner under the top bar
   // and the version button render whatever it reports.
@@ -89,14 +82,7 @@ async function boot(): Promise<void> {
   await updates.load();
 
   // ---- crossposting --------------------------------------------------------
-  const compose = new ComposeDialog(platforms, () => columns.list, {
-    pro: () => license.pro,
-    upsell: (reason) => license.open(reason),
-  });
-  await api.onLicense((s) => {
-    license.render(s);
-    compose.refreshGate();
-  });
+  const compose = new ComposeDialog(platforms, () => columns.list);
   const posts = new PostsDialog(platforms, () => columns.list, {
     // "Post again" / "Edit": Compose starts from the earlier post. Its
     // attachments are copied (each post owns its files); an edit replaces

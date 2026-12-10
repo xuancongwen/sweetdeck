@@ -5,7 +5,6 @@
 #   . scripts/release-common.sh
 #   release_load_env          # .env.release → environment (gitignored, see docs/RELEASING.md)
 #   release_check_version     # package.json, tauri.conf.json, Cargo.toml agree → $version
-#   release_check_polar       # warn when the licensing values are missing
 #   release_resolve_updater_key [--no-updater]
 #                             # TAURI_SIGNING_PRIVATE_KEY set (key text or path) → $updater=1,
 #                             # or --no-updater → $updater=0 and $tauri_config_args disables
@@ -35,16 +34,6 @@ release_check_version() {
     die "version mismatch: package.json=$ver_pkg tauri.conf.json=$ver_cfg Cargo.toml=$ver_crate"
   fi
   version="$ver_pkg"
-}
-
-# The Polar settings are compiled in (docs/LICENSING.md). A build without them
-# runs, but cannot accept license keys and hides the Buy button.
-release_check_polar() {
-  [ -n "${SWEETDECK_POLAR_ORG_ID:-}" ] || warn "SWEETDECK_POLAR_ORG_ID is not set: this build cannot validate license keys"
-  [ -n "${SWEETDECK_CHECKOUT_URL:-}" ] || warn "SWEETDECK_CHECKOUT_URL is not set: the Buy button will be hidden"
-  if [ -n "${SWEETDECK_POLAR_API:-}" ] && [ "$SWEETDECK_POLAR_API" != "https://api.polar.sh" ]; then
-    warn "SWEETDECK_POLAR_API=$SWEETDECK_POLAR_API (not production)"
-  fi
 }
 
 # `tauri build` refuses to run with bundle.createUpdaterArtifacts on and no

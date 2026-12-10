@@ -171,6 +171,32 @@ export interface TargetResult {
   uncertain: boolean;
   /** This target's own text, when it differs from the post's. */
   text?: string | null;
+  /** The published post's address, when the poster caught it. */
+  url?: string | null;
+  /** "Delete from sites": where removing it from its site stands. */
+  removal?: Removal | null;
+}
+
+export type RemovalState = "queued" | "deleting" | "deleted" | "failed";
+
+export interface Removal {
+  state: RemovalState;
+  message: string;
+  finishedAt: number | null;
+  /** Failed after the delete was confirmed: it may be gone anyway. */
+  uncertain: boolean;
+}
+
+/** One target of one post (index into `results`). */
+export interface TargetRef {
+  postId: string;
+  index: number;
+}
+
+/** Outcome of a dry run of deleting one target (`checkRemovals`). */
+export interface RemovalCheck extends TargetRef {
+  ok: boolean;
+  message: string;
 }
 
 export interface ScheduledPost {
@@ -206,32 +232,6 @@ export interface TargetCheck {
 
 
 export type PostUpdate = ScheduledPost | { id: string; deleted: true };
-
-// ---- Pro license -----------------------------------------------------------
-
-export type LicenseKind = "unlicensed" | "active" | "offline" | "lapsed" | "invalid" | "dev";
-
-/** Computed by Rust (`license.rs`); the shell only renders it. */
-export interface LicenseStatus {
-  pro: boolean;
-  state: LicenseKind;
-  /** Masked key, e.g. "****-E304DA". */
-  displayKey: string | null;
-  email: string | null;
-  /** epoch ms */
-  activatedAt: number | null;
-  /** epoch ms of the last successful check */
-  validatedAt: number | null;
-  /** RFC 3339; null = perpetual */
-  expiresAt: string | null;
-  /** Days left while `offline`. */
-  graceDaysLeft: number | null;
-  /** The last error, or empty. */
-  message: string;
-  checkoutUrl: string | null;
-  /** false → the build has no Polar organization id. */
-  configured: boolean;
-}
 
 // ---- in-app updates ---------------------------------------------------------
 
@@ -307,6 +307,12 @@ export const api = {
   clearHistory: () => invoke<number>("clear_history"),
   /** Dry run: reaches each target's composer without posting. Slow; see `onTargetCheck`. */
   checkTargets: (targets: PostTarget[]) => invoke<TargetCheck[]>("check_targets", { targets }),
+  /** Queues deleting each target's published post from its site. Irreversible. */
+  removePublished: (targets: TargetRef[]) => invoke<number>("remove_published", { targets }),
+  /** Dry run of `removePublished`: finds Delete in each post's menu and stops. Slow. */
+  checkRemovals: (targets: TargetRef[]) => invoke<RemovalCheck[]>("check_removals", { targets }),
+  /** Opens a published post in the default browser. */
+  openPostLink: (target: TargetRef) => invoke<void>("open_post_link", { target }),
   onTargetCheck: (handler: (c: TargetCheck) => void): Promise<UnlistenFn> =>
     listen<TargetCheck>("deck://target-check", (ev) => handler(ev.payload)),
   /** Fresh staged copies of an earlier post's attachments. */
@@ -323,17 +329,6 @@ export const api = {
     }),
   /** Deletes staged files no post refers to. */
   discardMedia: (media: MediaAttachment[]) => invoke<void>("discard_media", { media }),
-
-  getLicense: () => invoke<LicenseStatus>("get_license"),
-  /** Activates the key for this computer (a network round trip). */
-  activateLicense: (key: string) => invoke<LicenseStatus>("activate_license", { key }),
-  refreshLicense: () => invoke<LicenseStatus>("refresh_license"),
-  /** Releases this computer's activation and forgets the key. */
-  deactivateLicense: () => invoke<LicenseStatus>("deactivate_license"),
-  /** Opens the Polar checkout in the default browser. */
-  openCheckout: () => invoke<void>("open_checkout"),
-  onLicense: (handler: (s: LicenseStatus) => void): Promise<UnlistenFn> =>
-    listen<LicenseStatus>("deck://license", (ev) => handler(ev.payload)),
 
   getUpdate: () => invoke<UpdateStatus>("get_update"),
   /** A user-initiated check; the outcome arrives in the status (and on `onUpdate`). */

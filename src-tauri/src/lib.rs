@@ -14,7 +14,6 @@ mod columns;
 mod commands;
 mod injection;
 mod layer;
-mod license;
 mod media;
 mod platforms;
 mod posts;
@@ -47,7 +46,6 @@ pub fn run() {
         .manage(adblock::AdblockState::default())
         .manage(posts::PostStore::default())
         .manage(rules::RulesState::default())
-        .manage(license::LicenseState::default())
         .manage(update::UpdateState::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_deck,
@@ -71,14 +69,12 @@ pub fn run() {
             commands::delete_post,
             commands::clear_history,
             commands::check_targets,
+            commands::remove_published,
+            commands::check_removals,
+            commands::open_post_link,
             commands::stage_media,
             commands::copy_media,
             commands::discard_media,
-            commands::get_license,
-            commands::activate_license,
-            commands::refresh_license,
-            commands::deactivate_license,
-            commands::open_checkout,
             commands::get_update,
             commands::check_update,
             commands::install_update,
@@ -152,19 +148,14 @@ pub fn run() {
                 restore();
             }
 
-            // 4. Pro license: read the cached key now (the shell asks for it
-            //    at boot) and re-validate with Polar in the background.
-            license::load(&handle);
-            license::start_revalidation(handle.clone());
-
-            // 5. Scheduled / queued posts run on their own thread; posters are
+            // 4. Scheduled / queued posts run on their own thread; posters are
             //    child webviews of this same window.
             posts::start_scheduler(handle.clone());
 
-            // 6. Signed rule updates: a check after launch, then daily.
+            // 5. Signed rule updates: a check after launch, then daily.
             rules::start(handle.clone());
 
-            // 7. App updates: a check shortly after launch and every few hours;
+            // 6. App updates: a check shortly after launch and every few hours;
             //    the shell shows the banner. macOS also gets the menu item.
             update::load(&handle);
             update::start(handle.clone());

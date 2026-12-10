@@ -77,10 +77,6 @@ things:
 SIGNING_IDENTITY='Developer ID Application: Your Name (TEAMID)'
 NOTARY_PROFILE=sweetdeck
 
-# Pro licensing, compiled into the binary (docs/LICENSING.md)
-SWEETDECK_POLAR_ORG_ID=00000000-0000-0000-0000-000000000000
-SWEETDECK_CHECKOUT_URL=https://buy.polar.sh/polar_cl_…
-
 # Rule bundle signing (docs/RULES.md); defaults shown
 RULES_SIGNING_KEY=~/.tauri/sweetdeck-rules.key
 RULES_KEY_PASSWORD=
@@ -189,10 +185,6 @@ Settings → Secrets and variables → Actions:
 | `TAURI_SIGNING_PRIVATE_KEY` | the *contents* of `~/.tauri/sweetdeck-updater.key` (`cat ~/.tauri/sweetdeck-updater.key \| pbcopy`) |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | its password |
 
-Two repository **variables** (not secrets; they are public ids) feed the
-license check: `SWEETDECK_POLAR_ORG_ID` and `SWEETDECK_CHECKOUT_URL`, see
-[LICENSING.md](LICENSING.md). Without them the build cannot accept keys.
-
 The Tauri CLI imports the certificate into a temporary keychain for the
 duration of the build. The workflow has not run yet; the first tag push is
 its test.
@@ -300,7 +292,7 @@ same artifacts on a `v*` tag and attaches them to the draft release next to
 the macOS dmg.
 
 Both scripts read `.env.release` like the Mac script, check that the three
-version numbers agree, warn when the Polar licensing values are missing and
+version numbers agree and
 refuse to run without `TAURI_SIGNING_PRIVATE_KEY`, because the installers
 double as the updater artifacts and get a `.sig` each. `--no-updater` builds
 them without signatures, for a machine without the key; such a build is fine
@@ -400,18 +392,13 @@ What the three scripts expect to find, and how to put it there:
 
 | Need | Check | Install |
 | --- | --- | --- |
-| `.env.release` with the signing identity, notary profile, updater key **and both Polar ids** | `grep -c SWEETDECK_ .env.release` → 2 | copy the block from [One-time setup](#3-notarization-credentials); the ids are in [LICENSING.md](LICENSING.md) |
+| `.env.release` with the signing identity, notary profile and updater key | `grep -c TAURI_SIGNING_PRIVATE_KEY .env.release` → 2 | copy the block from [One-time setup](#3-notarization-credentials) |
 | a current `stable-aarch64-apple-darwin` toolchain with both Apple targets (the Mac and Windows scripts pin the newest stable toolchain; the `rustup default` on this Mac is an old Intel one and is left alone) | `rustup run stable-aarch64-apple-darwin cargo --version`, `rustup target list --installed --toolchain stable-aarch64-apple-darwin` | `rustup toolchain install stable-aarch64-apple-darwin && rustup target add x86_64-apple-darwin --toolchain stable-aarch64-apple-darwin`; `rustup update` when crates start asking for a newer edition |
 | Developer ID cert in the login keychain | `security find-identity -v -p codesigning` | Xcode → Settings → Accounts |
 | Docker Desktop **running** | `docker info` | `open -a Docker`, wait for the whale |
 | `cargo-xwin` | `command -v cargo-xwin` | `cargo install cargo-xwin` |
 | `clang-cl`, `lld-link`, `llvm-lib`, `llvm-rc`, `makensis` | `scripts/release-windows.sh` says which is missing | `brew install llvm lld nsis` |
 | `../casa-labs` checkout, clean | `git -C ../casa-labs status` | `git clone git@github.com:xuancongwen/casa-labs.git ../casa-labs` |
-
-Every release script warns when a Polar id is missing. Do not ship such a
-build: `grep -ac buy.polar.sh SweetDeck.app/Contents/MacOS/sweetdeck` must
-print a number above 0 (one per architecture slice) for a build that can
-sell; the same grep works on the Linux binary and the Windows installer.
 
 Run the scripts one after another, not in parallel: all three run
 `npm run build` into the same `dist/`, and a bundle made while another

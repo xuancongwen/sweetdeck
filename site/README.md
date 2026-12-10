@@ -30,9 +30,7 @@ timeline. To use a real capture instead:
 
 ## Links
 
-"Get SweetDeck" buttons go to the Polar checkout link
-(`buy.polar.sh/polar_cl_6jFUqJsxCdJr5qwhBnX3pQbB9Mz5PwotToi4e2ps2Su`); the
-download cards link to files in `downloads/`. The price is $10 one-time. The launch offer (first 20 copies free with code
-`FIRST20FREE`) appears twice: the `.hero__price` line under the hero buttons
-and the `.offer` card in the download section. When the 20 redemptions are
-gone, delete both in one commit and leave the `.price` card.
+The hero's *Download* button scrolls to the download cards, which link to
+files in `downloads/`. SweetDeck is free and open source: there is no
+checkout, and the *GitHub* links point at
+`github.com/xuancongwen/sweetdeck`.

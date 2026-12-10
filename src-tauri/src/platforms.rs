@@ -218,6 +218,29 @@ impl Platform {
         }
     }
 
+    /// Whether "Delete from sites" has a recipe for this platform
+    /// (`injections/remover.js`). TikTok posts are not linked back yet: its
+    /// uploader answers before the video exists, so there is no address.
+    pub fn supports_removal(self) -> bool {
+        !matches!(self, Platform::Tiktok)
+    }
+
+    /// The user agent a webview of this platform sends for `kind`; `None`
+    /// keeps the engine's own.
+    ///
+    /// X's login risk check compares the user agent with what its scripts
+    /// read off the page (`navigator.platform`, touch points, screen size).
+    /// WebKitGTK says `Linux x86_64` whatever the header claims, so a Mac or
+    /// iPhone Safari UA on Linux is an obvious contradiction and X refuses
+    /// the sign-in as automated. On Linux, X gets WebKitGTK's own, truthful
+    /// UA (GNOME Web's); its responsive site still fits a column.
+    pub fn user_agent(self, kind: UserAgentKind) -> Option<&'static str> {
+        if cfg!(target_os = "linux") && self == Platform::X {
+            return None;
+        }
+        Some(kind.as_str())
+    }
+
     pub fn spec(self) -> PlatformSpec {
         match self {
             Platform::X => PlatformSpec {
@@ -570,5 +593,18 @@ mod tests {
         assert!(allows(Platform::Linkedin, "https://radar.cedexis.com/1/11326/radar.html"));
         assert!(!allows(Platform::X, "https://li.protechts.net/index.html"));
         assert!(!allows(Platform::Linkedin, "https://example.com/"));
+    }
+
+    #[test]
+    fn x_on_linux_keeps_the_engine_user_agent() {
+        for kind in [UserAgentKind::Desktop, UserAgentKind::Mobile] {
+            let x = Platform::X.user_agent(kind);
+            if cfg!(target_os = "linux") {
+                assert_eq!(x, None);
+            } else {
+                assert_eq!(x, Some(kind.as_str()));
+            }
+            assert_eq!(Platform::Facebook.user_agent(kind), Some(kind.as_str()));
+        }
     }
 }

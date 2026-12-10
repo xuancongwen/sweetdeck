@@ -780,49 +780,6 @@ body.is-reordering .column {
 .target-row[data-state="posting"] .target-row__state { color: #ffd37a; }
 .target-row[data-state="pending"] .target-row__state { color: #9cc0ff; }
 
-/* ------------------------------------------------------------ Pro license */
-
-/* Status card in the Pro dialog: badge + two lines. */
-.license {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-}
-.license__badge {
-  flex: 0 0 auto;
-  padding: 2px 9px;
-  border-radius: 10px;
-  background: var(--border);
-  color: var(--text);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-.license__badge.is-pro { background: var(--accent); color: #fff; }
-.license__badge.is-bad { background: var(--danger); color: #fff; }
-.license__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.license__headline { font-size: 13px; }
-.license__error { color: var(--danger); }
-.dialog.is-busy .dialog__actions { opacity: 0.6; }
-.dialog__actions .btn[hidden] { display: none; }
-
-/* Compose's Pro line: a hint with an inline text button. */
-.compose__pro { color: var(--text); }
-.linkbtn {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  color: var(--accent);
-  cursor: pointer;
-  text-decoration: underline;
-}
-.linkbtn:hover { color: #7aa7ff; }
-
 /* ---------------------------------------------------------------- updates */
 
 /* Version in the top bar: quiet until a release is newer, then it turns into
@@ -877,3 +834,16 @@ body.is-reordering .column {
 }
 .updatebar__actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .updatebar__actions .btn[hidden] { display: none; }
+
+/* ------------------------------------------------- delete from sites */
+
+.posts__pick { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; color: var(--text-muted); }
+.posts__pick[hidden] { display: none; }
+.target-row__pick { display: inline-flex; align-items: center; margin-right: 6px; cursor: pointer; }
+.target-row__pick input { margin: 0; cursor: pointer; }
+.target-row__links { display: inline-flex; gap: 4px; }
+.target-row[data-removal="deleted"] .target-row__state { color: var(--text-muted); }
+.target-row[data-removal="deleting"] .target-row__state,
+.target-row[data-removal="queued"] .target-row__state { color: #ffd37a; }
+.target-row[data-removal="failed"] .target-row__state,
+.target-row[data-removal="failed"] .target-row__msg { color: #ff8a8a; }

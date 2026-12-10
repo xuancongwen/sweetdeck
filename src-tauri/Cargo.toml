@@ -3,6 +3,8 @@ name = "sweetdeck"
 version = "1.0.1"
 description = "Lightweight multi-column social media deck (X, Threads, Facebook, LinkedIn, Instagram, TikTok) built on Tauri v2"
 authors = ["Sam Wen"]
+license = "MIT"
+repository = "https://github.com/xuancongwen/sweetdeck"
 publish = false
 edition = "2021"
 rust-version = "1.80"
@@ -33,7 +35,6 @@ base64 = "0.22"
 percent-encoding = "2"
 tauri-plugin-notification = "2"
 ureq = { version = "3", default-features = false, features = ["json", "rustls", "gzip"] }
-gethostname = "1.1.0"
 minisign-verify = "0.2"
 sha2 = "0.10"
 semver = "1"

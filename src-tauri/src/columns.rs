@@ -303,7 +303,6 @@ pub fn spawn_column_at<R: Runtime>(
     // takes the rule set current now; `respawn_column` brings a newer one.
     let rules = rules::current(app);
     let mut builder = WebviewBuilder::new(col.webview_label(), WebviewUrl::External(start))
-        .user_agent(col.user_agent.as_str())
         .initialization_script(injection::build_init_script(&rules, col))
         .zoom_hotkeys_enabled(true)
         .focused(false)
@@ -347,6 +346,9 @@ pub fn spawn_column_at<R: Runtime>(
             );
         });
 
+    if let Some(ua) = col.platform.user_agent(col.user_agent) {
+        builder = builder.user_agent(ua);
+    }
     builder = apply_profile(app, builder, &col.profile)?;
 
     let size = LogicalSize::new(400.0, 600.0);

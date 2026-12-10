@@ -33,6 +33,9 @@
  *   clicked  → Post was pressed. An error after that ("site did not
  *              confirm") may still have gone out; Rust marks the result
  *              uncertain so a retry is a deliberate choice.
+ *   url      → the published post's address, read from the site's own
+ *              answer to its "create post" request (see `permalink`), or ""
+ *              when it could not be identified. Bulk delete needs it.
  *
  * Media: the poster URL carries no files, so Rust streams each attachment as
  * base64 chunks via `__sdPoster.receive(i, chunk)` and `__sdPoster.finish(i)`
@@ -53,6 +56,9 @@
  *                called every few seconds while composer() is null
  *   fill(el, t, attempt)  put the text into the editor; called again with
  *                attempt 2, 3 if composer() does not hold exactly the text
+ *   permalink(url, body)  given a POST response seen after Post was pressed,
+ *                the new post's address or null (see "the published post's
+ *                link" below)
  * Optional hooks for media (generic defaults are used when absent):
  *   fileInput(c) the composer's <input type="file">, or null to drop instead
  *   attached(c)  how many attachment previews the composer shows
@@ -84,6 +90,7 @@
     mediaReceived: 0,
     mediaAttached: false,
     clicked: false,
+    url: "",
   };
 
   /* ---- media intake ------------------------------------------------------ */
@@ -114,6 +121,16 @@
   const norm = (s) => (s || "").replace(/\s+/g, " ").trim();
   const fullText = norm(CFG.text).toLowerCase();
   const expected = fullText.slice(0, 40);
+  // A plain-ASCII stretch of the post's text, as it appears verbatim inside
+  // a JSON response (Meta escapes everything else to \uXXXX). Empty when the
+  // text has none (emoji only, other scripts, a media-only post).
+  const TEXT_PROBE = ((CFG.text || "").match(/[A-Za-z0-9][A-Za-z0-9 ,.'!?-]{11,}/) || [""])[0].slice(0, 24);
+  const mentionsText = (body) => !!TEXT_PROBE && body.includes(TEXT_PROBE);
+  // `"code":"…"` of the media object in an Instagram / Threads response.
+  const mediaCode = (body) => {
+    const m = body.match(/"code"\s*:\s*"([A-Za-z0-9_-]{5,})"/);
+    return m ? m[1] : null;
+  };
   /* Lexical (Facebook, Instagram, Threads) keeps the text in its own editor
    * state and renders the DOM from it; the site posts that state, not the
    * DOM. Text that only reaches the DOM (an insert the editor did not see,
@@ -325,6 +342,16 @@
       // Verified on x.com/intent/post: assigning the DataTransfer to this
       // input and firing `change` makes the attachments box appear with a
       // blob preview and enables Post.
+      // GraphQL CreateTweet / CreateNoteTweet answer with the new post's id
+      // at data.create_tweet.tweet_results.result.rest_id.
+      permalink: (url, body) => {
+        if (!/\/(CreateTweet|CreateNoteTweet)\b/.test(url)) return null;
+        const data = (JSON.parse(body) || {}).data || {};
+        const made = (data.create_tweet || data.notetweet_create || {}).tweet_results;
+        const r = made && made.result;
+        const id = r && (r.rest_id || (r.tweet && r.tweet.rest_id));
+        return /^\d+$/.test(id || "") ? "https://x.com/i/status/" + id : null;
+      },
       fileInput: (c) => document.querySelector('input[data-testid="fileInput"]') || fileInputIn(c),
       attached: (c) => {
         const box = document.querySelector('[data-testid="attachments"]');
@@ -340,6 +367,14 @@
       // state (or an attachment cleared it) it is set again before Post.
       fill: typeInto,
       submit: () => byText('[role="dialog"] div[role="button"], [role="dialog"] button', /^post$/i),
+      // configure_text_only_post / media/configure answer with the media
+      // object: its `code` plus the author's username make the post URL.
+      permalink: (url, body) => {
+        if (!/configure/i.test(url) && !mentionsText(body)) return null;
+        const code = mediaCode(body);
+        const user = body.match(/"username"\s*:\s*"([A-Za-z0-9._]{1,30})"/);
+        return code && user ? "https://www.threads.com/@" + user[1] + "/post/" + code : null;
+      },
       done: () => !document.querySelector('[role="dialog"] [contenteditable="true"]'),
       error: () => {
         const t = byText('[role="alert"], [role="dialog"] span', /(something went wrong|try again|couldn.t)/i);
@@ -377,6 +412,14 @@
         byText('[role="dialog"] [role="button"], [role="dialog"] button', /^post$/i) ||
         document.querySelector('[role="button"][aria-label="Post"], button[aria-label="Post"]') ||
         byText('[role="button"], button', /^post$/i),
+      // The ComposerStoryCreateMutation answer carries story_create.story.url.
+      permalink: (url, body) => {
+        if (!/\/api\/graphql/.test(url) || !/"story_create"/.test(body)) return null;
+        const m = body.match(/"story_create"\s*:\s*\{[\s\S]*?"url"\s*:\s*"(https:[^"]+)"/);
+        if (m) return JSON.parse('"' + m[1] + '"');
+        const id = body.match(/"post_id"\s*:\s*"(\d+)"/);
+        return id ? "https://www.facebook.com/" + id[1] : null;
+      },
       done: () => !SITES.facebook.composer(),
       error: () => {
         const t = byText('[role="alert"], [role="dialog"] span, [role="dialog"] div', /(something went wrong|try again|couldn.t (post|publish)|unable to post|blocked)/i);
@@ -399,6 +442,13 @@
       submit: () =>
         byText('[data-testid="dialog"] button, [role="dialog"] button, .share-box button', /^post$/i) ||
         document.querySelector(".share-actions__primary-action, .share-box_actions button[type=submit]"),
+      // The share's activity URN, from the create call (or any POST answer
+      // that carries this post's text).
+      permalink: (url, body) => {
+        if (!/contentcreation|normshares|ugcposts|\/shares|createpost|sharebox/i.test(url) && !mentionsText(body)) return null;
+        const m = body.match(/urn:li:(activity|share|ugcPost):(\d+)/);
+        return m ? "https://www.linkedin.com/feed/update/urn:li:" + m[1] + ":" + m[2] + "/" : null;
+      },
       done: () => !document.querySelector(LINKEDIN_EDITOR),
       error: () => {
         const t = byText(
@@ -470,6 +520,12 @@
         ) || document.querySelector('[role="dialog"] [role="textbox"][contenteditable="true"]'),
       fill: typeInto,
       submit: () => byText('[role="dialog"] button, [role="dialog"] [role="button"]', /^share$/i),
+      // media/configure (photo), configure_sidecar (carousel), configure_to_clips (reel).
+      permalink: (url, body) => {
+        if (!/configure/i.test(url)) return null;
+        const code = mediaCode(body);
+        return code ? "https://www.instagram.com/p/" + code + "/" : null;
+      },
       // The caption step is only reachable once the wizard accepted every
       // file; the carousel previews one at a time, so counting blobs would
       // under-report a multi-image post.
@@ -530,6 +586,72 @@
     return;
   }
 
+  /* ---- the published post's link ----------------------------------------- */
+  // Once Post is pressed, the site's own answer to its "create post" request
+  // names the new post. Every POST response after the click is shown to the
+  // adapter's `permalink(url, body)`. Only POSTs: feed refreshes (GETs) are
+  // full of other people's posts. Meta and LinkedIn also POST their feed
+  // queries, so their adapters only accept a dedicated create endpoint, or a
+  // response that carries this post's own text (`mentionsText`). A wrong
+  // link would point bulk delete at the wrong post; no link is the safe
+  // failure. The link survives a navigation through sessionStorage.
+  const LINK_KEY = "__sdPosterLink:" + CFG.id;
+  try {
+    status.url = sessionStorage.getItem(LINK_KEY) || "";
+  } catch (_) {
+    /* no storage */
+  }
+  const inspectResponse = (url, method, body) => {
+    if (!status.clicked || status.url || String(method || "GET").toUpperCase() !== "POST" || !body) return;
+    try {
+      const link = site.permalink(String(url), String(body));
+      if (!link || !/^https:\/\//.test(link)) return;
+      status.url = link;
+      try {
+        sessionStorage.setItem(LINK_KEY, link);
+      } catch (_) {
+        /* no storage */
+      }
+    } catch (_) {
+      /* not the response we are after */
+    }
+  };
+  if (site.permalink && !CFG.check) {
+    const nativeFetch = window.fetch;
+    if (typeof nativeFetch === "function") {
+      window.fetch = function (input, init) {
+        const pending = nativeFetch.apply(this, arguments);
+        if (status.clicked && !status.url) {
+          const url = typeof input === "string" ? input : (input && input.url) || String(input);
+          const method = (init && init.method) || (input && input.method) || "GET";
+          pending
+            .then((r) => r.clone().text())
+            .then((body) => inspectResponse(url, method, body))
+            .catch(() => {});
+        }
+        return pending;
+      };
+    }
+    const xhr = XMLHttpRequest.prototype;
+    const nativeOpen = xhr.open;
+    const nativeSend = xhr.send;
+    xhr.open = function (method, url) {
+      this.__sdRequest = [method, url];
+      return nativeOpen.apply(this, arguments);
+    };
+    xhr.send = function () {
+      if (status.clicked && !status.url && this.__sdRequest) {
+        this.addEventListener("load", () => {
+          const [method, url] = this.__sdRequest;
+          const type = this.responseType;
+          const body = type === "" || type === "text" ? this.responseText : type === "json" ? JSON.stringify(this.response) : "";
+          inspectResponse(url, method, body);
+        });
+      }
+      return nativeSend.apply(this, arguments);
+    };
+  }
+
   /* ---- loop -------------------------------------------------------------- */
   const COMPOSER_TIMEOUT = 45_000; // composer must appear with the text
   const POST_TIMEOUT = 20_000; // composer must go away after clicking
@@ -568,6 +690,8 @@
   let composerAt = 0;
   let uploaderAt = 0;
   let attachedAt = 0;
+  let doneAt = 0;
+  const LINK_GRACE = 5_000; // after the site confirms, how long to wait for the link
 
   const tick = () => {
     try {
@@ -689,7 +813,14 @@
       if (status.state === "posting") {
         const err = site.error();
         if (err) return set("error", err);
-        if (site.done()) return set("posted", "posted at " + new Date().toLocaleTimeString());
+        if (site.done()) {
+          // The create response can land a moment after the composer closes.
+          if (!doneAt) doneAt = Date.now();
+          if (status.url || !site.permalink || Date.now() - doneAt > LINK_GRACE) {
+            return set("posted", "posted at " + new Date().toLocaleTimeString());
+          }
+          return;
+        }
         if (Date.now() - clickedAt > POST_TIMEOUT) return set("error", "site did not confirm the post");
       }
     } catch (e) {

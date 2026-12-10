@@ -9,7 +9,6 @@
 # (gitignored), as for scripts/release-mac.sh; see docs/RELEASING.md:
 #
 #   TAURI_SIGNING_PRIVATE_KEY (+ _PASSWORD)   the in-app updater's minisign key
-#   SWEETDECK_POLAR_ORG_ID, SWEETDECK_CHECKOUT_URL   licensing, compiled in
 #
 # Tools (one-time setup):
 #   cargo-xwin   `cargo install cargo-xwin`. Compiles for the MSVC target with
@@ -74,7 +73,6 @@ fi
 
 release_load_env
 release_check_version
-release_check_polar
 release_resolve_updater_key "${updater_args[@]}"
 
 # ---------------------------------------------------------------- build

@@ -62,14 +62,17 @@ const BLOB_LIMIT: u64 = 32 << 20;
 
 pub const COMMON_JS: &str = "injections/common.js";
 pub const POSTER_JS: &str = "injections/poster.js";
+pub const REMOVER_JS: &str = "injections/remover.js";
 pub const EASYLIST: &str = "adblock/easylist.txt";
 pub const EASYPRIVACY: &str = "adblock/easyprivacy.txt";
 
 /// Every file a rule set provides, with the copy compiled into the binary.
-/// A bundle must contain all of these paths; extra entries are ignored.
+/// A bundle must contain all of these paths except [`OPTIONAL`] ones; extra
+/// entries are ignored.
 const BUNDLED: &[(&str, &str)] = &[
     (COMMON_JS, include_str!("../injections/common.js")),
     (POSTER_JS, include_str!("../injections/poster.js")),
+    (REMOVER_JS, include_str!("../injections/remover.js")),
     ("injections/x.css", include_str!("../injections/x.css")),
     ("injections/x.js", include_str!("../injections/x.js")),
     ("injections/threads.css", include_str!("../injections/threads.css")),
@@ -208,6 +211,11 @@ fn sha256_hex(bytes: &[u8]) -> String {
 
 /// Builds a rule set from a manifest, pulling each required file through
 /// `load` and checking it against the manifest's hash and size.
+/// Files added after bundles were first published. A bundle made before a
+/// file existed lacks it and is still complete; the compiled-in copy stands
+/// in (`RuleSet::text` falls back to it).
+const OPTIONAL: &[&str] = &[REMOVER_JS];
+
 fn assemble(
     manifest: &Manifest,
     source: Source,
@@ -215,10 +223,12 @@ fn assemble(
 ) -> Result<RuleSet, String> {
     let mut files = BTreeMap::new();
     for (path, _) in BUNDLED {
-        let entry = manifest
-            .files
-            .get(*path)
-            .ok_or_else(|| format!("bundle {} lacks {path}", manifest.version))?;
+        let Some(entry) = manifest.files.get(*path) else {
+            if OPTIONAL.contains(path) {
+                continue;
+            }
+            return Err(format!("bundle {} lacks {path}", manifest.version));
+        };
         let bytes = load(path, entry)?;
         if bytes.len() as u64 != entry.size || sha256_hex(&bytes) != entry.sha256 {
             return Err(format!("{path}: content does not match the manifest"));
@@ -797,5 +807,13 @@ mod tests {
         let err = assemble(&incomplete, Source::Remote, |path, _| Ok(bundled_text(path).as_bytes().to_vec()))
             .unwrap_err();
         assert!(err.contains(EASYPRIVACY), "{err}");
+
+        // A bundle published before remover.js existed still loads, and the
+        // compiled-in remover stands in.
+        let mut older = manifest.clone();
+        older.files.remove(REMOVER_JS);
+        let set = assemble(&older, Source::Remote, |path, _| Ok(bundled_text(path).as_bytes().to_vec()))
+            .expect("a bundle without optional files assembles");
+        assert_eq!(set.text(REMOVER_JS), bundled_text(REMOVER_JS));
     }
 }

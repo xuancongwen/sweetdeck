@@ -233,7 +233,7 @@ embedded web views for apps holding the browser entitlement.
 │       ├── platforms.rs       #   catalogue, UAs, host allow-lists, nav policy
 │       ├── columns.rs         #   deck state, persistence, webview lifecycle
 │       ├── commands.rs        #   IPC commands (all async)
-│       ├── posts.rs           #   crosspost queue, scheduler thread, poster flow
+│       ├── posts.rs           #   crosspost scheduler, per-platform queues, delete from sites
 │       ├── rules.rs           #   rule set in force; fetch + verify signed bundles
 │       ├── adblock/           #   content-blocker: list conversion + macOS/Linux backends
 │       └── injection.rs       #   assembles the document-start script
@@ -292,15 +292,14 @@ See [docs/RULES.md](docs/RULES.md).
 * Threads, Instagram and TikTok selectors are heuristic (obfuscated class
   names) and need verification against a logged-in session.
 
-## Pro
+## Free and open source
 
-Everything is free except two actions: posting to several columns at once
-and scheduling a post. Those are **SweetDeck Pro**, unlocked with a license
-key bought through Polar. See
-[docs/LICENSING.md](docs/LICENSING.md) for the gate, the build-time
-configuration and how keys are checked.
+SweetDeck is free, with every feature unlocked: no license keys, no paid
+tier, no account. Ready-made builds for macOS, Windows and Linux are on the
+[website](https://casa.samwen.com/sweetdeck/) and the GitHub releases; the
+source is all here under the MIT license.
 
-## Accounts, terms and refunds
+## Accounts and terms
 
 SweetDeck is a browser. Using a third-party client may violate each network's
 terms of service (X: access outside the published interfaces; Facebook: automated
@@ -310,16 +309,12 @@ automated access). You are responsible for your accounts; X has suspended
 accounts that used unofficial clients. The clauses per network are listed in
 [site/terms.html](site/terms.html).
 
-Refunds: 30 days, no questions. If a network suspends or locks an account you
-used with SweetDeck, the purchase is refunded in full at any time, without
-argument.
-
 Sessions live only in WebKit's local data stores under the app's data
 directory. SweetDeck has no server and sends nothing about your accounts
 anywhere.
 
 ## License
 
-Proprietary. © 2026 Casa Labs LLC. All rights reserved. The bundled EasyList and
+[MIT](LICENSE). © 2026 Casa Labs LLC. The bundled EasyList and
 EasyPrivacy filter lists are © The EasyList authors, used under CC BY-SA 3.0;
 see [src-tauri/adblock/README.md](src-tauri/adblock/README.md).

@@ -11,7 +11,6 @@
 #
 #   TAURI_SIGNING_PRIVATE_KEY (+ _PASSWORD)   the in-app updater's minisign key: the
 #                                             AppImage, deb and rpm each get a .sig
-#   SWEETDECK_POLAR_ORG_ID, SWEETDECK_CHECKOUT_URL   licensing, compiled in
 #
 # The image (scripts/docker/Dockerfile.linux) is Ubuntu 22.04 with WebKitGTK,
 # Node 22 and stable Rust, like the GitHub release workflow; the build itself
@@ -49,7 +48,6 @@ command -v node >/dev/null || die "node not found (needed to read the version fr
 
 release_load_env
 release_check_version
-release_check_polar
 release_resolve_updater_key "${updater_args[@]}"
 
 # ---------------------------------------------------------------- image
@@ -64,8 +62,7 @@ fi
 # Secrets travel as `-e NAME` (value taken from this environment, never on the
 # command line, multi-line safe); unset ones are simply absent in the container.
 env_args=()
-for var in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
-           SWEETDECK_POLAR_ORG_ID SWEETDECK_CHECKOUT_URL SWEETDECK_POLAR_API; do
+for var in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD; do
   [ -z "${!var:-}" ] || { export "${var?}"; env_args+=(-e "$var"); }
 done
 

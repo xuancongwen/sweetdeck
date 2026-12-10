@@ -1,6 +1,7 @@
 {
   "name": "sweetdeck",
   "private": true,
+  "license": "MIT",
   "version": "1.0.1",
   "description": "Lightweight multi-column social deck (X, Threads, Facebook, LinkedIn) for Linux and macOS, built on Tauri v2.",
   "type": "module",

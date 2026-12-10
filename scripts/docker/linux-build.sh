@@ -5,7 +5,6 @@
 #
 # Environment (all passed through by release-linux.sh):
 #   TAURI_SIGNING_PRIVATE_KEY(_PASSWORD)   updater key → .sig next to each bundle
-#   SWEETDECK_POLAR_ORG_ID, SWEETDECK_CHECKOUT_URL, SWEETDECK_POLAR_API   licensing
 #   HOST_UID, HOST_GID   owner for the files this build writes into the mount
 #                        (Linux hosts; Docker Desktop maps ownership by itself)
 set -euo pipefail

@@ -19,17 +19,9 @@ import {
   type PostUpdate,
   type ScheduledPost,
   type TargetCheck,
+  type TargetRef,
   type TargetResult,
 } from "./api";
-
-/** How Compose learns the tier and hands over to the Pro dialog (src/license.ts). */
-export interface ProGate {
-  pro(): boolean;
-  /** Opens the Pro dialog on top of Compose with a one-line reason. */
-  upsell(reason: string): Promise<void>;
-}
-
-const PRO_HINT = "Scheduling posts is part of SweetDeck Pro.";
 
 interface TargetOption {
   key: string;
@@ -165,8 +157,6 @@ export class ComposeDialog {
   private readonly dropzone = document.getElementById("compose-dropzone") as HTMLElement;
   private readonly postBtn = document.getElementById("compose-now") as HTMLButtonElement;
   private readonly scheduleBtn = document.getElementById("compose-schedule") as HTMLButtonElement;
-  /** "★ Scheduling is SweetDeck Pro" line, shown on the free tier once a time is set. */
-  private readonly proHint: HTMLElement;
   private readonly platforms: Map<string, PlatformInfo>;
   private options: TargetOption[] = [];
   private media: Attached[] = [];
@@ -182,11 +172,7 @@ export class ComposeDialog {
   constructor(
     platforms: PlatformInfo[],
     private readonly columns: () => readonly ColumnConfig[],
-    /** SweetDeck Pro: whether scheduling is unlocked, and the upsell. */
-    private readonly gate: ProGate,
   ) {
-    this.proHint = document.getElementById("compose-pro") as HTMLElement;
-    document.getElementById("compose-upgrade")!.addEventListener("click", () => void this.gate.upsell(PRO_HINT));
     this.platforms = new Map(platforms.map((p) => [p.id, p]));
     document.getElementById("compose-cancel")!.addEventListener("click", () => this.dialog.close());
     document.getElementById("compose-schedule")!.addEventListener("click", () => void this.submit(true));
@@ -508,26 +494,14 @@ export class ComposeDialog {
     return null;
   }
 
-  /**
-   * Post now / Schedule are enabled only while every requirement is met. On
-   * the free tier Schedule stays live once a time is set: the hint says it
-   * is Pro and `submit` opens the upsell instead of posting, so the draft is
-   * never lost.
-   */
+  /** Post now / Schedule are enabled only while every requirement is met. */
   private refreshButtons(): void {
     const why = this.blocker();
     this.postBtn.disabled = why !== null;
     this.postBtn.title = why ?? "";
     const whenOk = this.when.value !== "" && !Number.isNaN(new Date(this.when.value).getTime());
     this.scheduleBtn.disabled = why !== null || !whenOk;
-    const pro = this.gate.pro();
-    this.scheduleBtn.title = why ?? (whenOk ? (pro ? "" : "Scheduling is part of SweetDeck Pro") : "Pick a time under Schedule for");
-    this.proHint.hidden = pro || this.when.value === "";
-  }
-
-  /** Re-evaluates the Pro hint after the license changed. */
-  refreshGate(): void {
-    this.refreshButtons();
+    this.scheduleBtn.title = why ?? (whenOk ? "" : "Pick a time under Schedule for");
   }
 
   // ---- attachments --------------------------------------------------------
@@ -661,12 +635,6 @@ export class ComposeDialog {
       if (Number.isNaN(scheduledAt) || scheduledAt < Date.now() - 60_000) return void alert("Pick a time in the future.");
     }
 
-    // The Pro line: a scheduled time. Rust refuses the same case; this
-    // keeps the draft open under the Pro dialog.
-    if (!this.gate.pro() && schedule) {
-      return void this.gate.upsell("Scheduling posts is part of SweetDeck Pro. Post now stays free.");
-    }
-
     const buttons = this.form.querySelectorAll<HTMLButtonElement>("button");
     buttons.forEach((b) => (b.disabled = true));
     try {
@@ -713,6 +681,12 @@ const FILTERS: Record<PostsFilter, { test: (p: ScheduledPost) => boolean; empty:
  * while pending, or used as the starting point of a new one ("Post again").
  * The tools row runs a dry run against every column ("Check targets")
  * and clears the history.
+ *
+ * Published targets whose address the poster caught can be ticked and
+ * deleted from their sites in bulk ("Delete from sites…", or 🗑 on a post
+ * for all of its targets), after a confirmation that lists every one.
+ * "Test delete" rehearses it without deleting. Removing a post from this
+ * list (✕) never touches the sites.
  */
 export class PostsDialog {
   private readonly dialog = document.getElementById("scheduled-dialog") as HTMLDialogElement;
@@ -723,6 +697,12 @@ export class PostsDialog {
   private readonly checkBtn = document.getElementById("posts-check") as HTMLButtonElement;
   private readonly clearBtn = document.getElementById("posts-clear") as HTMLButtonElement;
   private readonly checksEl = document.getElementById("posts-checks") as HTMLElement;
+  private readonly pickBar = document.getElementById("posts-pick") as HTMLElement;
+  private readonly pickCount = document.getElementById("posts-pick-count") as HTMLElement;
+  private readonly removeBtn = document.getElementById("posts-remove") as HTMLButtonElement;
+  private readonly removeCheckBtn = document.getElementById("posts-remove-check") as HTMLButtonElement;
+  /** Targets ticked for "Delete from sites", as `postId#index`. */
+  private readonly picked = new Set<string>();
   private readonly platforms: Map<string, PlatformInfo>;
   private posts = new Map<string, ScheduledPost>();
   private filter: PostsFilter = "all";
@@ -747,8 +727,16 @@ export class PostsDialog {
       this.filter = btn.dataset.filter as PostsFilter;
       this.render();
     });
+    this.list.addEventListener("change", (e) => {
+      const box = (e.target as HTMLElement).closest<HTMLInputElement>("input[data-pick]");
+      if (!box) return;
+      if (box.checked) this.picked.add(box.dataset.pick!);
+      else this.picked.delete(box.dataset.pick!);
+      this.renderPickBar();
+    });
     this.list.addEventListener("click", (e) => {
       const target = e.target as HTMLElement;
+      if (target.closest("input[data-pick], label.target-row__pick")) return;
       const btn = target.closest<HTMLButtonElement>("button[data-action]");
       const article = target.closest<HTMLElement>(".post");
       if (!article?.dataset.id) return;
@@ -763,6 +751,12 @@ export class PostsDialog {
     });
     this.checkBtn.addEventListener("click", () => void this.checkTargets());
     this.clearBtn.addEventListener("click", () => void this.clearHistory());
+    this.removeBtn.addEventListener("click", () => void this.removeFromSites(this.pickedRefs()));
+    this.removeCheckBtn.addEventListener("click", () => void this.checkRemovals(this.pickedRefs()));
+    document.getElementById("posts-pick-clear")!.addEventListener("click", () => {
+      this.picked.clear();
+      this.render();
+    });
     void api.onTargetCheck((c) => {
       this.checks.set(targetKey(c.target), c);
       this.renderChecks();
@@ -808,6 +802,11 @@ export class PostsDialog {
         // After the close handlers (columns back), so Compose hides them again.
         this.dialog.addEventListener("close", () => void this.hooks.repost(post, action), { once: true });
         this.dialog.close();
+      } else if (action === "remove") {
+        const refs = post.results.flatMap((r, index) => (removable(r) ? [{ postId: id, index }] : []));
+        await this.removeFromSites(refs);
+      } else if (action === "view" && row?.dataset.index) {
+        await api.openPostLink({ postId: id, index: Number(row.dataset.index) });
       } else if (action === "open" && row?.dataset.target) {
         const r = post.results.find((r) => targetKey(r.target) === row.dataset.target);
         if (!r) return;
@@ -822,7 +821,7 @@ export class PostsDialog {
   private async clearHistory(): Promise<void> {
     const n = [...this.posts.values()].filter((p) => !FILTERS.queued.test(p)).length;
     if (n === 0) return void alert("Nothing to clear: only queued posts, which stay until they go out or are cancelled.");
-    if (!confirm(`Remove ${n} sent, failed or cancelled post${n === 1 ? "" : "s"} and their attachments? Queued posts stay.`)) return;
+    if (!confirm(`Remove ${n} sent, failed or cancelled post${n === 1 ? "" : "s"} and their attachments from this list? Queued posts stay.\n\nThe posts stay on the sites, but SweetDeck forgets their links, so they can no longer be deleted from here.`)) return;
     this.clearBtn.disabled = true;
     try {
       await api.clearHistory();
@@ -832,6 +831,73 @@ export class PostsDialog {
     } finally {
       this.clearBtn.disabled = false;
     }
+  }
+
+  // ---- delete from sites --------------------------------------------------
+
+  private pickedRefs(): TargetRef[] {
+    return [...this.picked].map((k) => {
+      const at = k.lastIndexOf("#");
+      return { postId: k.slice(0, at), index: Number(k.slice(at + 1)) };
+    });
+  }
+
+  /** One line per target for the confirmation: site, column, start of the text. */
+  private describeRefs(refs: TargetRef[]): string[] {
+    const options = new Map(targetsFromColumns(this.columns(), this.platforms).map((o) => [o.key, o]));
+    return refs.flatMap((ref) => {
+      const p = this.posts.get(ref.postId);
+      const r = p?.results[ref.index];
+      if (!p || !r) return [];
+      const text = (r.text || p.text || "(no text)").replace(/\s+/g, " ").trim();
+      const where = options.get(targetKey(r.target))?.meta;
+      return [`• ${platformName(r.target.platform, this.platforms)}${where ? ` (${where})` : ""}: “${text.length > 60 ? text.slice(0, 57) + "…" : text}”`];
+    });
+  }
+
+  private async removeFromSites(refs: TargetRef[]): Promise<void> {
+    if (refs.length === 0) {
+      return void alert("Nothing here can be deleted from the sites: only posts that went out after this feature arrived carry the link SweetDeck needs (and not TikTok yet).");
+    }
+    const lines = this.describeRefs(refs);
+    const n = lines.length;
+    const ok = confirm(
+      `Delete ${n === 1 ? "this post" : `these ${n} posts`} from the site${n === 1 ? "" : "s"}?\n\n${lines.join("\n")}\n\n` +
+        "This cannot be undone. SweetDeck opens each post in its column's login and uses the site's own Delete, a few seconds apart per site. Facebook moves posts to its trash, which empties after 30 days.",
+    );
+    if (!ok) return;
+    try {
+      await api.removePublished(refs);
+      for (const ref of refs) this.picked.delete(`${ref.postId}#${ref.index}`);
+      this.render();
+    } catch (err) {
+      alert(String(err));
+    }
+  }
+
+  private async checkRemovals(refs: TargetRef[]): Promise<void> {
+    if (refs.length === 0) return;
+    this.removeCheckBtn.disabled = true;
+    this.removeCheckBtn.textContent = "Testing…";
+    try {
+      const results = await api.checkRemovals(refs);
+      const lines = this.describeRefs(results);
+      alert(
+        "Nothing was deleted.\n\n" +
+          results.map((c, i) => `${c.ok ? "✓" : "✕"} ${lines[i] ?? ""}\n    ${c.message}`).join("\n"),
+      );
+    } catch (err) {
+      alert(String(err));
+    } finally {
+      this.removeCheckBtn.disabled = false;
+      this.removeCheckBtn.textContent = "Test delete";
+    }
+  }
+
+  private renderPickBar(): void {
+    const n = this.picked.size;
+    this.pickBar.hidden = n === 0;
+    this.pickCount.textContent = `${n} ticked`;
   }
 
   // ---- dry run ------------------------------------------------------------
@@ -900,6 +966,13 @@ export class PostsDialog {
     this.badge.classList.toggle("pill--danger", failed > 0);
     this.badge.hidden = failed === 0 && counts.queued === 0;
 
+    for (const k of [...this.picked]) {
+      const at = k.lastIndexOf("#");
+      const r = this.posts.get(k.slice(0, at))?.results[Number(k.slice(at + 1))];
+      if (!r || !removable(r)) this.picked.delete(k);
+    }
+    this.renderPickBar();
+
     if (!this.dialog.open) return;
     for (const btn of this.filters.querySelectorAll<HTMLButtonElement>("button[data-filter]")) {
       const f = btn.dataset.filter as PostsFilter;
@@ -966,28 +1039,43 @@ export class PostsDialog {
     }
 
     const targets = el.querySelector<HTMLElement>('[data-role="targets"]')!;
-    targets.replaceChildren(...p.results.map((r) => this.renderTarget(r, options.get(targetKey(r.target)))));
+    targets.replaceChildren(...p.results.map((r, i) => this.renderTarget(p.id, i, r, options.get(targetKey(r.target)))));
 
     el.querySelector<HTMLButtonElement>('[data-action="cancel"]')!.hidden = p.status !== "pending";
     el.querySelector<HTMLButtonElement>('[data-action="edit"]')!.hidden = p.status !== "pending";
     el.querySelector<HTMLButtonElement>('[data-action="retry"]')!.hidden = p.status !== "failed" && p.status !== "cancelled";
-    el.querySelector<HTMLButtonElement>('[data-action="delete"]')!.hidden = p.status === "posting";
+    el.querySelector<HTMLButtonElement>('[data-action="delete"]')!.hidden =
+      p.status === "posting" || p.results.some((r) => r.removal?.state === "queued" || r.removal?.state === "deleting");
+    el.querySelector<HTMLButtonElement>('[data-action="remove"]')!.hidden = !p.results.some(removable);
     el.querySelector<HTMLButtonElement>('[data-action="again"]')!.hidden = p.status === "posting" || p.status === "pending";
     return el;
   }
 
   /** One row per target: where it went, how it went, when, and why not. */
-  private renderTarget(r: TargetResult, option: TargetOption | undefined): HTMLElement {
+  private renderTarget(postId: string, index: number, r: TargetResult, option: TargetOption | undefined): HTMLElement {
     const li = document.createElement("li");
     li.className = "target-row";
     li.dataset.state = r.state;
     li.dataset.target = targetKey(r.target);
+    li.dataset.index = String(index);
+    if (r.removal) li.dataset.removal = r.removal.state;
     const info = this.platforms.get(r.target.platform);
     li.style.setProperty("--accent", info?.accent ?? "var(--text-muted)");
 
     const name = document.createElement("span");
     name.className = "target-row__name";
     name.textContent = platformName(r.target.platform, this.platforms);
+    if (removable(r)) {
+      const pick = document.createElement("label");
+      pick.className = "target-row__pick";
+      pick.title = "Tick to delete from the site";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.dataset.pick = `${postId}#${index}`;
+      box.checked = this.picked.has(box.dataset.pick);
+      pick.append(box);
+      name.prepend(pick);
+    }
 
     const meta = document.createElement("span");
     meta.className = "target-row__meta";
@@ -998,6 +1086,14 @@ export class PostsDialog {
     const state = document.createElement("span");
     state.className = "target-row__state";
     state.textContent = { pending: "queued", posting: "posting…", posted: "✓ posted", failed: r.uncertain ? "? unconfirmed" : "✕ failed" }[r.state];
+    if (r.removal) {
+      state.textContent = {
+        queued: "🗑 queued",
+        deleting: "deleting…",
+        deleted: "🗑 deleted",
+        failed: r.removal.uncertain ? "? delete unconfirmed" : "✕ delete failed",
+      }[r.removal.state];
+    }
 
     const when = document.createElement("time");
     when.className = "target-row__when";
@@ -1008,8 +1104,19 @@ export class PostsDialog {
       when.textContent = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     }
 
-    // No post URL is captured (every site reports success differently), so
-    // "open" goes to the column it posted through — the post is at the top.
+    // The post itself when its address was caught; else the column it
+    // posted through, where the post is at the top.
+    const links = document.createElement("span");
+    links.className = "target-row__links";
+    if (r.url && r.removal?.state !== "deleted") {
+      const view = document.createElement("button");
+      view.type = "button";
+      view.className = "btn target-row__open";
+      view.dataset.action = "view";
+      view.textContent = "view ↗";
+      view.title = r.url;
+      links.append(view);
+    }
     const open = document.createElement("button");
     open.type = "button";
     open.className = "btn target-row__open";
@@ -1018,7 +1125,8 @@ export class PostsDialog {
     open.title = option ? `Scroll to the ${name.textContent} column` : "That column is no longer on the deck";
     open.disabled = !option;
 
-    li.append(name, meta, state, when, open);
+    links.append(open);
+    li.append(name, meta, state, when, links);
 
     if (r.text) {
       const own = document.createElement("span");
@@ -1029,6 +1137,19 @@ export class PostsDialog {
     // The poster's "posted at hh:mm" duplicates the time; only what adds
     // something is shown: the failure reason, or that a scheduled post went
     // out late.
+    if (r.removal?.state === "failed") {
+      const note = document.createElement("span");
+      note.className = "target-row__msg";
+      note.textContent = r.removal.uncertain
+        ? `Delete was confirmed but the site did not show it gone (${r.removal.message}). Check with “view ↗” before trying again.`
+        : `Delete failed: ${r.removal.message}`;
+      li.append(note);
+    } else if (r.removal?.state === "deleted" && /already gone/.test(r.removal.message)) {
+      const note = document.createElement("span");
+      note.className = "target-row__msg";
+      note.textContent = "was already gone from the site";
+      li.append(note);
+    }
     if (r.state === "failed" && r.uncertain) {
       const note = document.createElement("span");
       note.className = "target-row__note";
@@ -1045,6 +1166,20 @@ export class PostsDialog {
     }
     return li;
   }
+}
+
+/**
+ * Can go to "Delete from sites": posted, its address known, a site with a
+ * delete recipe, and not deleted or being deleted. A failed delete may be
+ * tried again. Mirrors `TargetResult::removal_blocker` in posts.rs.
+ */
+function removable(r: TargetResult): boolean {
+  return (
+    r.state === "posted" &&
+    !!r.url &&
+    r.target.platform !== "tiktok" &&
+    (!r.removal || r.removal.state === "failed")
+  );
 }
 
 function platformName(id: string, platforms: Map<string, PlatformInfo>): string {

@@ -4,10 +4,6 @@
 //! not listed there (i.e. every remote column) cannot call them.
 
 fn main() {
-    // The Polar settings are compiled in with `option_env!` (src/license.rs).
-    for var in ["SWEETDECK_POLAR_ORG_ID", "SWEETDECK_CHECKOUT_URL", "SWEETDECK_POLAR_API"] {
-        println!("cargo:rerun-if-env-changed={var}");
-    }
     tauri_build::try_build(
         tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&[
             "get_deck",
@@ -31,15 +27,13 @@ fn main() {
             "delete_post",
             "clear_history",
             "check_targets",
+            "remove_published",
+            "check_removals",
+            "open_post_link",
             "set_show_poster",
             "stage_media",
             "copy_media",
             "discard_media",
-            "get_license",
-            "activate_license",
-            "refresh_license",
-            "deactivate_license",
-            "open_checkout",
             "get_update",
             "check_update",
             "install_update",

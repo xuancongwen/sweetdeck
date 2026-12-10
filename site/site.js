@@ -55,22 +55,6 @@
     fit();
   });
 
-  // --- copy the launch code ------------------------------------------------
-  const copy = document.getElementById("copy-code");
-  const code = document.getElementById("launch-code");
-  if (copy && code && navigator.clipboard) {
-    copy.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(code.textContent.trim());
-        copy.textContent = "Copied";
-        copy.classList.add("is-done");
-        setTimeout(() => { copy.textContent = "Copy"; copy.classList.remove("is-done"); }, 1600);
-      } catch { /* clipboard blocked: the code is still selectable */ }
-    });
-  } else if (copy) {
-    copy.hidden = true;
-  }
-
   // --- 3. width demo ------------------------------------------------------
   const slider = document.getElementById("demo-width");
   const out = document.getElementById("demo-width-value");

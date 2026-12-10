@@ -69,3 +69,19 @@ pub fn build_poster_script(
     let poster = rules.text(rules::POSTER_JS);
     format!("(() => {{\n\"use strict\";\nconst SD_CONFIG = {config};\n{poster}\n}})();")
 }
+
+/// Document-start script for a *remover* webview (see `posts.rs`): the
+/// post's address and text, so the page-side script deletes only a post
+/// that shows that text, and an `id` for its "already confirmed" marker.
+pub fn build_remover_script(rules: &RuleSet, platform: Platform, url: &str, text: &str, id: &str, check: bool) -> String {
+    let config = serde_json::json!({
+        "mode": "remover",
+        "platform": platform,
+        "url": url,
+        "text": text,
+        "id": id,
+        "check": check,
+    });
+    let remover = rules.text(rules::REMOVER_JS);
+    format!("(() => {{\n\"use strict\";\nconst SD_CONFIG = {config};\n{remover}\n}})();")
+}

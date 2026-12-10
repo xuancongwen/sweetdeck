@@ -9,7 +9,6 @@ use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Runtime, State};
 
 use crate::{
     columns, layer,
-    license::{self, LicenseStatus},
     adblock::{self, AdblockState, AdblockStatus},
     columns::{
         column_webview, column_webviews, main_window, new_column_id, save_deck, spawn_column,
@@ -17,7 +16,7 @@ use crate::{
     },
     media::{self, MediaAttachment},
     platforms::{Platform, PlatformInfo, UserAgentKind},
-    posts::{self, NewPost, PostStore, PostTarget, ScheduledPost, TargetCheck},
+    posts::{self, NewPost, PostStore, PostTarget, RemovalCheck, ScheduledPost, TargetCheck, TargetRef},
     rules::{self, RulesStatus},
     snapshot,
     update::{self, UpdateStatus},
@@ -374,11 +373,6 @@ pub async fn list_posts(store: State<'_, PostStore>) -> CmdResult<Vec<ScheduledP
 
 #[tauri::command]
 pub async fn create_post<R: Runtime>(app: AppHandle<R>, req: NewPost) -> CmdResult<ScheduledPost> {
-    // Pro gates one thing: a scheduled time. Posting right now, to any
-    // number of columns, is free.
-    if req.scheduled_at.is_some() {
-        license::require_pro(&app)?;
-    }
     posts::create(&app, req)
 }
 
@@ -411,6 +405,28 @@ pub async fn check_targets<R: Runtime>(app: AppHandle<R>, targets: Vec<PostTarge
     tauri::async_runtime::spawn_blocking(move || posts::check_targets(&app, targets))
         .await
         .map_err(err)
+}
+
+/// "Delete from sites": queues the removal of each published target on its
+/// site. Progress arrives as post updates; returns how many were queued.
+#[tauri::command]
+pub async fn remove_published<R: Runtime>(app: AppHandle<R>, targets: Vec<TargetRef>) -> CmdResult<usize> {
+    posts::remove_published(&app, targets)
+}
+
+/// Dry run of "Delete from sites": finds Delete in each post's menu and
+/// stops. Takes up to a minute and a half per target.
+#[tauri::command]
+pub async fn check_removals<R: Runtime>(app: AppHandle<R>, targets: Vec<TargetRef>) -> CmdResult<Vec<RemovalCheck>> {
+    tauri::async_runtime::spawn_blocking(move || posts::check_removals(&app, targets))
+        .await
+        .map_err(err)?
+}
+
+/// Opens a published post in the default browser (address from the store).
+#[tauri::command]
+pub async fn open_post_link<R: Runtime>(app: AppHandle<R>, target: TargetRef) -> CmdResult<()> {
+    posts::open_link(&app, target)
 }
 
 // -------------------------------------------------------------------- media
@@ -467,42 +483,6 @@ pub async fn discard_media<R: Runtime>(
         media::remove(&app, m);
     }
     Ok(())
-}
-
-// ------------------------------------------------------------------ license
-
-#[tauri::command]
-pub async fn get_license<R: Runtime>(app: AppHandle<R>) -> CmdResult<LicenseStatus> {
-    Ok(license::status(&app))
-}
-
-/// Enters a key. Network round trips happen off the async runtime's workers.
-#[tauri::command]
-pub async fn activate_license<R: Runtime>(app: AppHandle<R>, key: String) -> CmdResult<LicenseStatus> {
-    tauri::async_runtime::spawn_blocking(move || license::activate(&app, &key))
-        .await
-        .map_err(err)?
-}
-
-#[tauri::command]
-pub async fn refresh_license<R: Runtime>(app: AppHandle<R>) -> CmdResult<LicenseStatus> {
-    tauri::async_runtime::spawn_blocking(move || license::refresh(&app))
-        .await
-        .map_err(err)
-}
-
-#[tauri::command]
-pub async fn deactivate_license<R: Runtime>(app: AppHandle<R>) -> CmdResult<LicenseStatus> {
-    tauri::async_runtime::spawn_blocking(move || license::deactivate(&app))
-        .await
-        .map_err(err)?
-}
-
-/// Opens the Polar checkout in the default browser.
-#[tauri::command]
-pub async fn open_checkout() -> CmdResult<()> {
-    let url = license::checkout_url().ok_or("This build has no checkout link configured.")?;
-    open::that_detached(url).map_err(err)
 }
 
 // ------------------------------------------------------------------ updates
