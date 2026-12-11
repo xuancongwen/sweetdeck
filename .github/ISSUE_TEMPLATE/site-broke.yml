@@ -1,0 +1,44 @@
+name: Site broke
+description: A column shows clutter again, looks wrong or stopped working after a site changed.
+labels: [site-rules]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste cookies or files from SweetDeck's data directory. Crop screenshots to what matters.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [X, Threads, Facebook, LinkedIn, Instagram, TikTok]
+    validations:
+      required: true
+  - type: dropdown
+    id: site-version
+    attributes:
+      label: Site version (the 🖥/📱 button in the column header)
+      options: [Desktop, Phone]
+    validations:
+      required: true
+  - type: input
+    id: rules
+    attributes:
+      label: Site rules
+      description: The "Site rules v…" line from the 🛡 button's tooltip.
+      placeholder: Site rules v202610292021 (update …)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SweetDeck version and OS
+      placeholder: 1.1.0 on macOS 15.2
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong
+      description: Which page (timeline, profile, search, logged out…), what you see and what you expected. A screenshot helps.
+    validations:
+      required: true

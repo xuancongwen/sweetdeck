@@ -30,7 +30,6 @@ fn main() {
             "remove_published",
             "check_removals",
             "open_post_link",
-            "set_show_poster",
             "stage_media",
             "copy_media",
             "discard_media",

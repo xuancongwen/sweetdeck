@@ -1,0 +1,68 @@
+# Checks every pull request and every push to master on all three platforms:
+# the shell's TypeScript build, clippy with warnings as errors, and the Rust
+# tests. The Linux job also checks that src-tauri/THIRD-PARTY-NOTICES.md
+# matches the locked dependencies (scripts/third-party-notices.sh).
+# Free on a public repository. Releases are built by release.yml, by hand.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-22.04
+          - name: macOS
+            os: macos-latest
+          - name: Windows
+            os: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf
+      - run: npm ci
+      - run: npm run build
+      - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml -- -D warnings
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+
+      - name: Install cargo-about
+        if: runner.os == 'Linux'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.3
+      - name: Third-party notices are up to date
+        if: runner.os == 'Linux'
+        run: |
+          scripts/third-party-notices.sh
+          git diff --exit-code -- src-tauri/THIRD-PARTY-NOTICES.md || {
+            echo "::error file=src-tauri/THIRD-PARTY-NOTICES.md::stale: run scripts/third-party-notices.sh and commit the result"
+            exit 1
+          }

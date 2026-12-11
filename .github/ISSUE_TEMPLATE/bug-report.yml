@@ -1,0 +1,44 @@
+name: Bug report
+description: Something in the app itself doesn't work (deck, compose, posting, updates, ad blocking).
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste cookies or files from SweetDeck's data directory. A site that looks wrong is a "Site broke" issue instead.
+  - type: input
+    id: version
+    attributes:
+      label: SweetDeck version
+      description: The version button in the top bar.
+      placeholder: 1.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      options: [macOS, Windows, Linux]
+    validations:
+      required: true
+  - type: input
+    id: os-details
+    attributes:
+      label: OS version (Linux - distribution, desktop, X11 or Wayland)
+      placeholder: Ubuntu 24.04, GNOME, Wayland
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. …
+        2. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What happened, and what you expected
+      description: For a failed crosspost, include the error the Posts dialog shows for that target.
+    validations:
+      required: true

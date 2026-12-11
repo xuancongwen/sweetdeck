@@ -2,6 +2,7 @@
 node_modules/
 dist/
 *.local
+CLAUDE.local.md
 
 # Rust / Tauri
 rules-dist/

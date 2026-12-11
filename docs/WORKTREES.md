@@ -9,7 +9,7 @@ recompiling 2 000 Rust crates each time.
 ## Layout
 
 ```
-~/dev/tauri-deck/
+~/dev/sweetdeck/
 ├── main/                          # branch: master
 ├── features/
 │   ├── webview-security/          # branch: feat/webview-security
@@ -28,10 +28,10 @@ the same time, `WT_ISOLATED_TARGET=1` gives each worktree its own target dir.
 
 ```bash
 # one-time: create the layout from this clone (or from a remote URL)
-scripts/wt.sh init ~/dev/tauri-deck            # clones this repo → ~/dev/tauri-deck/main
-scripts/wt.sh init ~/dev/tauri-deck git@github.com:you/sweetdeck.git
+scripts/wt.sh init ~/dev/sweetdeck            # clones this repo → ~/dev/sweetdeck/main
+scripts/wt.sh init ~/dev/sweetdeck git@github.com:you/sweetdeck.git
 
-cd ~/dev/tauri-deck/main
+cd ~/dev/sweetdeck/main
 
 # start parallel tasks
 scripts/wt.sh new webview-security            # feat/webview-security from master
@@ -39,7 +39,7 @@ scripts/wt.sh new dom-stripping master        # explicit base ref
 
 # work in one of them
 eval "$(scripts/wt.sh env dom-stripping)"     # exports CARGO_TARGET_DIR etc.
-cd ~/dev/tauri-deck/features/dom-stripping
+cd ~/dev/sweetdeck/features/dom-stripping
 npm run app:dev
 
 # …or without changing your shell
@@ -62,7 +62,7 @@ sibling `<repo>-worktrees/features/` directory; override with
 ## Integrating a feature
 
 ```bash
-cd ~/dev/tauri-deck/main
+cd ~/dev/sweetdeck/main
 git merge --no-ff feat/dom-stripping          # or rebase the feature first:
 # scripts/wt.sh run dom-stripping -- git rebase master
 scripts/wt.sh rm dom-stripping -D

@@ -12,7 +12,7 @@ export default defineConfig({
     host: host || false,
     hmr: host ? { protocol: "ws", host, port: 1421 } : undefined,
     // Don't let Vite's watcher churn on Rust build output.
-    watch: { ignored: ["**/src-tauri/**", "**/mcp/**"] },
+    watch: { ignored: ["**/src-tauri/**"] },
   },
   build: {
     // WebKitGTK / WKWebView are the only runtimes we target.

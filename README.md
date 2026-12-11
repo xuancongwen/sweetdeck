@@ -1,17 +1,18 @@
 # SweetDeck
 
-A lightweight, multi-column social deck for Linux and macOS — the
+A lightweight, multi-column social deck for macOS, Windows and Linux — the
 classic TweetDeck layout for **X**, **Threads**, **Facebook**,
 **LinkedIn**, **Instagram** and **TikTok**.
 
 No developer APIs, no OAuth, no server. Each column is the platform's own web
-client, embedded as a native WebKit view and stripped down to its timeline.
+client, embedded as a native web view (WebKit; WebView2 on Windows) and
+stripped down to its timeline.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
 │ ▤ SweetDeck             Width ───●──── 420                 ＋ Add column │
 ├──────────────────────────────────────────────────────────────────────────┤
-│ ▐▌ X  Home ▐▌ Threads ▐▌ Facebook ▐  LinkedIn    Mastodon   Bluesky      │
+│ ▐▌ X  Home ▐▌ Threads ▐▌ Facebook ▐  LinkedIn    Instagram   TikTok      │
 ├──────────────┬──────────────┬──────────────┬──────────────┬─────────────┤
 │ X  Home      │ Threads      │ Facebook     │ LinkedIn     │             │
 │ ⠿ ⌂ ← ↻ ✕    │ ⠿ ⌂ ← ↻ ✕    │ ⠿ ⌂ ← ↻ ✕    │ ⠿ ⌂ ← ↻ ✕    │             │
@@ -76,7 +77,7 @@ acquire timeline`). Set the variable yourself to take control of it, e.g.
 ## Quick start
 
 ```bash
-git clone <your-remote> sweetdeck && cd sweetdeck
+git clone https://github.com/xuancongwen/sweetdeck.git && cd sweetdeck
 npm install                 # frontend + Tauri CLI
 npm run setup               # installs git hooks (see "Git workflow")
 npm run app:dev             # Vite dev server + tauri dev
@@ -244,6 +245,7 @@ embedded web views for apps holding the browser entitlement.
 │   ├── rules-pack.sh          # builds + signs a rule bundle (docs/RULES.md)
 │   ├── release-mac.sh         # signed, notarized, universal macOS dmg (docs/RELEASING.md)
 │   ├── setup-git.sh           # installs hooks (core.hooksPath)
+│   ├── third-party-notices.sh # regenerates src-tauri/THIRD-PARTY-NOTICES.md
 │   └── git-hooks/             # prepare-commit-msg, commit-msg, pre-commit
 └── docs/                      # ARCHITECTURE, INJECTIONS, ADBLOCK, CROSSPOST, WORKTREES, RELEASING, RULES
 ```
@@ -251,16 +253,21 @@ embedded web views for apps holding the browser entitlement.
 ## Git workflow
 
 * `npm run setup` (or `scripts/setup-git.sh`) points `core.hooksPath` at
-  `scripts/git-hooks/`. The hooks strip and reject any AI/bot attribution in
-  commit messages and refuse bot identities, so history always reads as one
-  human developer's work using the local `user.name`/`user.email`.
-* Parallel work happens in **git worktrees**, not by branch switching. See
-  [docs/WORKTREES.md](docs/WORKTREES.md) and `scripts/wt.sh --help`.
+  `scripts/git-hooks/`. The hooks check that a commit carries your own
+  `user.name`/`user.email` rather than a bot identity, and strip
+  tool-generated attribution trailers from commit messages.
+* Optional: `scripts/wt.sh` keeps several branches checked out side by side
+  as git worktrees sharing one Cargo target directory; see
+  [docs/WORKTREES.md](docs/WORKTREES.md).
+* Pull requests run the [CI workflow](.github/workflows/ci.yml): `npm run
+  build`, `cargo clippy -D warnings` and `cargo test` on Linux, macOS and
+  Windows.
 
-## Project tracking
+## Contributing
 
-Work is tracked in the Trackstar project `sweetdeck`, reached through the
-claude.ai Trackstar connector.
+Bug reports, site-rule fixes and pull requests are welcome; read
+[CONTRIBUTING.md](CONTRIBUTING.md) first. Report security problems privately
+as described in [SECURITY.md](SECURITY.md), not in a public issue.
 
 ## Website and rule updates
 
@@ -316,4 +323,9 @@ anywhere.
 
 [MIT](LICENSE). © 2026 Casa Labs LLC. The bundled EasyList and
 EasyPrivacy filter lists are © The EasyList authors, used under CC BY-SA 3.0;
-see [src-tauri/adblock/README.md](src-tauri/adblock/README.md).
+see [src-tauri/adblock/README.md](src-tauri/adblock/README.md). The licences
+of every Rust crate and npm package compiled into the app, and of the filter
+lists, are collected in
+[src-tauri/THIRD-PARTY-NOTICES.md](src-tauri/THIRD-PARTY-NOTICES.md), which
+every installer ships next to the app (`scripts/third-party-notices.sh`
+regenerates it).

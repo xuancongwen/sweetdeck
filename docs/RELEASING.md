@@ -135,6 +135,11 @@ Releases are built on GitHub's machines by the *Release* workflow
 runners, Mac included, cost nothing, and the workflow only runs when you
 start it.
 
+Start from a master whose *CI* run is green (`.github/workflows/ci.yml`): it
+also checks that `src-tauri/THIRD-PARTY-NOTICES.md`, which every installer
+ships next to the app, matches the locked dependencies. If it doesn't, run
+`scripts/third-party-notices.sh` and commit the result first.
+
 ```bash
 # bump the version in package.json, src-tauri/tauri.conf.json, src-tauri/Cargo.toml
 npm run build && (cd src-tauri && cargo check)      # Cargo.lock picks up the version
