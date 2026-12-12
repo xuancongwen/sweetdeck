@@ -154,10 +154,15 @@
         </fieldset>
 
         <div class="field-row field-row--end">
-          <label class="field field--inline">
-            <span class="field__label">Schedule for</span>
-            <input type="datetime-local" id="compose-when" />
-          </label>
+          <!-- Date and time are separate inputs: WebKitGTK's picker for
+               datetime-local is a calendar only, with no way to set the time. -->
+          <div class="field field--inline" role="group" aria-labelledby="compose-when-label">
+            <span class="field__label" id="compose-when-label">Schedule for</span>
+            <div class="when">
+              <input type="date" id="compose-when-date" aria-label="Date" />
+              <input type="time" id="compose-when-time" aria-label="Time" step="60" />
+            </div>
+          </div>
           <div class="dialog__actions">
             <button type="button" class="btn" id="compose-cancel">Cancel</button>
             <button type="button" class="btn" id="compose-schedule">Schedule</button>

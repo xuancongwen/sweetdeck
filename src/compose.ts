@@ -148,7 +148,8 @@ export class ComposeDialog {
   private readonly text = document.getElementById("compose-text") as HTMLTextAreaElement;
   private readonly counter = document.getElementById("compose-counter") as HTMLElement;
   private readonly targetsEl = document.getElementById("compose-targets") as HTMLElement;
-  private readonly when = document.getElementById("compose-when") as HTMLInputElement;
+  private readonly whenDate = document.getElementById("compose-when-date") as HTMLInputElement;
+  private readonly whenTime = document.getElementById("compose-when-time") as HTMLInputElement;
   private readonly attachmentsEl = document.getElementById("compose-attachments") as HTMLElement;
   private readonly mediaList = document.getElementById("compose-media") as HTMLElement;
   private readonly mediaHint = document.getElementById("compose-media-hint") as HTMLElement;
@@ -201,10 +202,12 @@ export class ComposeDialog {
       this.updateCounter();
       this.saveDraft();
     });
-    this.when.addEventListener("input", () => {
-      this.refreshButtons();
-      this.saveDraft();
-    });
+    for (const input of [this.whenDate, this.whenTime]) {
+      input.addEventListener("input", () => {
+        this.refreshButtons();
+        this.saveDraft();
+      });
+    }
     this.text.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !this.postBtn.disabled) void this.submit(false);
     });
@@ -276,8 +279,8 @@ export class ComposeDialog {
     this.setDropping(false);
     this.variants.clear();
     this.replaces = null;
-    this.when.min = toLocalInput(Date.now() + 60_000);
-    this.when.value = "";
+    this.whenDate.min = toLocalInput(Date.now() + 60_000).slice(0, 10);
+    this.setWhen("");
     await this.clearMedia(false);
 
     const start: ComposePrefill | null = prefill ?? this.loadDraft();
@@ -286,7 +289,7 @@ export class ComposeDialog {
       for (const [key, text] of Object.entries(start.variants ?? {})) if (text.trim()) this.variants.set(key, text);
       this.media = (start.media ?? []).map((media) => ({ media, preview: null }));
       this.replaces = start.replaces ?? null;
-      if (start.scheduledAt && start.scheduledAt > Date.now()) this.when.value = toLocalInput(start.scheduledAt);
+      if (start.scheduledAt && start.scheduledAt > Date.now()) this.setWhen(toLocalInput(start.scheduledAt));
     } else {
       this.text.value = "";
     }
@@ -315,7 +318,7 @@ export class ComposeDialog {
       text: this.text.value,
       targets: this.selected().map((o) => o.key),
       variants: Object.fromEntries([...this.variants].filter(([, t]) => t.trim())),
-      when: this.when.value,
+      when: this.when(),
     };
     try {
       if (!draft.text.trim() && !Object.keys(draft.variants).length) localStorage.removeItem(DRAFT_KEY);
@@ -494,14 +497,26 @@ export class ComposeDialog {
     return null;
   }
 
+  /** The scheduled time as "YYYY-MM-DDTHH:MM" (local), or "" until both parts are set. */
+  private when(): string {
+    return this.whenDate.value && this.whenTime.value ? `${this.whenDate.value}T${this.whenTime.value}` : "";
+  }
+
+  private setWhen(local: string): void {
+    const [date = "", time = ""] = local.split("T");
+    this.whenDate.value = date;
+    this.whenTime.value = time;
+  }
+
   /** Post now / Schedule are enabled only while every requirement is met. */
   private refreshButtons(): void {
     const why = this.blocker();
     this.postBtn.disabled = why !== null;
     this.postBtn.title = why ?? "";
-    const whenOk = this.when.value !== "" && !Number.isNaN(new Date(this.when.value).getTime());
+    const when = this.when();
+    const whenOk = when !== "" && !Number.isNaN(new Date(when).getTime());
     this.scheduleBtn.disabled = why !== null || !whenOk;
-    this.scheduleBtn.title = why ?? (whenOk ? "" : "Pick a time under Schedule for");
+    this.scheduleBtn.title = why ?? (whenOk ? "" : "Pick a date and time under Schedule for");
   }
 
   // ---- attachments --------------------------------------------------------
@@ -630,8 +645,9 @@ export class ComposeDialog {
 
     let scheduledAt: number | null = null;
     if (schedule) {
-      if (!this.when.value) return void this.when.focus();
-      scheduledAt = new Date(this.when.value).getTime();
+      const when = this.when();
+      if (!when) return void (this.whenDate.value ? this.whenTime : this.whenDate).focus();
+      scheduledAt = new Date(when).getTime();
       if (Number.isNaN(scheduledAt) || scheduledAt < Date.now() - 60_000) return void alert("Pick a time in the future.");
     }
 

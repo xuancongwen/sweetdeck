@@ -561,6 +561,7 @@ body.is-reordering .column {
 }
 .field textarea:focus { outline: none; border-color: var(--accent); }
 .field--inline { flex: 0 0 auto; }
+.when { display: flex; gap: 6px; }
 .field-row--end { align-items: flex-end; justify-content: space-between; }
 
 .targets { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; }
