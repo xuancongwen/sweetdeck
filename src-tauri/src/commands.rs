@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Runtime, State};
 
 use crate::{
-    columns, layer,
+    columns,
     adblock::{self, AdblockState, AdblockStatus},
     columns::{
         column_webview, column_webviews, main_window, new_column_id, save_deck, spawn_column,
@@ -170,12 +170,12 @@ pub async fn set_column_bounds<R: Runtime>(
     for b in bounds {
         let Ok(webview) = column_webview(&app, &b.id) else { continue };
         if b.visible && !globally_hidden {
-            layer::place(
-                &webview,
-                LogicalPosition::new(b.x, b.y + inset_top),
-                LogicalSize::new(b.width.max(1.0), b.height.max(1.0)),
-            )
-            .map_err(err)?;
+            webview
+                .set_position(LogicalPosition::new(b.x, b.y + inset_top))
+                .map_err(err)?;
+            webview
+                .set_size(LogicalSize::new(b.width.max(1.0), b.height.max(1.0)))
+                .map_err(err)?;
             webview.show().map_err(err)?;
         } else {
             webview.hide().map_err(err)?;

@@ -18,7 +18,7 @@ use tauri::{
 use url::Url;
 
 use crate::{
-    adblock, injection, layer, rules,
+    adblock, injection, rules,
     platforms::{validate_home_url, NavPolicy, Platform, UserAgentKind},
 };
 
@@ -353,7 +353,6 @@ pub fn spawn_column_at<R: Runtime>(
 
     let size = LogicalSize::new(400.0, 600.0);
     let webview = window.add_child(builder, PARKED, size)?;
-    layer::adopt_child(&webview, PARKED, size);
     // Queued on the main thread right behind the creation, so the rule list
     // is in place before the page's sub-resources start loading.
     adblock::attach(app, &webview);

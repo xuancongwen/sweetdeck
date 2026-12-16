@@ -47,22 +47,16 @@ The shell is ordinary HTML/CSS: a horizontally scrolling flex container of
 `.column__viewport`. `src/layout.ts` observes resize/scroll, measures every
 viewport with `getBoundingClientRect()` (CSS pixels relative to the window's
 client area = Tauri's *logical* coordinates) and sends one
-`set_column_bounds` IPC per animation frame. Rust applies the bounds through
-`src-tauri/src/layer/` and `hide()`s columns that have scrolled fully out of
-view.
+`set_column_bounds` IPC per animation frame. Rust applies the bounds with
+`Webview::set_position` + `set_size` and `hide()`s columns that have scrolled
+fully out of view.
 
-`layer` exists because the two desktop backends differ:
-
-* **macOS:** Tauri positions child webviews itself; `layer::place` is
-  `Webview::set_position` + `set_size`.
-* **Linux:** tauri-runtime-wry packs every child webview into the window's
-  vertical `GtkBox` and `set_position` / `set_size` are no-ops, which stacks
-  the shell and the columns as full-width strips. `layer/linux.rs` moves the
-  shell into a `GtkOverlay` that fills the box, hangs a pass-through
-  `GtkFixed` above it, and reparents each column and poster webview into that
-  fixed on creation (`layer::adopt_child`). Placement is then
-  `gtk_fixed_move` + `set_size_request`. `main.rs` also starts WebKit with
-  `WEBKIT_DISABLE_DMABUF_RENDERER=1` on Wayland; see the README.
+On Linux, Tauri 2.13 and later puts every webview of the window into one
+`GtkFixed` (`TauriWebviewContainer`) at its bounds, the later ones on top,
+so the columns sit above the shell just as on macOS and Windows. (Before
+2.13 the children were packed into the window's vertical `GtkBox` and the
+app had to reparent them itself.) `main.rs` also starts WebKit with
+`WEBKIT_DISABLE_DMABUF_RENDERER=1` on Wayland; see the README.
 
 Consequences worth knowing:
 
@@ -71,10 +65,9 @@ Consequences worth knowing:
   remembers that flag (`DeckState::columns_hidden`) so layout frames do not
   re-show them.
 * Wheel/keyboard events over a column go to that site, not the shell. Deck
-  scrolling is available from the deck scrollbar under the top bar
-  (`src/scrollbar.ts`: a minimap of the columns with a draggable frame over
-  the visible part), a wheel over the top bar or column headers, and
-  Shift+←/→. The deck's own WebKit scrollbar is hidden: macOS draws it as an
+  scrolling is available from the rows under the top bar (`src/decknav.ts`:
+  a tab per column plus a plain scrollbar the shell draws itself), a wheel
+  over the top bar or column headers, and Shift+←/→. The deck's own WebKit scrollbar is hidden: macOS draws it as an
   overlay that only shows while scrolling, and it sat under the webviews.
 * Reordering never recreates a webview; the DOM nodes are re-appended and the
   next layout frame moves the native views.

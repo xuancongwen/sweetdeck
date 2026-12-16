@@ -13,7 +13,6 @@ mod adblock;
 mod columns;
 mod commands;
 mod injection;
-mod layer;
 mod media;
 mod platforms;
 mod posts;
@@ -104,7 +103,7 @@ pub fn run() {
             //    `URI.prototype.valueOf` and a module's `exports.constructor`);
             //    under a frozen prototype those strict-mode writes throw, which
             //    stalled Facebook sign-in.
-            let shell = window.add_child(
+            window.add_child(
                 //    Tauri's native drag-drop handler is off: it would swallow
                 //    every drag and report bare paths, and only for drags that
                 //    carry paths (not Photos or browser images). WebKit handles
@@ -118,7 +117,6 @@ pub fn run() {
                 LogicalPosition::new(0.0, 0.0),
                 LogicalSize::new(size.width, size.height),
             )?;
-            layer::adopt_shell(&shell);
 
             // 3. Restore persisted columns. Each becomes a native child webview
             //    parked off-screen until the shell reports its slot geometry.
