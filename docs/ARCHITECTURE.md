@@ -111,7 +111,7 @@ Consequences worth knowing:
 * **Profiles:** every new column gets `profile = <column id>`, i.e. its own
   cookie jar; a column with `profile != "default"` gets
   `data_directory(<local-data>/profiles/<name>)` on Linux and
-  `data_store_identifier(hash(name))` on macOS ≥ 14, i.e. an isolated cookie
+  `profile_identifier(hash(name))` on macOS ≥ 14, i.e. an isolated cookie
   jar — two X accounts in two columns.
 
 ## 5. User agents

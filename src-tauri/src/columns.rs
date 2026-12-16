@@ -250,7 +250,7 @@ pub(crate) fn apply_profile<R: Runtime>(
     #[cfg(target_os = "macos")]
     {
         let _ = app;
-        Ok(builder.data_store_identifier(profile_identifier(profile)))
+        Ok(builder.profile_identifier(profile_identifier(profile)))
     }
 
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
